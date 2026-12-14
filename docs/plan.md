@@ -1,0 +1,57 @@
+# Plan técnico: GramolaIsleca (MVP)
+
+Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo genera Claude Code a partir de prompts (bases del hackathon, punto 3.2).
+
+## Stack
+
+| Pieza | Elección | Por qué |
+|---|---|---|
+| App web | Next.js (App Router) + TypeScript + Tailwind | Un solo proyecto para el front y la API, y se despliega gratis en Vercel |
+| Datos y tiempo real | Supabase (Postgres + Realtime) | La cola se actualiza en todos los móviles sin recargar (FR-007); tiene plan gratis |
+| Identidad | Alias + token anónimo en `localStorage` | Sin registro ni datos personales (FR-002, FR-003, FR-020) |
+| Música | Reproductor embebido de YouTube (IFrame API) solo en el dispositivo reproductor | Gratis y oficial |
+| Búsqueda | YouTube Data API v3 (`search.list` + `videos.list` para la duración), llamada desde el servidor | La clave no se expone; hay caché de búsquedas para ahorrar cuota (unas 100 búsquedas al día) |
+| Detección de estilo | 1) Etiquetas de Last.fm (`track.getTopTags`) mapeadas a los estilos de la sala → 2) si no hay resultado, clasificación con un modelo de Claude (Haiku) a partir del título y el canal → 3) «Otros» | Cumple FR-025 (automático y corregible) |
+| QR | Librería `qrcode` en el cliente | Sin servicios externos |
+| Despliegue | Vercel (app) + Supabase (BD) | Requisito del entregable 2 |
+
+## Modelo de datos (Supabase)
+
+- `rooms`: id, code (6 letras), name, host_token, cooldown_mode (`minutes` / `permanent`), cooldown_minutes (60), style_mode (bool), block_size (5), player_participant_id, status (`active` / `closed`), last_activity_at, created_at
+- `participants`: id, room_id, alias, token, role (`host` / `admin` / `guest`), last_seen_at
+- `styles`: id, room_id, name, position
+- `queue_items`: id, room_id, youtube_id, title, channel, duration_s, thumbnail, style_id, added_by, added_at, status (`queued` / `playing` / `played` / `skipped` / `removed`), played_at, position
+- Reglas en el servidor (rutas API o funciones de Postgres), no en el cliente: duplicados (FR-010), bloqueo (FR-011/012), máximo de 10 min (FR-021), permisos por rol (FR-015 a FR-018) y el orden por bloques de estilo (FR-028).
+- Caducidad: tarea programada diaria (Vercel Cron) que cierra las salas con más de 5 días sin actividad (FR-023).
+
+## Orden de construcción (≈1 h al día)
+
+| # | Tarea | Historias | Días aprox. |
+|---|---|---|---|
+| 1 | Esqueleto Next.js + Supabase + despliegue en Vercel con «hola mundo» | — | 1 |
+| 2 | Crear sala y unirse (código, enlace, QR, alias recordado) | HU1, HU2 | 2 |
+| 3 | Buscador de YouTube + añadir a la cola + cola en tiempo real | HU3 | 2 |
+| 4 | Reproductor: orden de llegada, avance automático, saltar vídeos rotos, un solo reproductor | HU4 | 2 |
+| 5 | Reglas: sin duplicados, bloqueo por tiempo o definitivo, límite de 10 min | HU5 | 1 |
+| 6 | Pantalla grande con QR y próximas 3 | HU6 | 1 |
+| 7 | Roles y ajustes, cerrar sala, caducidad a los 5 días | HU7, HU8 | 2 |
+| 8 | Modo por estilos: detección, corrección, rotación por bloques | HU9 | 3 |
+| 9 | Pulido del diseño en el móvil, estados de error, prueba real con amigos | SC-001 a SC-006 | 2 |
+
+Total: unas 16 sesiones, con margen hasta el 5 de enero. Del 6 al 10 de enero, entregables.
+
+## Cuentas y claves que necesitas (todas gratis)
+
+1. **Supabase**: proyecto nuevo → URL y `anon key` (y `service_role` solo para el servidor).
+2. **Vercel**: cuenta conectada a GitHub.
+3. **Google Cloud**: proyecto con *YouTube Data API v3* activada → API key.
+4. **Last.fm**: API key gratuita (last.fm/api).
+5. **Anthropic** (opcional, para el respaldo de la detección de estilo): API key con un poco de saldo.
+
+Las claves van en variables de entorno (`.env.local` y Vercel), nunca en el repo.
+
+## Evidencia para el jurado (empezar ya)
+
+- Guarda el enlace de cada sesión de Claude Code y exporta las transcripciones: son el **historial de prompts** (entregable 4).
+- Apunta en una nota corta, por sesión, qué pediste, qué falló y cómo lo resolviste: es la sección «Proceso iterativo» y «Challenges» del doc técnico.
+- Haz capturas según avances.

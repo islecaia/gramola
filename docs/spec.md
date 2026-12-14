@@ -1,0 +1,234 @@
+# Especificación de Feature: GramolaIsleca, sala de música colaborativa para fiestas (MVP)
+
+**Rama**: `001-sala-musica-colaborativa`
+**Creada**: 2026-12-13
+**Estado**: Lista para planificar
+**Input**: Descripción del usuario: "Una aplicación colaborativa para fiestas en la que cualquiera se puede conectar a la misma sesión a través de internet y va poniendo a la cola la canción que quiere escuchar. La lista se va reproduciendo en el orden en el que se van metiendo las canciones. Buscar canciones con un buscador de YouTube. Botón para poner en pantalla grande los vídeos con el código QR para que cualquiera se pueda conectar. Se puede enviar el link de la sala. El anfitrión puede convertir invitados en administradores. Que no se repitan las canciones. Que no se pueda reproducir una canción durante un tiempo configurable en los ajustes de la sala."
+
+## Contexto
+
+- **Problema**: en una fiesta la música la controla una sola persona y su móvil; el resto tiene que pedirle canciones, pelearse por el altavoz o quedarse sin elegir.
+- **Personas**:
+  - **Anfitrión**: organiza la fiesta, tiene el dispositivo conectado al altavoz o a la tele y quiere que la música fluya sin estar pendiente.
+  - **Invitado**: asistente con su móvil que quiere poner sus canciones sin instalar nada ni registrarse.
+  - **Administrador**: invitado de confianza al que el anfitrión da poder para gestionar la cola.
+- **Resultado deseado**: cualquiera en la fiesta añade canciones desde su móvil en segundos y suenan en orden justo de llegada, sin repeticiones.
+
+## Escenarios de usuario y pruebas *(obligatorio)*
+
+### Historia de Usuario 1 - Crear una sala (Prioridad: P1)
+
+Como anfitrión, quiero crear una sala de música en un par de toques, para tener un espacio común donde mis invitados pongan canciones.
+
+**Por qué esta prioridad**: sin sala no existe nada más.
+
+**Test independiente**: crear una sala y comprobar que se obtiene un código, un enlace y un QR únicos, y que el creador queda como anfitrión.
+
+**Escenarios de aceptación**:
+1. **Dado** que estoy en la página de inicio, **Cuando** pulso "Crear sala" e indico un nombre de sala y mi alias, **Entonces** entro en la sala como anfitrión y veo su código, su enlace y su QR.
+2. **Dado** que dejo el nombre de sala vacío, **Cuando** pulso "Crear sala", **Entonces** se crea con un nombre por defecto.
+
+### Historia de Usuario 2 - Unirse a una sala por enlace, QR o código (Prioridad: P1)
+
+Como invitado, quiero entrar en la sala escaneando un QR, abriendo un enlace o tecleando un código, para participar sin instalar nada ni registrarme.
+
+**Por qué esta prioridad**: el valor de la app es colaborativo; sin invitados no hay fiesta.
+
+**Test independiente**: con una sala creada, abrir su enlace desde otro dispositivo, poner un alias y ver la cola.
+
+**Escenarios de aceptación**:
+1. **Dado** que tengo el enlace de una sala activa, **Cuando** lo abro e introduzco un alias, **Entonces** entro como invitado y veo la canción actual y la cola.
+2. **Dado** que estoy en la pantalla de inicio, **Cuando** introduzco un código de sala válido, **Entonces** se me pide alias y entro en la sala.
+3. **Dado** que el código o enlace no corresponde a ninguna sala activa, **Cuando** intento entrar, **Entonces** veo un mensaje "Esta sala no existe o ha terminado" y la opción de crear una.
+4. **Dado** que estoy en la sala, **Cuando** pulso "Compartir", **Entonces** puedo copiar el enlace o enviarlo con las opciones de compartir de mi dispositivo.
+
+### Historia de Usuario 3 - Buscar en YouTube y añadir a la cola (Prioridad: P1)
+
+Como invitado, quiero buscar una canción en YouTube y añadirla a la cola, para que suene cuando llegue su turno.
+
+**Por qué esta prioridad**: es la acción principal de la app.
+
+**Test independiente**: buscar un término, añadir un resultado y verlo al final de la cola en todos los dispositivos de la sala.
+
+**Escenarios de aceptación**:
+1. **Dado** que estoy en una sala, **Cuando** busco "bad bunny", **Entonces** veo una lista de resultados de YouTube con miniatura, título, canal y duración.
+2. **Dado** que veo los resultados, **Cuando** pulso "Añadir" en uno, **Entonces** la canción se añade al final de la cola con mi alias y todos los participantes la ven aparecer sin recargar.
+3. **Dado** que la búsqueda no devuelve resultados, **Cuando** termino de buscar, **Entonces** veo "No hay resultados" y una sugerencia de probar otros términos.
+4. **Dado** que el servicio de búsqueda no está disponible o ha superado su límite diario, **Cuando** busco, **Entonces** veo un mensaje claro y puedo añadir la canción pegando un enlace de YouTube.
+
+### Historia de Usuario 4 - Reproducción en orden de llegada (Prioridad: P1)
+
+Como anfitrión, quiero que las canciones suenen solas en el orden en que se añadieron, para no tener que estar pendiente de la música.
+
+**Por qué esta prioridad**: sin reproducción automática la cola no sirve.
+
+**Test independiente**: añadir tres canciones y comprobar que suenan una tras otra en ese orden en el dispositivo reproductor.
+
+**Escenarios de aceptación**:
+1. **Dado** que hay canciones en la cola y el dispositivo del anfitrión está en modo reproductor, **Cuando** termina la canción actual, **Entonces** empieza automáticamente la siguiente y todos ven la cola actualizada.
+2. **Dado** que la cola está vacía, **Cuando** termina la canción actual, **Entonces** el reproductor muestra "Añade una canción" junto al QR.
+3. **Dado** que un vídeo no se puede reproducir (eliminado, bloqueado o con restricciones), **Cuando** le llega el turno, **Entonces** se salta automáticamente y se avisa en la cola.
+
+### Historia de Usuario 5 - Sin canciones repetidas y bloqueo tras sonar (Prioridad: P1)
+
+Como anfitrión, quiero que no se repitan canciones y que una canción que ya ha sonado no se pueda volver a poner durante un tiempo, para que la fiesta no se vuelva monótona.
+
+**Por qué esta prioridad**: es una regla pedida explícitamente y diferencia la app de una simple cola.
+
+**Test independiente**: intentar añadir una canción que ya está en la cola, y otra que acaba de sonar, y comprobar que ambas se rechazan con su motivo.
+
+**Escenarios de aceptación**:
+1. **Dado** que una canción ya está en la cola, **Cuando** alguien intenta añadirla, **Entonces** se rechaza con "Ya está en la cola (posición N)".
+2. **Dado** que una canción sonó hace menos tiempo del bloqueo configurado, **Cuando** alguien intenta añadirla, **Entonces** se rechaza con "Ya sonó, podrás volver a ponerla en X minutos".
+3. **Dado** que ha pasado el tiempo de bloqueo, **Cuando** alguien añade esa canción, **Entonces** se añade con normalidad.
+4. **Dado** que estoy viendo resultados de búsqueda, **Cuando** un resultado está en la cola o bloqueado, **Entonces** aparece marcado y sin botón de añadir.
+
+### Historia de Usuario 6 - Pantalla grande con QR (Prioridad: P1)
+
+Como anfitrión, quiero poner la sala en pantalla grande (tele o proyector) con el vídeo y el QR visible, para que todos vean lo que suena y cualquiera se una escaneando.
+
+**Por qué esta prioridad**: es el escaparate en la fiesta y la vía principal para que se unan invitados.
+
+**Test independiente**: activar el modo pantalla grande y comprobar que se ve el vídeo a pantalla completa, el QR, la canción actual y las próximas.
+
+**Escenarios de aceptación**:
+1. **Dado** que soy anfitrión o administrador en el dispositivo reproductor, **Cuando** pulso "Pantalla grande", **Entonces** el vídeo ocupa toda la pantalla con un QR de la sala, el título actual, quién la puso y las 3 siguientes.
+2. **Dado** que estoy en pantalla grande, **Cuando** escaneo el QR con un móvil, **Entonces** se abre el enlace de unirse a esa sala.
+3. **Dado** que estoy en pantalla grande, **Cuando** pulso Escape o el botón de salir, **Entonces** vuelvo a la vista normal sin cortar la música.
+
+### Historia de Usuario 7 - Roles: hacer administradores a invitados (Prioridad: P2)
+
+Como anfitrión, quiero convertir a invitados de confianza en administradores, para que me ayuden a gestionar la cola.
+
+**Por qué esta prioridad**: muy útil en fiestas grandes, pero la app ya entrega valor sin ello.
+
+**Test independiente**: promover a un invitado y comprobar que puede saltar y quitar canciones; degradarlo y comprobar que ya no puede.
+
+**Escenarios de aceptación**:
+1. **Dado** que soy anfitrión, **Cuando** abro la lista de participantes y pulso "Hacer admin" en un invitado, **Entonces** ese invitado pasa a administrador y lo ve reflejado al instante.
+2. **Dado** que soy administrador, **Cuando** salto la canción actual, quito una canción o la muevo en la cola, **Entonces** el cambio se aplica para todos.
+3. **Dado** que soy invitado, **Cuando** miro la cola, **Entonces** no veo controles de saltar, quitar ni reordenar (salvo quitar mis propias canciones).
+4. **Dado** que soy anfitrión, **Cuando** pulso "Quitar admin" en un administrador, **Entonces** sus permisos se revocan y vuelve a ser invitado al instante.
+5. **Dado** que soy administrador, **Cuando** pulso "Hacer admin" en un invitado, **Entonces** ese invitado pasa a administrador.
+6. **Dado** que soy administrador, **Cuando** miro a otros administradores o al anfitrión, **Entonces** no puedo quitarles permisos: solo el anfitrión puede quitar permisos de administrador.
+
+### Historia de Usuario 8 - Ajustes de la sala (Prioridad: P2)
+
+Como anfitrión o administrador, quiero configurar las reglas de la sala, para adaptarla a cada fiesta.
+
+**Por qué esta prioridad**: el bloqueo funciona con un valor por defecto; poder cambiarlo es una mejora.
+
+**Test independiente**: cambiar el tiempo de bloqueo y comprobar que se aplica a nuevas peticiones.
+
+**Escenarios de aceptación**:
+1. **Dado** que soy anfitrión o administrador, **Cuando** cambio el "tiempo de bloqueo tras sonar" a 30 minutos, **Entonces** las canciones que sonaron hace menos de 30 minutos quedan bloqueadas.
+2. **Dado** que soy anfitrión o administrador, **Cuando** elijo bloqueo "definitivo", **Entonces** ninguna canción que ya haya sonado puede volver a pedirse en esa sala.
+3. **Dado** que soy invitado, **Cuando** abro la sala, **Entonces** puedo ver las reglas pero no cambiarlas.
+4. **Dado** que introduzco un valor fuera de rango, **Cuando** guardo, **Entonces** se me indica el rango permitido.
+
+### Historia de Usuario 9 - Modo por estilos: bloques que van rotando (Prioridad: P2)
+
+Como anfitrión, quiero agrupar las canciones por estilo musical y que suenen en bloques de N canciones por estilo, rotando entre estilos, para que la fiesta tenga variedad y no se quede atascada en un solo género.
+
+**Por qué esta prioridad**: diferencia mucho la app y aporta valor en fiestas con gustos variados, pero la cola en orden de llegada (P1) funciona sin ella.
+
+**Test independiente**: con el modo activado y 5 canciones por bloque, añadir 15 canciones de 3 estilos mezcladas y comprobar que suenan 5 de pop, 5 de rock y 5 de latino, y que después vuelve a empezar por pop.
+
+**Escenarios de aceptación**:
+1. **Dado** que el modo por estilos está activado, **Cuando** añado una canción, **Entonces** el sistema le asigna automáticamente uno de los estilos de la sala y me muestra cuál.
+1b. **Dado** que el estilo asignado no corresponde, **Cuando** lo cambio por otro de la lista antes de confirmar, **Entonces** la canción entra en la cola con el estilo que elegí.
+1c. **Dado** que el sistema no logra identificar el estilo, **Cuando** añado la canción, **Entonces** se le asigna «Otros» y puedo cambiarlo.
+2. **Dado** que hay 15 canciones (pop, rock, latino) y el bloque es de 5, **Cuando** se reproduce la cola, **Entonces** suenan 5 de pop, luego 5 de rock, luego 5 de latino, en orden de llegada dentro de cada estilo.
+3. **Dado** que han sonado los bloques de todos los estilos, **Cuando** termina el último bloque, **Entonces** se vuelve a empezar por el primer estilo con las canciones que queden.
+4. **Dado** que a un estilo le quedan menos canciones que el tamaño del bloque, **Cuando** le toca su turno, **Entonces** suenan las que tenga y se pasa al siguiente estilo sin esperar.
+5. **Dado** que a un estilo no le quedan canciones, **Cuando** le tocaría su turno, **Entonces** se salta.
+6. **Dado** que soy anfitrión o administrador, **Cuando** cambio el estilo de una canción de la cola, **Entonces** se recoloca en el bloque correspondiente.
+7. **Dado** que el modo por estilos está desactivado, **Cuando** se reproduce la cola, **Entonces** suena en orden de llegada sin agrupar (comportamiento por defecto).
+8. **Dado** que estoy en la sala, **Cuando** miro la cola con el modo activo, **Entonces** la veo agrupada por bloques con el nombre del estilo.
+
+### Casos límite
+
+- ¿Qué pasa si el anfitrión cierra el navegador? La sala sigue existiendo y la cola se conserva; al volver, recupera su rol.
+- ¿Qué pasa si dos personas añaden la misma canción a la vez? Solo una entra; la otra recibe el aviso de duplicado.
+- ¿Qué pasa si alguien intenta activar el modo reproductor en un segundo dispositivo? Solo hay un reproductor por sala; se le indica que ya hay uno activo y el anfitrión puede pasar el reproductor a ese dispositivo.
+- ¿Qué pasa si un invitado recarga la página? Vuelve a la sala con el mismo alias y rol sin volver a escribirlo.
+- ¿Qué pasa con alias repetidos o vacíos? Se rechazan los vacíos; los repetidos se admiten con un sufijo.
+- ¿Qué pasa con vídeos muy largos (mixes de 1 hora)? No se pueden añadir vídeos de más de 10 minutos; se muestran marcados en la búsqueda con el motivo.
+- ¿Cuándo termina una sala? Cuando el anfitrión la cierra, o automáticamente tras 5 días sin actividad. Quien abra después su enlace ve "Esta sala ha terminado".
+- Sin conexión: el invitado ve un aviso "Reconectando…" y sus acciones no se pierden en silencio.
+
+## Requisitos *(obligatorio)*
+
+### Requisitos funcionales
+
+- **FR-001**: El sistema DEBE permitir crear una sala sin registro, generando un código corto, un enlace y un QR únicos.
+- **FR-002**: El sistema DEBE permitir unirse a una sala con alias, mediante enlace, QR o código, sin registro.
+- **FR-003**: El sistema DEBE recordar el alias y el rol de cada participante en ese dispositivo al recargar.
+- **FR-004**: El sistema DEBE permitir buscar vídeos de YouTube y mostrar miniatura, título, canal y duración.
+- **FR-005**: El sistema DEBE permitir añadir una canción pegando un enlace de YouTube como alternativa a la búsqueda.
+- **FR-006**: El sistema DEBE añadir cada canción al final de la cola, registrando quién la añadió y cuándo.
+- **FR-007**: El sistema DEBE reflejar cualquier cambio de la cola en todos los participantes en menos de 2 segundos sin recargar.
+- **FR-008**: El sistema DEBE reproducir la cola en orden de llegada en un único dispositivo reproductor, pasando a la siguiente automáticamente.
+- **FR-009**: El sistema DEBE saltar automáticamente los vídeos que no se puedan reproducir.
+- **FR-010**: El sistema DEBE impedir añadir una canción que ya esté en la cola.
+- **FR-011**: El sistema DEBE impedir añadir una canción que sonó hace menos del tiempo de bloqueo configurado, indicando cuánto falta.
+- **FR-012**: El sistema DEBE permitir configurar el bloqueo tras sonar entre 0 y 240 minutos (60 por defecto) o como "definitivo" (la canción no puede volver a sonar en esa sala).
+- **FR-013**: El sistema DEBE ofrecer un modo pantalla grande con vídeo a pantalla completa, QR de la sala, canción actual con quién la puso y las 3 siguientes.
+- **FR-014**: El sistema DEBE permitir compartir el enlace de la sala (copiar y compartir nativo del dispositivo).
+- **FR-015**: El sistema DEBE distinguir tres roles: anfitrión, administrador e invitado.
+- **FR-016**: El anfitrión y los administradores DEBEN poder promover invitados a administradores; solo el anfitrión DEBE poder quitar permisos de administrador.
+- **FR-017**: Anfitrión y administradores DEBEN poder saltar la canción actual, quitar canciones, reordenar la cola, pausar/reanudar y cambiar ajustes.
+- **FR-018**: Un invitado DEBE poder quitar de la cola solo las canciones que añadió él.
+- **FR-019**: El sistema DEBE mostrar la lista de participantes conectados con su rol.
+- **FR-020**: El sistema NO DEBE pedir ni guardar datos personales reales (solo alias).
+- **FR-021**: El sistema DEBE rechazar vídeos de más de 10 minutos, indicando el motivo.
+- **FR-022**: El sistema DEBE permitir un único dispositivo reproductor por sala.
+- **FR-024**: El sistema DEBE ofrecer un modo por estilos, desactivado por defecto, que anfitrión y administradores activan en los ajustes.
+- **FR-025**: Con el modo activo, el sistema DEBE asignar automáticamente a cada canción uno de los estilos de la sala al añadirla, sin que el usuario tenga que elegirlo.
+- **FR-025b**: Quien añade la canción DEBE poder corregir el estilo asignado antes de confirmar; si no se puede identificar, el sistema DEBE asignar «Otros».
+- **FR-025c**: El sistema DEBE acertar el estilo en al menos el 80% de las canciones (ver SC-006).
+- **FR-026**: Anfitrión y administradores DEBEN poder definir la lista de estilos de la sala y su orden de rotación (por defecto: Pop, Rock, Latino, Electrónica, Otros).
+- **FR-027**: Anfitrión y administradores DEBEN poder fijar el número de canciones por bloque, entre 1 y 20 (5 por defecto).
+- **FR-028**: Con el modo activo, el sistema DEBE reproducir bloques de N canciones de cada estilo en el orden de rotación, en orden de llegada dentro de cada estilo, saltando estilos vacíos y volviendo al primero tras el último.
+- **FR-029**: Anfitrión y administradores DEBEN poder cambiar el estilo de una canción de la cola.
+- **FR-023**: El anfitrión DEBE poder cerrar la sala; el sistema DEBE cerrarla automáticamente tras 5 días sin actividad.
+
+### Entidades clave
+
+- **Sala**: espacio de una fiesta. Nombre, código corto, anfitrión, ajustes, estado (activa/cerrada), fecha de creación.
+- **Participante**: persona en una sala. Alias, rol (anfitrión/administrador/invitado), conectado o no.
+- **Canción en cola**: vídeo de YouTube pedido en una sala. Identificador del vídeo, título, canal, duración, miniatura, estilo (si el modo está activo), quién la añadió, cuándo, posición, estado (en cola / sonando / sonada / saltada).
+- **Historial de reproducción**: canciones que ya sonaron en la sala y cuándo, usado para aplicar el bloqueo.
+- **Estilo**: categoría musical definida en la sala (nombre, posición en la rotación).
+- **Ajustes de sala**: tipo y tiempo de bloqueo tras sonar; modo por estilos activado o no; canciones por bloque; lista y orden de estilos.
+
+## Criterios de éxito *(obligatorio)*
+
+### Resultados medibles
+
+- **SC-001**: Un invitado nuevo pasa de escanear el QR a tener su primera canción en la cola en menos de 30 segundos.
+- **SC-002**: Un anfitrión crea una sala y la pone en pantalla grande en menos de 1 minuto.
+- **SC-003**: En una prueba real con 5 o más personas durante 1 hora, la música no se detiene por ningún fallo de la cola y no suena ninguna canción repetida dentro del tiempo de bloqueo.
+- **SC-004**: Todos los participantes ven una canción añadida en menos de 2 segundos.
+- **SC-006**: Con el modo por estilos activo, en una sesión de prueba al menos 8 de cada 10 canciones reciben el estilo correcto sin corrección manual.
+- **SC-005**: Al menos 4 de cada 5 personas de la prueba real dicen que usarían la app en su próxima fiesta.
+
+## Suposiciones
+
+- El anfitrión tiene un dispositivo con navegador conectado al altavoz o a una tele que reproduce los vídeos; los móviles de los invitados no reproducen audio.
+- La música viene exclusivamente de vídeos públicos de YouTube reproducidos con su reproductor oficial embebido (con su publicidad si la hay).
+- El buscador de YouTube tiene un límite diario de uso gratuito (orientativamente unas 100 búsquedas al día); se asume suficiente para una fiesta y para la demo, con la alternativa de pegar enlaces.
+- Sin cuentas de usuario: la identidad es el alias guardado en el dispositivo.
+- El estilo se asigna automáticamente; como YouTube no ofrece el género de forma fiable, la forma de detectarlo se decidirá en el plan técnico. La corrección manual cubre los fallos.
+- **Fuera de alcance (MVP)**: votos a canciones, límite de canciones por persona, Spotify u otras fuentes, chat, cuentas de usuario, apps nativas, letras, reproducción sincronizada en varios dispositivos, moderación de contenido.
+- Se cumplen las bases del hackathon: app web desplegada, sin datos personales reales y construida 100% con Claude Code.
+
+## Decisiones tomadas (13/12/2026)
+
+1. Los administradores pueden nombrar a otros administradores; solo el anfitrión quita permisos.
+2. Un solo dispositivo reproductor por sala.
+3. Límite de 10 minutos por canción.
+4. La sala la cierra el anfitrión, o caduca tras 5 días sin actividad.
+5. Bloqueo de 0 a 240 min (60 por defecto) o definitivo.
+6. Modo por estilos: bloques de N canciones por estilo que rotan; el estilo se detecta automáticamente y solo se corrige a mano si no corresponde.
+7. El anfitrión puede revocar en cualquier momento los permisos de un administrador y devolverlo a invitado.
