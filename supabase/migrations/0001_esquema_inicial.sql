@@ -100,5 +100,10 @@ create policy "leer estilos" on public.styles for select using (true);
 create policy "leer cola" on public.queue_items for select using (true);
 -- participant_tokens: sin políticas → solo la service_role puede tocarla.
 
+-- Permisos explícitos, por si el proyecto se creó sin «Grant API access to new tables automatically».
+grant usage on schema public to anon, authenticated, service_role;
+grant select on public.rooms, public.participants, public.styles, public.queue_items to anon, authenticated;
+grant all on public.rooms, public.participants, public.participant_tokens, public.styles, public.queue_items to service_role;
+
 -- Tiempo real (FR-007) --------------------------------------------------
 alter publication supabase_realtime add table public.rooms, public.participants, public.styles, public.queue_items;
