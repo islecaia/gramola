@@ -17,11 +17,14 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 
 ## Modelo de datos (Supabase)
 
-- `rooms`: id, code (6 letras), name, host_token, cooldown_mode (`minutes` / `permanent`), cooldown_minutes (60), style_mode (bool), block_size (5), player_participant_id, status (`active` / `closed`), last_activity_at, created_at
-- `participants`: id, room_id, alias, token, role (`host` / `admin` / `guest`), last_seen_at
+- `rooms`: id, code (6 letras), name, cooldown_mode (`minutes` / `permanent`), cooldown_minutes (60), style_mode (bool), block_size (5), player_participant_id, status (`active` / `closed`), last_activity_at, created_at
+- `participants`: id, room_id, alias (único por sala), role (`host` / `admin` / `guest`), last_seen_at. El anfitrión es el participante con rol `host`.
+- `participant_tokens`: participant_id, token_hash (SHA-256 del token anónimo). El navegador no puede leer esta tabla.
 - `styles`: id, room_id, name, position
 - `queue_items`: id, room_id, youtube_id, title, channel, duration_s, thumbnail, style_id, added_by, added_at, status (`queued` / `playing` / `played` / `skipped` / `removed`), played_at, position
 - Reglas en el servidor (rutas API o funciones de Postgres), no en el cliente: duplicados (FR-010), bloqueo (FR-011/012), máximo de 10 min (FR-021), permisos por rol (FR-015 a FR-018) y el orden por bloques de estilo (FR-028).
+- Seguridad: el navegador (clave `anon`) solo lee `rooms`, `participants`, `styles` y `queue_items` (RLS) y recibe sus cambios por Realtime. Todas las escrituras pasan por rutas API (`src/app/api/`) con la clave `service_role`, que comprueban el token del participante.
+- Esquema en `supabase/migrations/` (se aplica en el SQL Editor de Supabase). Un índice único parcial impide duplicados en la cola incluso si dos personas añaden a la vez.
 - Caducidad: tarea programada diaria (Vercel Cron) que cierra las salas con más de 5 días sin actividad (FR-023).
 
 ## Orden de construcción (≈1 h al día)
