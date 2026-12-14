@@ -45,7 +45,7 @@ Total: unas 16 sesiones, con margen hasta el 5 de enero. Del 6 al 10 de enero, e
 
 ## Cuentas y claves que necesitas (todas gratis)
 
-1. **Supabase**: proyecto nuevo → URL y `anon key` (y `service_role` solo para el servidor).
+1. **Supabase**: proyecto nuevo → URL y `anon key` (o la nueva `publishable key`) y la `secret key` (o `service_role`) solo para el servidor.
 2. **Vercel**: cuenta conectada a GitHub.
 3. **Google Cloud**: proyecto con *YouTube Data API v3* activada → API key.
 4. **Last.fm**: API key gratuita (last.fm/api).
