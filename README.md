@@ -4,6 +4,7 @@ La música de la fiesta la pone todo el mundo: el anfitrión crea una sala, comp
 
 - Especificación: [docs/spec.md](docs/spec.md)
 - Plan técnico: [docs/plan.md](docs/plan.md)
+- Diseño: [docs/design/](docs/design/README.md) · [lienzo original](https://claude.ai/artifact/Ct5gdCGb2CiQaZ41ANgwtb)
 
 ## Arrancar en local
 

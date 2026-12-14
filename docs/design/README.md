@@ -1,0 +1,16 @@
+# Diseño de GramolaIsleca
+
+Lienzo original (editable): https://claude.ai/artifact/Ct5gdCGb2CiQaZ41ANgwtb
+
+Estilo: tema oscuro, fondo `#0E0D12`, superficies `#1A1822`, bordes `#34303F`, texto `#F4F2F7`, acento `#FF6B93`. Títulos en Space Grotesk y texto en Inter. Botones y controles de 44 px o más.
+
+| # | Pantalla | Historias | Imagen |
+|---|---|---|---|
+| 1 | Inicio: crear sala o entrar con código | HU1, HU2 | [1-inicio.png](1-inicio.png) |
+| 2 | Sala (vista de invitado): sonando ahora, cola, quitar mis canciones | HU3, HU4 | [2-sala.png](2-sala.png) |
+| 3 | Buscar en YouTube: añadir, canciones bloqueadas, estilo detectado | HU3, HU5, HU9 | [3-buscar.png](3-buscar.png) |
+| 4 | Gestionar sala: participantes, roles, bloqueo, cerrar sala | HU7, HU8 | [4-gestion-sala.png](4-gestion-sala.png) |
+| 5 | Pantalla grande (tele o proyector): vídeo, QR y próximas 3 | HU6 | [5-pantalla-grande.png](5-pantalla-grande.png) |
+| 6 | Modo por estilos: bloques, orden de rotación | HU9 | [6-modo-estilos.png](6-modo-estilos.png) |
+
+Los datos de las pantallas (canciones, alias) son de ejemplo.
