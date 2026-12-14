@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { hashToken } from "./sala";
 import type { Participante, Rol, SalaPublica } from "./tipos";
 
 export function error(mensaje: string, status: number, extra: Record<string, unknown> = {}) {
@@ -25,4 +26,29 @@ export async function buscarSalaActiva(db: SupabaseClient, codigo: string): Prom
 
 export function aParticipante(fila: { id: string; alias: string; role: Rol }): Participante {
   return { id: fila.id, alias: fila.alias, rol: fila.role };
+}
+
+/** Comprueba el token anónimo y devuelve el participante de esa sala, o null. */
+export async function autenticar(db: SupabaseClient, salaId: string, token: unknown): Promise<Participante | null> {
+  if (typeof token !== "string" || !token) return null;
+  const { data } = await db
+    .from("participant_tokens")
+    .select("participants!inner(id, alias, role, room_id)")
+    .eq("token_hash", hashToken(token))
+    .eq("participants.room_id", salaId)
+    .maybeSingle();
+  const fila = data?.participants as unknown as { id: string; alias: string; role: Rol } | undefined;
+  return fila ? aParticipante(fila) : null;
+}
+
+export const SIN_SESION = () =>
+  error("Tu sesión en esta sala ya no es válida. Recarga la página.", 401, { tokenInvalido: true });
+
+/** Marca actividad en la sala y en el participante (para la caducidad de 5 días, FR-023). */
+export async function marcarActividad(db: SupabaseClient, salaId: string, participanteId: string) {
+  const ahora = new Date().toISOString();
+  await Promise.all([
+    db.from("rooms").update({ last_activity_at: ahora }).eq("id", salaId),
+    db.from("participants").update({ last_seen_at: ahora }).eq("id", participanteId),
+  ]);
 }

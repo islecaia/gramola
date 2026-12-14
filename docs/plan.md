@@ -27,6 +27,15 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - Esquema en `supabase/migrations/` (se aplica en el SQL Editor de Supabase). Un índice único parcial impide duplicados en la cola incluso si dos personas añaden a la vez.
 - Caducidad: tarea programada diaria (Vercel Cron) que cierra las salas con más de 5 días sin actividad (FR-023).
 
+## Búsqueda y cola (tarea 3)
+
+- `POST /api/salas/[codigo]/buscar` { token, q }: solo para participantes de la sala (protege la cuota). Hace `search.list` (12 resultados, solo vídeos embebibles) y `videos.list` para la duración. Caché en memoria de 6 h por búsqueda. Si `q` es un enlace de YouTube (watch, youtu.be, shorts, embed, music), devuelve ese vídeo.
+- `POST /api/salas/[codigo]/cola` { token, youtubeId }: el servidor vuelve a pedir los datos del vídeo a YouTube (no se fía del navegador), rechaza los de más de 10 min y los directos, e inserta al final de la cola. Un duplicado (índice único) devuelve 409 «Ya está en la cola (posición N)».
+- `DELETE /api/salas/[codigo]/cola/[id]` { token }: el invitado quita solo las suyas; anfitrión y admin, cualquiera. Marca la canción como `removed`.
+- Sin `YOUTUBE_API_KEY` o sin cuota, la búsqueda responde 503 con un mensaje claro y se puede pegar un enlace: sus datos salen de oEmbed de YouTube (gratis, sin duración; se guarda 0 = duración desconocida).
+- El navegador lee la cola (`playing` + `queued`, por `position`) con la clave anon y se suscribe por Realtime a `queue_items` de la sala; ante cualquier cambio vuelve a leer. Si se pierde la conexión, muestra «Reconectando…».
+- El bloqueo «Ya sonó» queda para la tarea 5.
+
 ## Orden de construcción (≈1 h al día)
 
 | # | Tarea | Historias | Días aprox. |
