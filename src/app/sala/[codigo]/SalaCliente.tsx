@@ -2,18 +2,21 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import BuscarSeccion from "@/components/BuscarSeccion";
 import InvitarPanel from "@/components/InvitarPanel";
 import { claseBotonPrincipal, claseInput } from "@/components/estilos";
+import { formatoDuracion, formatoMinutos } from "@/lib/formato";
 import { borrarSesion, guardarSesion, leerAliasRecordado, leerSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
-import { NOMBRE_ROL, type Participante, type RespuestaEntrada, type SalaPublica } from "@/lib/tipos";
+import { useCola } from "@/lib/useCola";
+import { NOMBRE_ROL, type CancionCola, type Participante, type RespuestaEntrada, type SalaPublica } from "@/lib/tipos";
 
 type Estado =
   | { tipo: "cargando" }
   | { tipo: "no-existe" }
   | { tipo: "error"; mensaje: string }
   | { tipo: "pedir-alias"; sala: SalaPublica; aviso?: string }
-  | { tipo: "dentro"; sala: SalaPublica; yo: Participante };
+  | { tipo: "dentro"; sala: SalaPublica; yo: Participante; token: string };
 
 async function pedirEntrada(codigo: string, cuerpo: { token?: string; alias?: string }) {
   const res = await fetch(`/api/salas/${codigo}/unirse`, {
@@ -33,7 +36,7 @@ export default function SalaCliente({ codigo }: { codigo: string }) {
       if (res.ok) {
         const r = datos as RespuestaEntrada;
         guardarSesion(codigo, { token: r.token, participante: r.participante });
-        setEstado({ tipo: "dentro", sala: r.sala, yo: r.participante });
+        setEstado({ tipo: "dentro", sala: r.sala, yo: r.participante, token: r.token });
       } else if (res.status === 404) {
         borrarSesion(codigo);
         setEstado({ tipo: "no-existe" });
@@ -71,7 +74,17 @@ export default function SalaCliente({ codigo }: { codigo: string }) {
   if (estado.tipo === "error") return <Centrado><p className="text-acento">{estado.mensaje}</p></Centrado>;
   if (estado.tipo === "pedir-alias")
     return <PedirAlias sala={estado.sala} aviso={estado.aviso} onEnviar={(alias) => entrar({ alias }, estado.sala)} />;
-  return <VistaSala sala={estado.sala} yo={estado.yo} />;
+  return (
+    <VistaSala
+      sala={estado.sala}
+      yo={estado.yo}
+      token={estado.token}
+      onSesionCaducada={() => {
+        borrarSesion(codigo);
+        window.location.reload();
+      }}
+    />
+  );
 }
 
 function Centrado({ children }: { children: React.ReactNode }) {
@@ -146,12 +159,34 @@ function useNumeroParticipantes(salaId: string) {
   return numero;
 }
 
-function VistaSala({ sala, yo }: { sala: SalaPublica; yo: Participante }) {
+function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; yo: Participante; token: string; onSesionCaducada: () => void }) {
   const [invitando, setInvitando] = useState(false);
+  const [aviso, setAviso] = useState("");
   const participantes = useNumeroParticipantes(sala.id);
+  const { cargando, sonando, enCola, desconectado } = useCola(sala.id);
+  const puedeQuitarTodas = yo.rol !== "guest";
+
+  async function quitar(cancion: CancionCola) {
+    setAviso("");
+    try {
+      const res = await fetch(`/api/salas/${sala.codigo}/cola/${cancion.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      if (res.ok) return;
+      const datos = await res.json().catch(() => ({}));
+      if (datos.tokenInvalido) onSesionCaducada();
+      else setAviso(datos.error ?? "No se pudo quitar la canción.");
+    } catch {
+      setAviso("No hay conexión: la canción sigue en la cola.");
+    }
+  }
+
+  const totalS = enCola.reduce((suma, c) => suma + c.duracionS, 0);
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-5 pb-6 pt-10">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-5 pb-10 pt-10">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="truncate font-display text-[26px] font-bold tracking-tight">{sala.nombre}</h1>
@@ -178,18 +213,95 @@ function VistaSala({ sala, yo }: { sala: SalaPublica; yo: Participante }) {
         </button>
       </header>
 
-      <section className="flex flex-col gap-2 rounded-[20px] bg-superficie p-5">
+      {desconectado && (
+        <p role="status" className="rounded-xl border border-borde px-4 py-2.5 text-sm text-suave">
+          Reconectando…
+        </p>
+      )}
+
+      <section className="flex flex-col gap-3 rounded-[20px] bg-superficie p-5">
         <span className="text-[13px] font-semibold uppercase tracking-wider text-acento">Sonando ahora</span>
-        <p className="text-suave">Todavía no suena nada.</p>
+        {sonando ? (
+          <div className="flex items-center gap-3.5">
+            <Miniatura cancion={sonando} grande />
+            <div className="min-w-0">
+              <p className="line-clamp-2 font-display text-lg font-bold leading-snug">{sonando.titulo}</p>
+              <p className="truncate text-sm text-suave">
+                {sonando.canal}
+                {sonando.aliasAnadidaPor && ` · la puso ${sonando.anadidaPor === yo.id ? "tú" : sonando.aliasAnadidaPor}`}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <p className="text-suave">Todavía no suena nada.</p>
+        )}
       </section>
 
-      <section className="flex flex-1 flex-col gap-3">
-        <h2 className="font-display text-lg font-bold">A continuación</h2>
-        {/* La cola y el buscador llegan en la tarea 3 del plan. */}
-        <p className="text-sm text-tenue">La cola está vacía. Muy pronto podrás buscar y añadir canciones.</p>
+      <BuscarSeccion codigo={sala.codigo} token={token} sonando={sonando} enCola={enCola} onSesionCaducada={onSesionCaducada} />
+
+      <section className="flex flex-col gap-2">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="font-display text-lg font-bold">A continuación</h2>
+          {enCola.length > 0 && (
+            <span className="text-[13px] text-tenue">
+              {enCola.length} {enCola.length === 1 ? "canción" : "canciones"}
+              {totalS > 0 && ` · ${formatoMinutos(totalS)}`}
+            </span>
+          )}
+        </div>
+        {aviso && <p role="alert" className="text-sm text-acento">{aviso}</p>}
+        {!supabase ? (
+          <p className="text-sm text-tenue">La cola en directo aún no está configurada.</p>
+        ) : cargando ? (
+          <p className="text-sm text-tenue">Cargando la cola…</p>
+        ) : enCola.length === 0 ? (
+          <p className="text-sm text-tenue">La cola está vacía. ¡Añade la primera canción!</p>
+        ) : (
+          <ol className="flex flex-col">
+            {enCola.map((cancion, i) => {
+              const esMia = cancion.anadidaPor === yo.id;
+              return (
+                <li key={cancion.id} className="flex items-center gap-3 border-b border-borde/60 py-2.5">
+                  <span className="w-5 shrink-0 text-center text-sm text-tenue">{i + 1}</span>
+                  <Miniatura cancion={cancion} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{cancion.titulo}</p>
+                    <p className="truncate text-[13px] text-tenue">
+                      {esMia ? "Tú" : (cancion.aliasAnadidaPor ?? "Alguien")}
+                      {cancion.duracionS > 0 && ` · ${formatoDuracion(cancion.duracionS)}`}
+                    </p>
+                  </div>
+                  {(esMia || puedeQuitarTodas) && (
+                    <button
+                      type="button"
+                      onClick={() => quitar(cancion)}
+                      aria-label={`Quitar ${cancion.titulo} de la cola`}
+                      className="flex size-11 shrink-0 items-center justify-center rounded-xl text-suave"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6 6 18" />
+                      </svg>
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
       </section>
 
       {invitando && <InvitarPanel codigo={sala.codigo} nombre={sala.nombre} onCerrar={() => setInvitando(false)} />}
     </main>
+  );
+}
+
+function Miniatura({ cancion, grande = false }: { cancion: CancionCola; grande?: boolean }) {
+  return (
+    <div className={`shrink-0 overflow-hidden rounded-lg bg-borde ${grande ? "h-[54px] w-24" : "h-9 w-16"}`}>
+      {cancion.miniatura && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={cancion.miniatura} alt="" loading="lazy" className="size-full object-cover" />
+      )}
+    </div>
   );
 }
