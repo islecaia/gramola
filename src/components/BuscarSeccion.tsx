@@ -57,6 +57,15 @@ export default function BuscarSeccion({ codigo, token, sonando, enCola, onSesion
     }
   }
 
+  /** Oculta los resultados y vacía el campo para volver a ver la cola. */
+  function cerrarBusqueda() {
+    setEstado({ tipo: "inicio" });
+    setConsulta("");
+    setAviso(null);
+  }
+
+  const hayBusqueda = estado.tipo === "resultados" || estado.tipo === "error";
+
   async function anadir(video: ResultadoBusqueda) {
     setAnadiendo(video.youtubeId);
     try {
@@ -86,13 +95,36 @@ export default function BuscarSeccion({ codigo, token, sonando, enCola, onSesion
     return null;
   }
 
+  const botonCerrar = (
+      <button
+        type="button"
+        onClick={cerrarBusqueda}
+        className="flex min-h-11 items-center justify-center gap-2 self-start rounded-xl border border-borde px-4 text-base font-medium text-suave"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+        Cerrar búsqueda
+      </button>
+  );
+
   return (
     <section aria-labelledby="titulo-buscar" className="flex flex-col gap-3 rounded-[20px] bg-superficie p-5">
         <h2 id="titulo-buscar" className="font-display text-lg font-bold leading-snug">
           Busca una canción o pega un enlace de YouTube
         </h2>
 
-        <form onSubmit={buscar} role="search" className="flex gap-2">
+        <form
+          onSubmit={buscar}
+          role="search"
+          className="flex gap-2"
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && hayBusqueda) {
+              e.preventDefault();
+              cerrarBusqueda();
+            }
+          }}
+        >
           <label className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-borde bg-fondo px-3.5 focus-within:border-acento">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="shrink-0 text-suave" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
@@ -124,6 +156,8 @@ export default function BuscarSeccion({ codigo, token, sonando, enCola, onSesion
             {aviso.texto}
           </p>
         )}
+
+        {hayBusqueda && botonCerrar}
 
         {estado.tipo === "error" && (
           <div role="alert" className="flex flex-col gap-1 rounded-xl border border-borde p-4">
@@ -184,6 +218,7 @@ export default function BuscarSeccion({ codigo, token, sonando, enCola, onSesion
             })}
           </ul>
         )}
+        {estado.tipo === "resultados" && estado.resultados.length > 4 && botonCerrar}
     </section>
   );
 }

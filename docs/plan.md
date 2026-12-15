@@ -34,7 +34,7 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - `DELETE /api/salas/[codigo]/cola/[id]` { token }: el invitado quita solo las suyas; anfitrión y admin, cualquiera. Marca la canción como `removed`.
 - Sin `YOUTUBE_API_KEY` o sin cuota, la búsqueda responde 503 con un mensaje claro y se puede pegar un enlace: sus datos salen de oEmbed de YouTube (gratis, sin duración; se guarda 0 = duración desconocida).
 - El navegador lee la cola (`playing` + `queued`, por `position`) con la clave anon y se suscribe por Realtime a `queue_items` de la sala; ante cualquier cambio vuelve a leer. Si se pierde la conexión, muestra «Reconectando…».
-- Interfaz: la búsqueda es una sección dentro de la sala (debajo de «Sonando ahora» y encima de la cola), no una pantalla aparte. Tiene un campo «Artista, canción o enlace», un botón «Buscar» y, debajo, los resultados con su botón «Añadir». Si se pega un enlace, aparece ese vídeo con su botón «Añadir». (Cambio pedido tras probar la tarea 3 el 15/12.)
+- Interfaz: la búsqueda es una sección dentro de la sala (debajo de «Sonando ahora» y encima de la cola), no una pantalla aparte. Tiene un campo «Artista, canción o enlace», un botón «Buscar» y, debajo, los resultados con su botón «Añadir». Si se pega un enlace, aparece ese vídeo con su botón «Añadir». Con resultados o un aviso a la vista aparece «Cerrar búsqueda» (arriba y, si la lista es larga, también al final; o la tecla Escape), que oculta los resultados y vacía el campo para volver a ver la cola. (Cambios pedidos tras probar la tarea 3 el 15/12.)
 - El bloqueo «Ya sonó» queda para la tarea 5.
 
 ## Orden de construcción (≈1 h al día)
