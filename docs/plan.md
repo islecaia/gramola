@@ -17,11 +17,11 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 
 ## Modelo de datos (Supabase)
 
-- `rooms`: id, code (6 letras), name, cooldown_mode (`minutes` / `permanent`), cooldown_minutes (60), style_mode (bool), block_size (5), player_participant_id, status (`active` / `closed`), last_activity_at, created_at
+- `rooms`: id, code (6 letras), name, cooldown_mode (`minutes` / `permanent`), cooldown_minutes (60), style_mode (bool), block_size (5), player_participant_id, player_device_id, player_seen_at, status (`active` / `closed`), last_activity_at, created_at
 - `participants`: id, room_id, alias (único por sala), role (`host` / `admin` / `guest`), last_seen_at. El anfitrión es el participante con rol `host`.
 - `participant_tokens`: participant_id, token_hash (SHA-256 del token anónimo). El navegador no puede leer esta tabla.
 - `styles`: id, room_id, name, position
-- `queue_items`: id, room_id, youtube_id, title, channel, duration_s, thumbnail, style_id, added_by, added_at, status (`queued` / `playing` / `played` / `skipped` / `removed`), played_at, position
+- `queue_items`: id, room_id, youtube_id, title, channel, duration_s, thumbnail, style_id, added_by, added_at, status (`queued` / `playing` / `played` / `skipped` / `removed`), started_at, played_at, skip_reason, position
 - Reglas en el servidor (rutas API o funciones de Postgres), no en el cliente: duplicados (FR-010), bloqueo (FR-011/012), máximo de 10 min (FR-021), permisos por rol (FR-015 a FR-018) y el orden por bloques de estilo (FR-028).
 - Seguridad: el navegador (clave `anon`) solo lee `rooms`, `participants`, `styles` y `queue_items` (RLS) y recibe sus cambios por Realtime. Todas las escrituras pasan por rutas API (`src/app/api/`) con la clave `service_role`, que comprueban el token del participante.
 - Esquema en `supabase/migrations/` (se aplica en el SQL Editor de Supabase). Un índice único parcial impide duplicados en la cola incluso si dos personas añaden a la vez.
@@ -36,6 +36,15 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - El navegador lee la cola (`playing` + `queued`, por `position`) con la clave anon y se suscribe por Realtime a `queue_items` de la sala; ante cualquier cambio vuelve a leer. Si se pierde la conexión, muestra «Reconectando…».
 - Interfaz: la búsqueda es una sección dentro de la sala (debajo de «Sonando ahora» y encima de la cola), no una pantalla aparte. Tiene un campo «Artista, canción o enlace», un botón «Buscar» y, debajo, los resultados con su botón «Añadir». Si se pega un enlace, aparece ese vídeo con su botón «Añadir». Con resultados o un aviso a la vista aparece «Cerrar búsqueda» (arriba y, si la lista es larga, también al final; o la tecla Escape), que oculta los resultados y vacía el campo para volver a ver la cola. (Cambios pedidos tras probar la tarea 3 el 15/12.)
 - El bloqueo «Ya sonó» queda para la tarea 5.
+
+## Reproductor (tarea 4)
+
+- Migración `supabase/migrations/0002_reproductor.sql`: `queue_items.started_at` y `skip_reason`; `rooms.player_device_id` y `player_seen_at`.
+- Un solo reproductor por sala (FR-022): lo es un dispositivo concreto (identificador aleatorio por pestaña en `sessionStorage`, sobrevive a recargar) de un anfitrión o admin. Late cada 30 s; si pasa 90 s sin latir, otro puede tomarlo. Si hay uno activo, a un admin se le dice dónde suena; el anfitrión puede «Pasar el reproductor aquí».
+- `POST /api/salas/[codigo]/reproductor` { token, dispositivo, accion }: `tomar` (con `forzar` solo el anfitrión), `soltar`, `latido` y `siguiente` { terminada?, motivo? }. `siguiente` cierra la canción que sonaba (`played`, o `skipped` con motivo) y pone a sonar la primera `queued` por `position` (orden de llegada, FR-008). El índice «una sonando por sala» evita dos a la vez. Solo el dispositivo reproductor puede llamarla.
+- El reproductor usa la YouTube IFrame API: al terminar un vídeo (`ENDED`) pide la siguiente; si YouTube da error (100, 101, 150…) la salta con su motivo (FR-009) y la cola muestra «Se saltó «…» porque no se puede reproducir». Si no suena nada y hay cola, pide la primera. Con la cola vacía muestra «Añade una canción».
+- Al recargar la página del reproductor se retoma la canción por donde iba (`started_at`). Si el navegador bloquea el sonido sin un toque, aparece «Pulsa para que empiece a sonar».
+- «Sonando ahora» para todos: título, canal, quién la puso y barra de progreso calculada con `started_at` y la duración (sin pausa todavía: pausar y saltar a mano son la tarea 7).
 
 ## Orden de construcción (≈1 h al día)
 

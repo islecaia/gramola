@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
-import type { CancionCola, EstadoCancion } from "./tipos";
+import type { CancionCola, CancionSaltada, EstadoCancion } from "./tipos";
 
 interface FilaCola {
   id: string;
@@ -13,6 +13,7 @@ interface FilaCola {
   thumbnail: string;
   added_by: string | null;
   status: EstadoCancion;
+  started_at: string | null;
   participants: { alias: string } | null;
 }
 
@@ -23,17 +24,33 @@ interface FilaCola {
  */
 export function useCola(salaId: string) {
   const [canciones, setCanciones] = useState<CancionCola[] | null>(null);
+  const [saltada, setSaltada] = useState<CancionSaltada | null>(null);
   const [desconectado, setDesconectado] = useState(false);
 
   const leer = useCallback(async () => {
     if (!supabase) return;
-    const { data, error } = await supabase
-      .from("queue_items")
-      .select("id, youtube_id, title, channel, duration_s, thumbnail, added_by, status, participants(alias)")
-      .eq("room_id", salaId)
-      .in("status", ["playing", "queued"])
-      .order("position");
+    const hace10min = new Date(Date.now() - 10 * 60_000).toISOString();
+    const [{ data, error }, { data: ultimaSaltada }] = await Promise.all([
+      supabase
+        .from("queue_items")
+        .select("id, youtube_id, title, channel, duration_s, thumbnail, added_by, status, started_at, participants(alias)")
+        .eq("room_id", salaId)
+        .in("status", ["playing", "queued"])
+        .order("position"),
+      // HU4 escenario 3: avisar en la cola de la última canción que no se pudo reproducir.
+      supabase
+        .from("queue_items")
+        .select("id, title, played_at")
+        .eq("room_id", salaId)
+        .eq("status", "skipped")
+        .not("skip_reason", "is", null)
+        .gte("played_at", hace10min)
+        .order("played_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
     if (error) return;
+    setSaltada(ultimaSaltada ? { id: ultimaSaltada.id, titulo: ultimaSaltada.title, cuando: ultimaSaltada.played_at } : null);
     setCanciones(
       (data as unknown as FilaCola[]).map((f) => ({
         id: f.id,
@@ -45,6 +62,7 @@ export function useCola(salaId: string) {
         anadidaPor: f.added_by,
         aliasAnadidaPor: f.participants?.alias ?? null,
         estado: f.status,
+        inicio: f.started_at,
       })),
     );
   }, [salaId]);
@@ -75,5 +93,5 @@ export function useCola(salaId: string) {
 
   const sonando = canciones?.find((c) => c.estado === "playing") ?? null;
   const enCola = canciones?.filter((c) => c.estado === "queued") ?? [];
-  return { cargando: canciones === null, sonando, enCola, desconectado, recargar: leer };
+  return { cargando: canciones === null, sonando, enCola, saltada, desconectado, recargar: leer };
 }
