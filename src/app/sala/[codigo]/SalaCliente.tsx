@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import BuscarPanel from "@/components/BuscarPanel";
+import BuscarSeccion from "@/components/BuscarSeccion";
 import InvitarPanel from "@/components/InvitarPanel";
 import { claseBotonPrincipal, claseInput } from "@/components/estilos";
 import { formatoDuracion, formatoMinutos } from "@/lib/formato";
@@ -161,7 +161,6 @@ function useNumeroParticipantes(salaId: string) {
 
 function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; yo: Participante; token: string; onSesionCaducada: () => void }) {
   const [invitando, setInvitando] = useState(false);
-  const [buscando, setBuscando] = useState(false);
   const [aviso, setAviso] = useState("");
   const participantes = useNumeroParticipantes(sala.id);
   const { cargando, sonando, enCola, desconectado } = useCola(sala.id);
@@ -187,7 +186,7 @@ function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; y
   const totalS = enCola.reduce((suma, c) => suma + c.duracionS, 0);
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-5 pb-28 pt-10">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-5 pb-10 pt-10">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="truncate font-display text-[26px] font-bold tracking-tight">{sala.nombre}</h1>
@@ -237,6 +236,8 @@ function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; y
           <p className="text-suave">Todavía no suena nada.</p>
         )}
       </section>
+
+      <BuscarSeccion codigo={sala.codigo} token={token} sonando={sonando} enCola={enCola} onSesionCaducada={onSesionCaducada} />
 
       <section className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-3">
@@ -289,31 +290,7 @@ function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; y
         )}
       </section>
 
-      <div className="fixed inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-fondo via-fondo/95 to-transparent px-5 pb-5 pt-6">
-        <button
-          type="button"
-          onClick={() => setBuscando(true)}
-          className="flex h-14 w-full max-w-md items-center justify-center gap-2.5 rounded-2xl bg-acento text-[17px] font-semibold text-acento-tinta"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
-          Buscar y añadir canción
-        </button>
-      </div>
-
       {invitando && <InvitarPanel codigo={sala.codigo} nombre={sala.nombre} onCerrar={() => setInvitando(false)} />}
-      {buscando && (
-        <BuscarPanel
-          codigo={sala.codigo}
-          token={token}
-          sonando={sonando}
-          enCola={enCola}
-          onCerrar={() => setBuscando(false)}
-          onSesionCaducada={onSesionCaducada}
-        />
-      )}
     </main>
   );
 }
