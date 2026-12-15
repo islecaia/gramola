@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { SALA_NO_EXISTE, SIN_BASE_DE_DATOS, SIN_SESION, autenticar, buscarSalaActiva, error } from "@/lib/api";
 import { esCodigoValido, limpiarTexto, normalizarCodigo } from "@/lib/sala";
 import { supabaseServidor } from "@/lib/supabase-servidor";
-import { REPRODUCTOR_CADUCA_MS, type Participante } from "@/lib/tipos";
+import { MOTIVO_MANUAL, REPRODUCTOR_CADUCA_MS, type Participante } from "@/lib/tipos";
 
 /**
  * HU4: el dispositivo reproductor de la sala.
@@ -14,6 +14,9 @@ import { REPRODUCTOR_CADUCA_MS, type Participante } from "@/lib/tipos";
  * - latido: «sigo aquí», cada 30 s. Si otro tomó el relevo, responde 409.
  * - siguiente { terminada?, motivo? }: la canción `terminada` acaba (sonada) o se salta si llega `motivo`
  *   (no se pudo reproducir, FR-009), y empieza la primera de la cola en orden de llegada (FR-008).
+ * - saltar { cancion }: anfitrión o admin, desde cualquier dispositivo (FR-017). La canción queda
+ *   saltada con motivo «manual» (no cuenta para el bloqueo tras sonar) y empieza la siguiente.
+ *   El reproductor se entera por Realtime.
  *
  * Todos los cambios de estado de la cola pasan por aquí, con la clave service_role.
  */
@@ -30,6 +33,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
   const yo = await autenticar(db, sala.id, cuerpo.token);
   if (!yo) return SIN_SESION();
   if (yo.rol === "guest") return error("Solo el anfitrión o un admin pueden usar el reproductor.", 403);
+
+  // Saltar no depende de qué dispositivo reproduce: lo puede pedir cualquier anfitrión o admin.
+  if (cuerpo.accion === "saltar") {
+    if (typeof cuerpo.cancion !== "string" || !cuerpo.cancion) return error("Falta la canción que saltar.", 400);
+    return siguiente(db, sala.id, yo, { terminada: cuerpo.cancion, motivo: MOTIVO_MANUAL }, new Date());
+  }
 
   const dispositivo = limpiarTexto(cuerpo.dispositivo, 64);
   if (!dispositivo) return error("Falta el identificador del dispositivo.", 400);

@@ -80,3 +80,18 @@ export interface EstadoReproductor {
 /** Sin latido durante este tiempo, el reproductor se da por perdido y otro puede tomarlo. */
 export const REPRODUCTOR_CADUCA_MS = 90_000;
 export const LATIDO_MS = 30_000;
+
+/** skip_reason de una canción saltada a mano (FR-017): no se avisa como error ni bloquea. */
+export const MOTIVO_MANUAL = "manual";
+
+/** Canción que ya sonó o se saltó, para la lista «Ya sonaron» (FR-030). */
+export interface CancionSonada {
+  id: string;
+  titulo: string;
+  canal: string;
+  miniatura: string;
+  aliasAnadidaPor: string | null;
+  anadidaPor: string | null;
+  cuando: string;
+  saltada: boolean;
+}
