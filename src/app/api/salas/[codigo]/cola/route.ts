@@ -1,3 +1,4 @@
+import { bloqueosTrasSonar, mensajeBloqueo } from "@/lib/bloqueo";
 import { DUPLICADO, SALA_NO_EXISTE, SIN_BASE_DE_DATOS, SIN_SESION, autenticar, buscarSalaActiva, error, marcarActividad } from "@/lib/api";
 import { esCodigoValido, normalizarCodigo } from "@/lib/sala";
 import { supabaseServidor } from "@/lib/supabase-servidor";
@@ -24,6 +25,10 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
 
   const youtubeId = typeof cuerpo.youtubeId === "string" ? extraerIdYoutube(cuerpo.youtubeId) : null;
   if (!youtubeId) return error("Ese no es un vídeo de YouTube válido.", 400);
+
+  // FR-011 / FR-012: bloqueo tras sonar (antes de gastar cuota de YouTube).
+  const bloqueo = (await bloqueosTrasSonar(db, sala.id, [youtubeId])).get(youtubeId);
+  if (bloqueo) return error(mensajeBloqueo(bloqueo), 409, { yaSono: true });
 
   let video;
   try {

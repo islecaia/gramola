@@ -146,6 +146,19 @@ Como anfitrión, quiero agrupar las canciones por estilo musical y que suenen en
 7. **Dado** que el modo por estilos está desactivado, **Cuando** se reproduce la cola, **Entonces** suena en orden de llegada sin agrupar (comportamiento por defecto).
 8. **Dado** que estoy en la sala, **Cuando** miro la cola con el modo activo, **Entonces** la veo agrupada por bloques con el nombre del estilo.
 
+### Historia de Usuario 10 - Ver lo que ya ha sonado (Prioridad: P2)
+
+Como participante, quiero ver qué canciones han sonado ya en la sala, para recordar una canción que me gustó y saber por qué alguna está bloqueada.
+
+**Por qué esta prioridad**: pedida tras probar la app (15/12/2026); da contexto a la regla de bloqueo, pero la fiesta funciona sin ella.
+
+**Test independiente**: dejar sonar dos canciones y saltar otra, y comprobar que las tres aparecen en «Ya sonaron» en orden inverso, con la saltada marcada.
+
+**Escenarios de aceptación**:
+1. **Dado** que han sonado canciones en la sala, **Cuando** abro «Ya sonaron», **Entonces** veo las canciones de la más reciente a la más antigua, con título, quién la puso y la hora.
+2. **Dado** que una canción se saltó (a mano o porque no se podía reproducir), **Cuando** miro «Ya sonaron», **Entonces** aparece marcada como «saltada».
+3. **Dado** que todavía no ha sonado nada, **Cuando** miro la sala, **Entonces** no aparece la lista.
+
 ### Casos límite
 
 - ¿Qué pasa si el anfitrión cierra el navegador? La sala sigue existiendo y la cola se conserva; al volver, recupera su rol.
@@ -191,6 +204,7 @@ Como anfitrión, quiero agrupar las canciones por estilo musical y que suenen en
 - **FR-027**: Anfitrión y administradores DEBEN poder fijar el número de canciones por bloque, entre 1 y 20 (5 por defecto).
 - **FR-028**: Con el modo activo, el sistema DEBE reproducir bloques de N canciones de cada estilo en el orden de rotación, en orden de llegada dentro de cada estilo, saltando estilos vacíos y volviendo al primero tras el último.
 - **FR-029**: Anfitrión y administradores DEBEN poder cambiar el estilo de una canción de la cola.
+- **FR-030**: El sistema DEBE mostrar a todos los participantes la lista de canciones que ya sonaron o se saltaron en la sala, de la más reciente a la más antigua, con título, quién la puso, la hora y si se saltó.
 - **FR-023**: El anfitrión DEBE poder cerrar la sala; el sistema DEBE cerrarla automáticamente tras 5 días sin actividad.
 
 ### Entidades clave
@@ -232,3 +246,4 @@ Como anfitrión, quiero agrupar las canciones por estilo musical y que suenen en
 5. Bloqueo de 0 a 240 min (60 por defecto) o definitivo.
 6. Modo por estilos: bloques de N canciones por estilo que rotan; el estilo se detecta automáticamente y solo se corrige a mano si no corresponde.
 7. El anfitrión puede revocar en cualquier momento los permisos de un administrador y devolverlo a invitado.
+8. (15/12) Se adelanta «saltar canción» (FR-017) y se añade la lista «Ya sonaron» (HU10, FR-030). Una canción saltada a mano no cuenta para el bloqueo tras sonar.

@@ -90,6 +90,7 @@ export default function BuscarSeccion({ codigo, token, sonando, enCola, onSesion
     if (sonando?.youtubeId === video.youtubeId) return "Está sonando ahora";
     const i = enCola.findIndex((c) => c.youtubeId === video.youtubeId);
     if (i !== -1) return `Ya está en la cola (posición ${i + 1})`;
+    if (video.yaSono) return video.yaSono;
     if (video.duracionS !== null && video.duracionS > DURACION_MAXIMA_S) return "Dura más de 10 min";
     if (video.duracionS === 0) return "Es un directo";
     return null;
