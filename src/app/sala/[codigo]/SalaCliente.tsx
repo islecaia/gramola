@@ -4,11 +4,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import BuscarSeccion from "@/components/BuscarSeccion";
 import InvitarPanel from "@/components/InvitarPanel";
+import PanelReproductor from "@/components/PanelReproductor";
 import { claseBotonPrincipal, claseInput } from "@/components/estilos";
 import { formatoDuracion, formatoMinutos } from "@/lib/formato";
 import { borrarSesion, guardarSesion, leerAliasRecordado, leerSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
+import { useAhora } from "@/lib/useAhora";
 import { useCola } from "@/lib/useCola";
+import { useEstadoReproductor } from "@/lib/useEstadoReproductor";
 import { NOMBRE_ROL, type CancionCola, type Participante, type RespuestaEntrada, type SalaPublica } from "@/lib/tipos";
 
 type Estado =
@@ -163,7 +166,13 @@ function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; y
   const [invitando, setInvitando] = useState(false);
   const [aviso, setAviso] = useState("");
   const participantes = useNumeroParticipantes(sala.id);
-  const { cargando, sonando, enCola, desconectado } = useCola(sala.id);
+  const { cargando, sonando, enCola, saltada, desconectado, recargar } = useCola(sala.id);
+  const { estado: estadoReproductor, alias: aliasReproductor, recargar: recargarReproductor } = useEstadoReproductor(sala.id);
+  const puedeReproducir = yo.rol !== "guest" && supabase !== null;
+  const alCambiarReproductor = useCallback(() => {
+    recargar();
+    recargarReproductor();
+  }, [recargar, recargarReproductor]);
   const puedeQuitarTodas = yo.rol !== "guest";
 
   async function quitar(cancion: CancionCola) {
@@ -219,23 +228,21 @@ function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; y
         </p>
       )}
 
-      <section className="flex flex-col gap-3 rounded-[20px] bg-superficie p-5">
-        <span className="text-[13px] font-semibold uppercase tracking-wider text-acento">Sonando ahora</span>
-        {sonando ? (
-          <div className="flex items-center gap-3.5">
-            <Miniatura cancion={sonando} grande />
-            <div className="min-w-0">
-              <p className="line-clamp-2 font-display text-lg font-bold leading-snug">{sonando.titulo}</p>
-              <p className="truncate text-sm text-suave">
-                {sonando.canal}
-                {sonando.aliasAnadidaPor && ` · la puso ${sonando.anadidaPor === yo.id ? "tú" : sonando.aliasAnadidaPor}`}
-              </p>
-            </div>
-          </div>
-        ) : (
-          <p className="text-suave">Todavía no suena nada.</p>
-        )}
-      </section>
+      {puedeReproducir && (
+        <PanelReproductor
+          codigo={sala.codigo}
+          token={token}
+          yo={yo}
+          estado={estadoReproductor}
+          aliasReproductor={aliasReproductor}
+          sonando={sonando}
+          hayCola={enCola.length > 0}
+          onCambio={alCambiarReproductor}
+          onSesionCaducada={onSesionCaducada}
+        />
+      )}
+
+      <SonandoAhora sonando={sonando} yo={yo} hayCola={enCola.length > 0} />
 
       <BuscarSeccion codigo={sala.codigo} token={token} sonando={sonando} enCola={enCola} onSesionCaducada={onSesionCaducada} />
 
@@ -250,6 +257,11 @@ function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; y
           )}
         </div>
         {aviso && <p role="alert" className="text-sm text-acento">{aviso}</p>}
+        {saltada && (
+          <p role="status" className="rounded-xl border border-borde px-3.5 py-2.5 text-sm text-suave">
+            Se saltó «<span className="text-texto">{saltada.titulo}</span>» porque no se puede reproducir.
+          </p>
+        )}
         {!supabase ? (
           <p className="text-sm text-tenue">La cola en directo aún no está configurada.</p>
         ) : cargando ? (
@@ -292,6 +304,57 @@ function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; y
 
       {invitando && <InvitarPanel codigo={sala.codigo} nombre={sala.nombre} onCerrar={() => setInvitando(false)} />}
     </main>
+  );
+}
+
+/** «Sonando ahora» para todos, con quién la puso y la barra de progreso (HU4). */
+function SonandoAhora({ sonando, yo, hayCola }: { sonando: CancionCola | null; yo: Participante; hayCola: boolean }) {
+  const ahora = useAhora(1000);
+  const transcurrido =
+    sonando?.inicio && sonando.duracionS > 0
+      ? Math.min(sonando.duracionS, Math.max(0, Math.floor((ahora - new Date(sonando.inicio).getTime()) / 1000)))
+      : null;
+
+  return (
+    <section className="flex flex-col gap-3 rounded-[20px] bg-superficie p-5">
+      <span className="text-[13px] font-semibold uppercase tracking-wider text-acento">Sonando ahora</span>
+      {sonando ? (
+        <>
+          <div className="flex items-center gap-3.5">
+            <Miniatura cancion={sonando} grande />
+            <div className="min-w-0">
+              <p className="line-clamp-2 font-display text-lg font-bold leading-snug">{sonando.titulo}</p>
+              <p className="truncate text-sm text-suave">
+                {sonando.canal}
+                {sonando.aliasAnadidaPor && ` · la puso ${sonando.anadidaPor === yo.id ? "tú" : sonando.aliasAnadidaPor}`}
+              </p>
+            </div>
+          </div>
+          {transcurrido !== null && (
+            <div className="flex flex-col gap-1.5">
+              <div
+                role="progressbar"
+                aria-label="Progreso de la canción"
+                aria-valuemin={0}
+                aria-valuemax={sonando.duracionS}
+                aria-valuenow={transcurrido}
+                className="h-1 overflow-hidden rounded-full bg-borde"
+              >
+                <div className="h-full rounded-full bg-acento" style={{ width: `${(transcurrido / sonando.duracionS) * 100}%` }} />
+              </div>
+              <div className="flex justify-between text-xs text-tenue">
+                <span>{formatoDuracion(transcurrido)}</span>
+                <span>{formatoDuracion(sonando.duracionS)}</span>
+              </div>
+            </div>
+          )}
+        </>
+      ) : hayCola ? (
+        <p className="text-suave">Esperando a que el reproductor empiece la siguiente…</p>
+      ) : (
+        <p className="text-suave">Añade una canción y empezará a sonar.</p>
+      )}
+    </section>
   );
 }
 
