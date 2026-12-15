@@ -54,6 +54,12 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - En la búsqueda (HU5 escenario 4), el servidor marca cada resultado bloqueado (`yaSono`: «Ya sonó · disponible en 42 min») y la pantalla lo muestra con candado y sin botón «Añadir», igual que los que ya están en la cola o duran más de 10 min.
 - Cambiar el tipo y el tiempo de bloqueo en pantalla es la tarea 7 (ajustes). Sin cambios de esquema: las columnas ya existían.
 
+## Saltar y «Ya sonaron» (adelantado de la tarea 7, 15/12)
+
+- Saltar (FR-017): acción `saltar` { cancion } en `POST /api/salas/[codigo]/reproductor`, solo anfitrión y admins, desde cualquier dispositivo. Marca la canción como `skipped` con `skip_reason = 'manual'` y pone a sonar la siguiente; el dispositivo reproductor se entera por Realtime y carga el vídeo nuevo. Una saltada a mano no bloquea (solo cuentan las `played`) ni muestra el aviso de «no se puede reproducir».
+- Botón «Saltar canción» en «Sonando ahora», solo para anfitrión y admins.
+- «Ya sonaron» (HU10, FR-030): sección plegable para todos debajo de la cola, con las últimas 50 canciones `played` o `skipped` por `played_at` descendente: título, quién la puso, hora y «saltada». Se lee junto con la cola y se actualiza con el mismo canal de Realtime.
+
 ## Orden de construcción (≈1 h al día)
 
 | # | Tarea | Historias | Días aprox. |

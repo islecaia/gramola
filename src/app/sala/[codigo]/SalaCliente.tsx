@@ -12,7 +12,7 @@ import { supabase } from "@/lib/supabase";
 import { useAhora } from "@/lib/useAhora";
 import { useCola } from "@/lib/useCola";
 import { useEstadoReproductor } from "@/lib/useEstadoReproductor";
-import { NOMBRE_ROL, type CancionCola, type Participante, type RespuestaEntrada, type SalaPublica } from "@/lib/tipos";
+import { NOMBRE_ROL, type CancionCola, type CancionSonada, type Participante, type RespuestaEntrada, type SalaPublica } from "@/lib/tipos";
 
 type Estado =
   | { tipo: "cargando" }
@@ -166,7 +166,30 @@ function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; y
   const [invitando, setInvitando] = useState(false);
   const [aviso, setAviso] = useState("");
   const participantes = useNumeroParticipantes(sala.id);
-  const { cargando, sonando, enCola, saltada, desconectado, recargar } = useCola(sala.id);
+  const { cargando, sonando, enCola, saltada, historial, desconectado, recargar } = useCola(sala.id);
+  const [saltando, setSaltando] = useState(false);
+
+  /** FR-017: anfitrión o admin saltan la canción actual desde cualquier dispositivo. */
+  async function saltar() {
+    if (!sonando) return;
+    setSaltando(true);
+    setAviso("");
+    try {
+      const res = await fetch(`/api/salas/${sala.codigo}/reproductor`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, accion: "saltar", cancion: sonando.id }),
+      });
+      const datos = await res.json().catch(() => ({}));
+      if (datos.tokenInvalido) onSesionCaducada();
+      else if (!res.ok) setAviso(datos.error ?? "No se pudo saltar la canción.");
+      recargar();
+    } catch {
+      setAviso("No hay conexión: la canción no se ha saltado.");
+    } finally {
+      setSaltando(false);
+    }
+  }
   const { estado: estadoReproductor, alias: aliasReproductor, recargar: recargarReproductor } = useEstadoReproductor(sala.id);
   const puedeReproducir = yo.rol !== "guest" && supabase !== null;
   const alCambiarReproductor = useCallback(() => {
@@ -242,7 +265,13 @@ function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; y
         />
       )}
 
-      <SonandoAhora sonando={sonando} yo={yo} hayCola={enCola.length > 0} />
+      <SonandoAhora
+        sonando={sonando}
+        yo={yo}
+        hayCola={enCola.length > 0}
+        onSaltar={yo.rol !== "guest" ? saltar : undefined}
+        saltando={saltando}
+      />
 
       <BuscarSeccion codigo={sala.codigo} token={token} sonando={sonando} enCola={enCola} onSesionCaducada={onSesionCaducada} />
 
@@ -302,13 +331,28 @@ function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; y
         )}
       </section>
 
+      <YaSonaron historial={historial} yo={yo} />
+
       {invitando && <InvitarPanel codigo={sala.codigo} nombre={sala.nombre} onCerrar={() => setInvitando(false)} />}
     </main>
   );
 }
 
 /** «Sonando ahora» para todos, con quién la puso y la barra de progreso (HU4). */
-function SonandoAhora({ sonando, yo, hayCola }: { sonando: CancionCola | null; yo: Participante; hayCola: boolean }) {
+function SonandoAhora({
+  sonando,
+  yo,
+  hayCola,
+  onSaltar,
+  saltando,
+}: {
+  sonando: CancionCola | null;
+  yo: Participante;
+  hayCola: boolean;
+  /** Solo para anfitrión y admins (FR-017). */
+  onSaltar?: () => void;
+  saltando: boolean;
+}) {
   const ahora = useAhora(1000);
   const transcurrido =
     sonando?.inicio && sonando.duracionS > 0
@@ -348,6 +392,19 @@ function SonandoAhora({ sonando, yo, hayCola }: { sonando: CancionCola | null; y
               </div>
             </div>
           )}
+          {onSaltar && (
+            <button
+              type="button"
+              onClick={onSaltar}
+              disabled={saltando}
+              className="flex min-h-11 items-center justify-center gap-2 self-end rounded-xl border border-borde px-4 text-base font-medium disabled:opacity-60"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M5 5.5v13a1 1 0 0 0 1.5.86L16 13.7V18a1 1 0 0 0 2 0V6a1 1 0 0 0-2 0v4.3L6.5 4.64A1 1 0 0 0 5 5.5Z" />
+              </svg>
+              {saltando ? "Saltando…" : "Saltar canción"}
+            </button>
+          )}
         </>
       ) : hayCola ? (
         <p className="text-suave">Esperando a que el reproductor empiece la siguiente…</p>
@@ -358,7 +415,40 @@ function SonandoAhora({ sonando, yo, hayCola }: { sonando: CancionCola | null; y
   );
 }
 
-function Miniatura({ cancion, grande = false }: { cancion: CancionCola; grande?: boolean }) {
+/** FR-030: lista plegable de lo que ya sonó (y lo que se saltó), de lo más reciente a lo más antiguo. */
+function YaSonaron({ historial, yo }: { historial: CancionSonada[]; yo: Participante }) {
+  if (historial.length === 0) return null;
+  return (
+    <details className="group rounded-[20px] border border-borde">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 [&::-webkit-details-marker]:hidden">
+        <span className="font-display text-lg font-bold">Ya sonaron</span>
+        <span className="flex items-center gap-2 text-[13px] text-tenue">
+          {historial.length} {historial.length === 1 ? "canción" : "canciones"}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="transition-transform group-open:rotate-180" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </span>
+      </summary>
+      <ol className="flex flex-col px-5 pb-3">
+        {historial.map((c) => (
+          <li key={c.id} className="flex items-center gap-3 border-t border-borde/60 py-2.5">
+            <Miniatura cancion={c} />
+            <div className="min-w-0 flex-1">
+              <p className={`truncate font-medium ${c.saltada ? "text-suave" : ""}`}>{c.titulo}</p>
+              <p className="truncate text-[13px] text-tenue">
+                {c.anadidaPor === yo.id ? "Tú" : (c.aliasAnadidaPor ?? "Alguien")} ·{" "}
+                {new Date(c.cuando).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}
+                {c.saltada && " · saltada"}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+function Miniatura({ cancion, grande = false }: { cancion: { miniatura: string }; grande?: boolean }) {
   return (
     <div className={`shrink-0 overflow-hidden rounded-lg bg-borde ${grande ? "h-[54px] w-24" : "h-9 w-16"}`}>
       {cancion.miniatura && (
