@@ -1,5 +1,6 @@
 "use client";
 
+import QRCode from "qrcode";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { claseBotonPrincipal, claseBotonSecundario } from "./estilos";
 import { useAhora } from "@/lib/useAhora";
@@ -16,6 +17,8 @@ interface Props {
   aliasReproductor: string | null;
   sonando: CancionCola | null;
   hayCola: boolean;
+  /** Las 3 siguientes de la cola, para la pantalla grande (FR-013). */
+  proximas: CancionCola[];
   onCambio: () => void;
   onSesionCaducada: () => void;
 }
@@ -114,8 +117,10 @@ export default function PanelReproductor(props: Props) {
 }
 
 /** El vídeo de YouTube que reproduce la cola en orden (FR-008) y salta los que fallan (FR-009). */
-function Reproductor({ codigo, token, sonando, hayCola, onCambio, onSesionCaducada, dispositivo }: Props & { dispositivo: string }) {
+function Reproductor({ codigo, token, sonando, hayCola, proximas, onCambio, onSesionCaducada, dispositivo }: Props & { dispositivo: string }) {
   const contenedor = useRef<HTMLDivElement>(null);
+  const escenario = useRef<HTMLDivElement>(null);
+  const [grande, setGrande] = useState(false);
   const reproductor = useRef<ReproductorYT | null>(null);
   const [listo, setListo] = useState(false);
   const [bloqueado, setBloqueado] = useState(false);
@@ -218,14 +223,70 @@ function Reproductor({ codigo, token, sonando, hayCola, onCambio, onSesionCaduca
     return () => clearInterval(id);
   }, [codigo, token, dispositivo, onCambio]);
 
+  /**
+   * HU6: pantalla grande. El vídeo no se mueve ni se vuelve a crear (no se corta la música):
+   * solo cambia el aspecto del contenedor que lo envuelve, que además se pone a pantalla completa.
+   */
+  async function entrarPantallaGrande() {
+    setGrande(true);
+    try {
+      await escenario.current?.requestFullscreen?.();
+    } catch {
+      // Sin Fullscreen API (p. ej. iPhone): se queda ocupando toda la ventana.
+    }
+  }
+
+  const salirPantallaGrande = useCallback(() => {
+    setGrande(false);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => null);
+  }, []);
+
+  useEffect(() => {
+    if (!grande) return;
+    // Escape sale de la pantalla completa del navegador; aquí se vuelve también a la vista normal.
+    const alCambiar = () => {
+      if (!document.fullscreenElement) setGrande(false);
+    };
+    const alPulsar = (e: KeyboardEvent) => e.key === "Escape" && salirPantallaGrande();
+    document.addEventListener("fullscreenchange", alCambiar);
+    window.addEventListener("keydown", alPulsar);
+    return () => {
+      document.removeEventListener("fullscreenchange", alCambiar);
+      window.removeEventListener("keydown", alPulsar);
+    };
+  }, [grande, salirPantallaGrande]);
+
   return (
     <div className="flex flex-col gap-2">
-      <div className="relative aspect-video w-full overflow-hidden rounded-[20px] bg-black">
+      <div
+        ref={escenario}
+        className={grande ? "fixed inset-0 z-50 flex bg-fondo" : "relative"}
+        aria-label={grande ? "Pantalla grande" : undefined}
+      >
+      <div className={grande ? "relative min-w-0 flex-1 bg-black" : "relative aspect-video w-full overflow-hidden rounded-[20px] bg-black"}>
         <div ref={contenedor} className="size-full" />
+        {grande && (
+          <>
+            <button
+              type="button"
+              onClick={salirPantallaGrande}
+              aria-label="Salir de la pantalla grande"
+              className="absolute left-6 top-6 z-10 flex h-12 items-center gap-2 rounded-xl bg-black/70 px-4 text-base font-semibold"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+              </svg>
+              Salir
+            </button>
+            {sonando && <InfoSonando cancion={sonando} />}
+          </>
+        )}
         {!sonando && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-superficie px-6 text-center">
-            <p className="font-display text-xl font-bold">Añade una canción</p>
-            <p className="text-sm text-suave">En cuanto entre una en la cola, sonará aquí.</p>
+            <p className={`font-display font-bold ${grande ? "text-6xl" : "text-xl"}`}>Añade una canción</p>
+            <p className={grande ? "mt-3 text-2xl text-suave" : "text-sm text-suave"}>
+              {grande ? "Escanea el código QR y pon la primera." : "En cuanto entre una en la cola, sonará aquí."}
+            </p>
           </div>
         )}
         {bloqueado && sonando && (
@@ -241,12 +302,102 @@ function Reproductor({ codigo, token, sonando, hayCola, onCambio, onSesionCaduca
           </button>
         )}
       </div>
-      <p className="text-[13px] text-tenue">Este dispositivo es el reproductor de la sala.</p>
+      {grande && <LateralPantallaGrande codigo={codigo} proximas={proximas} />}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[13px] text-tenue">Este dispositivo es el reproductor de la sala.</p>
+        <button
+          type="button"
+          onClick={entrarPantallaGrande}
+          className="flex min-h-11 items-center gap-2 rounded-xl border border-borde px-4 text-base font-medium"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+          </svg>
+          Pantalla grande
+        </button>
+      </div>
       {fallo && (
         <p role="alert" className="text-sm text-acento">
           {fallo}
         </p>
       )}
     </div>
+  );
+}
+
+/** Pantalla grande: título grande, quién la puso y barra de progreso, sobre el vídeo (diseño, pantalla 5). */
+function InfoSonando({ cancion }: { cancion: CancionCola }) {
+  const ahora = useAhora(1000);
+  const transcurrido =
+    cancion.inicio && cancion.duracionS > 0
+      ? Math.min(cancion.duracionS, Math.max(0, (ahora - new Date(cancion.inicio).getTime()) / 1000))
+      : null;
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-12 pb-10 pt-24">
+      <span className="text-lg font-semibold uppercase tracking-[3px] text-acento">Sonando ahora</span>
+      <p className="line-clamp-2 font-display text-6xl font-bold leading-tight tracking-tight">{cancion.titulo}</p>
+      <p className="text-2xl text-texto/85">
+        {cancion.canal}
+        {cancion.aliasAnadidaPor && (
+          <>
+            {" · la puso "}
+            <span className="font-semibold text-texto">{cancion.aliasAnadidaPor}</span>
+          </>
+        )}
+      </p>
+      {transcurrido !== null && (
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/20">
+          <div className="h-full rounded-full bg-acento" style={{ width: `${(transcurrido / cancion.duracionS) * 100}%` }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Pantalla grande: QR para unirse, código y las 3 siguientes (FR-013), en directo. */
+function LateralPantallaGrande({ codigo, proximas }: { codigo: string; proximas: CancionCola[] }) {
+  const [qr, setQr] = useState("");
+  useEffect(() => {
+    QRCode.toDataURL(`${window.location.origin}/sala/${codigo}`, {
+      margin: 1,
+      width: 640,
+      color: { dark: "#0E0D12", light: "#FFFFFF" },
+    }).then(setQr);
+  }, [codigo]);
+
+  return (
+    <aside className="flex w-[min(34vw,460px)] shrink-0 flex-col gap-8 overflow-hidden bg-[#0A090D] px-10 py-12">
+      <div className="flex flex-col items-center gap-5 text-center">
+        <h2 className="font-display text-4xl font-bold leading-tight">Escanea y pon tu canción</h2>
+        {qr ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={qr} alt={`QR para entrar en la sala ${codigo}`} className="aspect-square w-full max-w-[320px] rounded-3xl bg-white p-3" />
+        ) : (
+          <div className="aspect-square w-full max-w-[320px] rounded-3xl bg-borde" />
+        )}
+        <p className="text-xl text-suave">
+          o entra con el código <span className="font-display font-bold tracking-[4px] text-texto">{codigo}</span>
+        </p>
+      </div>
+      <div className="flex flex-col gap-4">
+        <h3 className="text-base font-semibold uppercase tracking-[3px] text-suave">A continuación</h3>
+        {proximas.length === 0 ? (
+          <p className="text-xl text-tenue">La cola está vacía.</p>
+        ) : (
+          <ol className="flex flex-col gap-4">
+            {proximas.map((c, i) => (
+              <li key={c.id} className="flex items-baseline gap-4">
+                <span className="font-display text-2xl font-bold text-acento">{i + 1}</span>
+                <div className="min-w-0">
+                  <p className="truncate text-2xl font-semibold">{c.titulo}</p>
+                  {c.aliasAnadidaPor && <p className="truncate text-lg text-tenue">la puso {c.aliasAnadidaPor}</p>}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </aside>
   );
 }
