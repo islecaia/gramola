@@ -65,6 +65,8 @@ export interface ResultadoBusqueda {
   canal: string;
   duracionS: number | null;
   miniatura: string;
+  /** Si ya sonó y está bloqueada (HU5 escenario 4), el motivo corto; si no, ausente. */
+  yaSono?: string;
 }
 
 /** Estado del reproductor de la sala (FR-022), tal como lo lee el navegador. */

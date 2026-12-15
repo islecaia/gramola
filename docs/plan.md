@@ -46,6 +46,14 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - Al recargar la página del reproductor se retoma la canción por donde iba (`started_at`). Si el navegador bloquea el sonido sin un toque, aparece «Pulsa para que empiece a sonar».
 - «Sonando ahora» para todos: título, canal, quién la puso y barra de progreso calculada con `started_at` y la duración (sin pausa todavía: pausar y saltar a mano son la tarea 7).
 
+## Reglas de la cola (tarea 5)
+
+- Sin duplicados (FR-010): índice único parcial en `queue_items` (`queued` o `playing`); el servidor responde 409 «Ya está en la cola (posición N)» o «Ya está sonando».
+- Máximo 10 min (FR-021): el servidor rechaza al añadir y la base de datos lo impide (`duration_s` ≤ 600). Los directos tampoco se pueden añadir.
+- Bloqueo tras sonar (FR-011, FR-012), en `src/lib/bloqueo.ts`: con `cooldown_mode = minutes`, una canción que sonó (`played`) hace menos de `cooldown_minutes` (60 por defecto; 0 = sin bloqueo) se rechaza con «Ya sonó, podrás volver a ponerla en X min»; con `permanent`, «Ya sonó en esta sala y no se puede volver a poner». Las que se saltaron por error no cuentan. Se comprueba al añadir, antes de pedir datos a YouTube.
+- En la búsqueda (HU5 escenario 4), el servidor marca cada resultado bloqueado (`yaSono`: «Ya sonó · disponible en 42 min») y la pantalla lo muestra con candado y sin botón «Añadir», igual que los que ya están en la cola o duran más de 10 min.
+- Cambiar el tipo y el tiempo de bloqueo en pantalla es la tarea 7 (ajustes). Sin cambios de esquema: las columnas ya existían.
+
 ## Orden de construcción (≈1 h al día)
 
 | # | Tarea | Historias | Días aprox. |

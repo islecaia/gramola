@@ -1,3 +1,4 @@
+import { bloqueosTrasSonar, etiquetaBloqueo } from "@/lib/bloqueo";
 import { SALA_NO_EXISTE, SIN_BASE_DE_DATOS, SIN_SESION, autenticar, buscarSalaActiva, error } from "@/lib/api";
 import { esCodigoValido, limpiarTexto, normalizarCodigo } from "@/lib/sala";
 import { supabaseServidor } from "@/lib/supabase-servidor";
@@ -34,12 +35,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
     const id = extraerIdYoutube(consulta);
     if (id) {
       const video = await obtenerVideo(id);
-      if (video) return Response.json({ resultados: [video] satisfies ResultadoBusqueda[] });
+      if (video) return Response.json({ resultados: await marcarSonadas(db, sala.id, [video]) });
       // Una palabra suelta de 11 letras parece un identificador: si no es un vídeo, se busca como texto.
       if (consulta.includes("/") || consulta.includes("."))
         return error("Ese enlace no lleva a ningún vídeo de YouTube disponible.", 404);
     }
-    const resultados: ResultadoBusqueda[] = await buscarVideos(consulta);
+    const resultados = await marcarSonadas(db, sala.id, await buscarVideos(consulta));
     return Response.json({ resultados });
   } catch (e) {
     const motivo = e instanceof ErrorYoutube ? e.motivo : "fallo";
@@ -47,4 +48,17 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
       sinBusqueda: true,
     });
   }
+}
+
+/** Marca los resultados que ya sonaron y siguen bloqueados (HU5 escenario 4). */
+async function marcarSonadas(
+  db: NonNullable<ReturnType<typeof supabaseServidor>>,
+  salaId: string,
+  videos: ResultadoBusqueda[],
+): Promise<ResultadoBusqueda[]> {
+  const bloqueos = await bloqueosTrasSonar(db, salaId, videos.map((v) => v.youtubeId));
+  return videos.map((v) => {
+    const b = bloqueos.get(v.youtubeId);
+    return b ? { ...v, yaSono: etiquetaBloqueo(b) } : v;
+  });
 }
