@@ -47,6 +47,15 @@ export interface CancionCola {
   anadidaPor: string | null;
   aliasAnadidaPor: string | null;
   estado: EstadoCancion;
+  /** Cuándo empezó a sonar (ISO), solo si está sonando. */
+  inicio: string | null;
+}
+
+/** Última canción saltada por no poder reproducirse (HU4 escenario 3). */
+export interface CancionSaltada {
+  id: string;
+  titulo: string;
+  cuando: string;
 }
 
 /** Resultado de búsqueda devuelto por /api/salas/[codigo]/buscar. `duracionS` null = desconocida. */
@@ -57,3 +66,15 @@ export interface ResultadoBusqueda {
   duracionS: number | null;
   miniatura: string;
 }
+
+/** Estado del reproductor de la sala (FR-022), tal como lo lee el navegador. */
+export interface EstadoReproductor {
+  participanteId: string | null;
+  dispositivo: string | null;
+  /** Último latido del reproductor (ISO), o null. */
+  latido: string | null;
+}
+
+/** Sin latido durante este tiempo, el reproductor se da por perdido y otro puede tomarlo. */
+export const REPRODUCTOR_CADUCA_MS = 90_000;
+export const LATIDO_MS = 30_000;
