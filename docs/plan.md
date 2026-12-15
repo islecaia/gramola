@@ -60,6 +60,14 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - Botón «Saltar canción» en «Sonando ahora», solo para anfitrión y admins.
 - «Ya sonaron» (HU10, FR-030): sección plegable para todos debajo de la cola, con las últimas 50 canciones `played` o `skipped` por `played_at` descendente: título, quién la puso, hora y «saltada». Se lee junto con la cola y se actualiza con el mismo canal de Realtime.
 
+## Pantalla grande (tarea 6)
+
+- Solo en el dispositivo reproductor (anfitrión o admin): botón «Pantalla grande» bajo el vídeo (HU6, FR-013).
+- El vídeo de YouTube no se mueve ni se vuelve a crear: solo cambia el aspecto del contenedor que lo envuelve (pasa a ocupar toda la ventana) y ese contenedor se pone a pantalla completa con la Fullscreen API. Así entrar y salir no corta la música. En navegadores sin Fullscreen API (iPhone) se queda ocupando toda la ventana.
+- Encima del vídeo: «Sonando ahora», título grande, canal, quién la puso y barra de progreso. A la derecha: «Escanea y pon tu canción» con el QR del enlace de la sala, el código y las 3 siguientes con quién las puso. Todo sale de la misma cola en directo (Realtime).
+- Cola vacía: «Añade una canción» en lugar del vídeo, junto al QR.
+- Salir: botón «Salir» arriba a la izquierda o Escape (también al salir de la pantalla completa del navegador).
+
 ## Orden de construcción (≈1 h al día)
 
 | # | Tarea | Historias | Días aprox. |

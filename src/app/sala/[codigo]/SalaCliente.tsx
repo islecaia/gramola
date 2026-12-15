@@ -260,6 +260,7 @@ function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; y
           aliasReproductor={aliasReproductor}
           sonando={sonando}
           hayCola={enCola.length > 0}
+          proximas={enCola.slice(0, 3)}
           onCambio={alCambiarReproductor}
           onSesionCaducada={onSesionCaducada}
         />
