@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { claseBotonPrincipal, claseBotonSecundario } from "./estilos";
 import { useAhora } from "@/lib/useAhora";
 import { idDispositivo } from "@/lib/useEstadoReproductor";
-import { LATIDO_MS, REPRODUCTOR_CADUCA_MS, type CancionCola, type EstadoReproductor, type Participante } from "@/lib/tipos";
+import { LATIDO_MS, REPRODUCTOR_CADUCA_MS, segundoActual, type CancionCola, type EstadoReproductor, type Participante } from "@/lib/tipos";
 import { YT_ESTADO, cargarAPIYouTube, motivoErrorYT, type ReproductorYT } from "@/lib/youtube-iframe";
 
 interface Props {
@@ -196,8 +196,9 @@ function Reproductor({ codigo, token, sonando, hayCola, proximas, onCambio, onSe
     if (sonando) {
       if (cargado.current === sonando.id) return;
       cargado.current = sonando.id;
-      // Al recargar la página o volver a tomar el reproductor, se retoma por donde iba.
-      const transcurrido = sonando.inicio ? Math.floor((Date.now() - new Date(sonando.inicio).getTime()) / 1000) : 0;
+      // Al recargar la página o volver a tomar el reproductor, se retoma por donde iba
+      // (o por donde se quedó, si estaba parada).
+      const transcurrido = Math.floor(segundoActual(sonando, Date.now()) ?? 0);
       // Si ya tendría que haber terminado (no había reproductor mientras tanto), se da por sonada
       // y se pasa a la siguiente en lugar de empezarla otra vez.
       if (sonando.duracionS > 0 && transcurrido >= sonando.duracionS - 3) {
@@ -215,44 +216,50 @@ function Reproductor({ codigo, token, sonando, hayCola, proximas, onCambio, onSe
     if (hayCola) siguienteRef.current();
   }, [listo, sonando, hayCola]);
 
-  /** Guarda en qué segundo va el vídeo (started_at = ahora − segundos) para que la barra de todos lo siga. */
+  /**
+   * Dice al servidor en qué segundo va el vídeo y si está parado. Parado: la barra de «Sonando ahora»
+   * de todos se queda fija en ese segundo. Sonando: la barra sigue desde ahí.
+   */
   const enviarPosicion = useCallback(
-    (cancion: string, segundos: number) => {
-      llamar(codigo, { token, dispositivo, accion: "posicion", cancion, segundos }).catch(() => null);
+    (cancion: string, segundos: number, pausada: boolean) => {
+      llamar(codigo, { token, dispositivo, accion: "posicion", cancion, segundos, pausada }).catch(() => null);
     },
     [codigo, token, dispositivo],
   );
 
   // Vigilante, cada segundo: si hay canción y el vídeo lleva 2 s sin sonar (el navegador no lo deja
-  // empezar sin un toque, o se ha pausado), aparece «Pulsa para que empiece a sonar». Mientras está
-  // en pausa se guarda su posición cada 3 s (la barra de «Sonando ahora» se queda quieta para todos)
-  // y al volver a sonar se guarda una vez más.
+  // empezar sin un toque, o se ha pausado), aparece «Pulsa para que empiece a sonar» y se avisa una
+  // sola vez al servidor de que está parada en tal segundo. Al volver a sonar se avisa otra vez.
   useEffect(() => {
     if (!listo) return;
     let segundosParado = 0;
-    let estabaParado = false;
+    let pausaEnviada = false;
     const id = setInterval(() => {
       const yt = reproductor.current;
       const cancion = actual.current;
       if (!yt || !cancion || cargado.current !== cancion.id) {
         segundosParado = 0;
-        estabaParado = false;
+        pausaEnviada = false;
         return;
       }
       const e = yt.getPlayerState();
       if (e === YT_ESTADO.SONANDO) {
-        if (estabaParado) enviarPosicion(cancion.id, yt.getCurrentTime());
+        if (pausaEnviada || cancion.pausadaEnS !== null) enviarPosicion(cancion.id, yt.getCurrentTime(), false);
         segundosParado = 0;
-        estabaParado = false;
+        pausaEnviada = false;
         setBloqueado(false);
         return;
       }
       if (e !== YT_ESTADO.PAUSADO && e !== YT_ESTADO.SIN_EMPEZAR && e !== YT_ESTADO.PREPARADO) return;
       segundosParado += 1;
-      estabaParado = true;
-      if (segundosParado >= 2) setBloqueado(true);
-      // Solo en pausa: sin empezar, YouTube aún no da un segundo fiable.
-      if (e === YT_ESTADO.PAUSADO && segundosParado % 3 === 0) enviarPosicion(cancion.id, yt.getCurrentTime());
+      if (segundosParado < 2) return;
+      setBloqueado(true);
+      if (!pausaEnviada && cancion.pausadaEnS === null) {
+        // En pausa, YouTube da el segundo exacto; sin empezar aún no, así que se usa el que marca la cola.
+        const segundos = e === YT_ESTADO.PAUSADO ? yt.getCurrentTime() : (segundoActual(cancion, Date.now()) ?? 0);
+        enviarPosicion(cancion.id, segundos, true);
+      }
+      pausaEnviada = true;
     }, 1000);
     return () => clearInterval(id);
   }, [listo, enviarPosicion]);
@@ -341,7 +348,7 @@ function Reproductor({ codigo, token, sonando, hayCola, proximas, onCambio, onSe
               const yt = reproductor.current;
               if (!yt) return;
               // Se sigue desde el segundo que marca la cola, para que vídeo y «Sonando ahora» vayan a la par.
-              const transcurrido = sonando.inicio ? (Date.now() - new Date(sonando.inicio).getTime()) / 1000 : 0;
+              const transcurrido = segundoActual(sonando, Date.now()) ?? 0;
               if (sonando.duracionS > 0 && transcurrido >= sonando.duracionS - 3) {
                 yt.stopVideo();
                 siguienteRef.current(sonando.id);
@@ -384,10 +391,7 @@ function Reproductor({ codigo, token, sonando, hayCola, proximas, onCambio, onSe
 /** Pantalla grande: título grande, quién la puso y barra de progreso, sobre el vídeo (diseño, pantalla 5). */
 function InfoSonando({ cancion }: { cancion: CancionCola }) {
   const ahora = useAhora(1000);
-  const transcurrido =
-    cancion.inicio && cancion.duracionS > 0
-      ? Math.min(cancion.duracionS, Math.max(0, (ahora - new Date(cancion.inicio).getTime()) / 1000))
-      : null;
+  const transcurrido = segundoActual(cancion, ahora);
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-12 pb-10 pt-24">
       <span className="text-lg font-semibold uppercase tracking-[3px] text-acento">Sonando ahora</span>

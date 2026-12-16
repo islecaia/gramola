@@ -49,6 +49,19 @@ export interface CancionCola {
   estado: EstadoCancion;
   /** Cuándo empezó a sonar (ISO), solo si está sonando. */
   inicio: string | null;
+  /** Si el vídeo del reproductor está parado: el segundo en el que se quedó. Si suena, null. */
+  pausadaEnS: number | null;
+}
+
+/**
+ * Segundo por el que va la canción que suena: fijo si el vídeo está parado y, si no,
+ * calculado desde que empezó (started_at). null si no se sabe.
+ */
+export function segundoActual(cancion: CancionCola, ahora: number): number | null {
+  if (cancion.duracionS <= 0) return null;
+  if (cancion.pausadaEnS !== null) return Math.min(cancion.duracionS, Math.max(0, cancion.pausadaEnS));
+  if (!cancion.inicio) return null;
+  return Math.min(cancion.duracionS, Math.max(0, (ahora - new Date(cancion.inicio).getTime()) / 1000));
 }
 
 /** Última canción saltada por no poder reproducirse (HU4 escenario 3). */

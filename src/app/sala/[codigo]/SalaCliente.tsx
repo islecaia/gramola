@@ -12,7 +12,7 @@ import { supabase } from "@/lib/supabase";
 import { useAhora } from "@/lib/useAhora";
 import { useCola } from "@/lib/useCola";
 import { useEstadoReproductor } from "@/lib/useEstadoReproductor";
-import { NOMBRE_ROL, type CancionCola, type CancionSonada, type Participante, type RespuestaEntrada, type SalaPublica } from "@/lib/tipos";
+import { NOMBRE_ROL, segundoActual, type CancionCola, type CancionSonada, type Participante, type RespuestaEntrada, type SalaPublica } from "@/lib/tipos";
 
 type Estado =
   | { tipo: "cargando" }
@@ -355,10 +355,8 @@ function SonandoAhora({
   saltando: boolean;
 }) {
   const ahora = useAhora(1000);
-  const transcurrido =
-    sonando?.inicio && sonando.duracionS > 0
-      ? Math.min(sonando.duracionS, Math.max(0, Math.floor((ahora - new Date(sonando.inicio).getTime()) / 1000)))
-      : null;
+  const segundo = sonando ? segundoActual(sonando, ahora) : null;
+  const transcurrido = segundo === null ? null : Math.floor(segundo);
 
   return (
     <section className="flex flex-col gap-3 rounded-[20px] bg-superficie p-5">
