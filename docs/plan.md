@@ -69,6 +69,13 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - Cola vacía: «Añade una canción» en lugar del vídeo, junto al QR.
 - Salir: botón «Salir» arriba a la izquierda o Escape (también al salir de la pantalla completa del navegador).
 
+## Sala en el ordenador (16/12)
+
+- En el móvil la sala es una sola columna (máx. 448 px). Desde 1024 px de ancho (`lg`) pasa a dos columnas en un contenedor de hasta 1152 px (`max-w-6xl`), con el mismo tema:
+  - Izquierda, más ancha (3/5): la sala y el reproductor: cabecera (nombre, código, Invitar) y vídeo con «Pantalla grande» y «Dejar de reproducir». Aquí irán también los ajustes de la sala (tarea 7).
+  - Derecha (2/5): todo lo de las canciones: arriba del todo «Sonando ahora» con «Saltar canción», y debajo el buscador, «A continuación» con sus avisos y «Ya sonaron».
+- El orden en el móvil no cambia: cabecera, reproductor, sonando ahora, buscador, cola y ya sonaron.
+
 ## Orden de construcción (≈1 h al día)
 
 | # | Tarea | Historias | Días aprox. |

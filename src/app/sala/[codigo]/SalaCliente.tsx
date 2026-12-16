@@ -218,121 +218,132 @@ function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; y
   const totalS = enCola.reduce((suma, c) => suma + c.duracionS, 0);
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-5 pb-10 pt-10">
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="truncate font-display text-[26px] font-bold tracking-tight">{sala.nombre}</h1>
-          <p className="text-sm text-suave">
-            Código <span className="font-display font-bold tracking-[2px] text-texto">{sala.codigo}</span>
-            {participantes !== null && ` · ${participantes} en la sala`}
-          </p>
-          <p className="mt-1 text-[13px] text-tenue">
-            Eres <span className="text-texto">{yo.alias}</span> · {NOMBRE_ROL[yo.rol]}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setInvitando(true)}
-          className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-borde px-4 text-base font-medium"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="18" cy="5" r="3" />
-            <circle cx="6" cy="12" r="3" />
-            <circle cx="18" cy="19" r="3" />
-            <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
-          </svg>
-          Invitar
-        </button>
-      </header>
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-5 pb-10 pt-10 lg:max-w-6xl lg:px-8">
+      {/*
+        Móvil: una columna, en el orden de siempre. Ordenador (lg): dos columnas. A la izquierda, más
+        ancha, la sala y el reproductor (cabecera y vídeo); a la derecha, todo lo de las canciones
+        («Sonando ahora» arriba, buscador, cola y «Ya sonaron»).
+      */}
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-8">
+        <div className="flex flex-col gap-5">
+          <header className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="truncate font-display text-[26px] font-bold tracking-tight">{sala.nombre}</h1>
+              <p className="text-sm text-suave">
+                Código <span className="font-display font-bold tracking-[2px] text-texto">{sala.codigo}</span>
+                {participantes !== null && ` · ${participantes} en la sala`}
+              </p>
+              <p className="mt-1 text-[13px] text-tenue">
+                Eres <span className="text-texto">{yo.alias}</span> · {NOMBRE_ROL[yo.rol]}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setInvitando(true)}
+              className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-borde px-4 text-base font-medium"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="18" cy="5" r="3" />
+                <circle cx="6" cy="12" r="3" />
+                <circle cx="18" cy="19" r="3" />
+                <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+              </svg>
+              Invitar
+            </button>
+          </header>
 
-      {desconectado && (
-        <p role="status" className="rounded-xl border border-borde px-4 py-2.5 text-sm text-suave">
-          Reconectando…
-        </p>
-      )}
+          {desconectado && (
+            <p role="status" className="rounded-xl border border-borde px-4 py-2.5 text-sm text-suave">
+              Reconectando…
+            </p>
+          )}
 
-      {puedeReproducir && (
-        <PanelReproductor
-          codigo={sala.codigo}
-          token={token}
-          yo={yo}
-          estado={estadoReproductor}
-          aliasReproductor={aliasReproductor}
-          sonando={sonando}
-          hayCola={enCola.length > 0}
-          proximas={enCola.slice(0, 3)}
-          onCambio={alCambiarReproductor}
-          onSesionCaducada={onSesionCaducada}
-        />
-      )}
-
-      <SonandoAhora
-        sonando={sonando}
-        yo={yo}
-        hayCola={enCola.length > 0}
-        onSaltar={yo.rol !== "guest" ? saltar : undefined}
-        saltando={saltando}
-      />
-
-      <BuscarSeccion codigo={sala.codigo} token={token} sonando={sonando} enCola={enCola} onSesionCaducada={onSesionCaducada} />
-
-      <section className="flex flex-col gap-2">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="font-display text-lg font-bold">A continuación</h2>
-          {enCola.length > 0 && (
-            <span className="text-[13px] text-tenue">
-              {enCola.length} {enCola.length === 1 ? "canción" : "canciones"}
-              {totalS > 0 && ` · ${formatoMinutos(totalS)}`}
-            </span>
+          {puedeReproducir && (
+            <PanelReproductor
+              codigo={sala.codigo}
+              token={token}
+              yo={yo}
+              estado={estadoReproductor}
+              aliasReproductor={aliasReproductor}
+              sonando={sonando}
+              hayCola={enCola.length > 0}
+              proximas={enCola.slice(0, 3)}
+              onCambio={alCambiarReproductor}
+              onSesionCaducada={onSesionCaducada}
+            />
           )}
         </div>
-        {aviso && <p role="alert" className="text-sm text-acento">{aviso}</p>}
-        {saltada && (
-          <p role="status" className="rounded-xl border border-borde px-3.5 py-2.5 text-sm text-suave">
-            Se saltó «<span className="text-texto">{saltada.titulo}</span>» porque no se puede reproducir.
-          </p>
-        )}
-        {!supabase ? (
-          <p className="text-sm text-tenue">La cola en directo aún no está configurada.</p>
-        ) : cargando ? (
-          <p className="text-sm text-tenue">Cargando la cola…</p>
-        ) : enCola.length === 0 ? (
-          <p className="text-sm text-tenue">La cola está vacía. ¡Añade la primera canción!</p>
-        ) : (
-          <ol className="flex flex-col">
-            {enCola.map((cancion, i) => {
-              const esMia = cancion.anadidaPor === yo.id;
-              return (
-                <li key={cancion.id} className="flex items-center gap-3 border-b border-borde/60 py-2.5">
-                  <span className="w-5 shrink-0 text-center text-sm text-tenue">{i + 1}</span>
-                  <Miniatura cancion={cancion} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{cancion.titulo}</p>
-                    <p className="truncate text-[13px] text-tenue">
-                      {esMia ? "Tú" : (cancion.aliasAnadidaPor ?? "Alguien")}
-                      {cancion.duracionS > 0 && ` · ${formatoDuracion(cancion.duracionS)}`}
-                    </p>
-                  </div>
-                  {(esMia || puedeQuitarTodas) && (
-                    <button
-                      type="button"
-                      onClick={() => quitar(cancion)}
-                      aria-label={`Quitar ${cancion.titulo} de la cola`}
-                      className="flex size-11 shrink-0 items-center justify-center rounded-xl text-suave"
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                        <path d="M6 6l12 12M18 6 6 18" />
-                      </svg>
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </section>
 
-      <YaSonaron historial={historial} yo={yo} />
+        <div className="flex flex-col gap-5">
+          <SonandoAhora
+            sonando={sonando}
+            yo={yo}
+            hayCola={enCola.length > 0}
+            onSaltar={yo.rol !== "guest" ? saltar : undefined}
+            saltando={saltando}
+          />
+
+          <BuscarSeccion codigo={sala.codigo} token={token} sonando={sonando} enCola={enCola} onSesionCaducada={onSesionCaducada} />
+
+          <section className="flex flex-col gap-2">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="font-display text-lg font-bold">A continuación</h2>
+              {enCola.length > 0 && (
+                <span className="text-[13px] text-tenue">
+                  {enCola.length} {enCola.length === 1 ? "canción" : "canciones"}
+                  {totalS > 0 && ` · ${formatoMinutos(totalS)}`}
+                </span>
+              )}
+            </div>
+            {aviso && <p role="alert" className="text-sm text-acento">{aviso}</p>}
+            {saltada && (
+              <p role="status" className="rounded-xl border border-borde px-3.5 py-2.5 text-sm text-suave">
+                Se saltó «<span className="text-texto">{saltada.titulo}</span>» porque no se puede reproducir.
+              </p>
+            )}
+            {!supabase ? (
+              <p className="text-sm text-tenue">La cola en directo aún no está configurada.</p>
+            ) : cargando ? (
+              <p className="text-sm text-tenue">Cargando la cola…</p>
+            ) : enCola.length === 0 ? (
+              <p className="text-sm text-tenue">La cola está vacía. ¡Añade la primera canción!</p>
+            ) : (
+              <ol className="flex flex-col">
+                {enCola.map((cancion, i) => {
+                  const esMia = cancion.anadidaPor === yo.id;
+                  return (
+                    <li key={cancion.id} className="flex items-center gap-3 border-b border-borde/60 py-2.5">
+                      <span className="w-5 shrink-0 text-center text-sm text-tenue">{i + 1}</span>
+                      <Miniatura cancion={cancion} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium">{cancion.titulo}</p>
+                        <p className="truncate text-[13px] text-tenue">
+                          {esMia ? "Tú" : (cancion.aliasAnadidaPor ?? "Alguien")}
+                          {cancion.duracionS > 0 && ` · ${formatoDuracion(cancion.duracionS)}`}
+                        </p>
+                      </div>
+                      {(esMia || puedeQuitarTodas) && (
+                        <button
+                          type="button"
+                          onClick={() => quitar(cancion)}
+                          aria-label={`Quitar ${cancion.titulo} de la cola`}
+                          className="flex size-11 shrink-0 items-center justify-center rounded-xl text-suave"
+                        >
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                            <path d="M6 6l12 12M18 6 6 18" />
+                          </svg>
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
+
+          <YaSonaron historial={historial} yo={yo} />
+        </div>
+      </div>
 
       {invitando && <InvitarPanel codigo={sala.codigo} nombre={sala.nombre} onCerrar={() => setInvitando(false)} />}
     </main>
