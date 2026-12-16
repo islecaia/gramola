@@ -221,8 +221,8 @@ function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; y
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-5 pb-10 pt-10 lg:max-w-6xl lg:px-8">
       {/*
         Móvil: una columna, en el orden de siempre. Ordenador (lg): dos columnas. A la izquierda, más
-        ancha, la sala y el reproductor (cabecera, vídeo, «Sonando ahora»); a la derecha, todo lo de las
-        canciones (buscador, cola y «Ya sonaron»).
+        ancha, la sala y el reproductor (cabecera y vídeo); a la derecha, todo lo de las canciones
+        («Sonando ahora» arriba, buscador, cola y «Ya sonaron»).
       */}
       <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-8">
         <div className="flex flex-col gap-5">
@@ -272,7 +272,9 @@ function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; y
               onSesionCaducada={onSesionCaducada}
             />
           )}
+        </div>
 
+        <div className="flex flex-col gap-5">
           <SonandoAhora
             sonando={sonando}
             yo={yo}
@@ -280,9 +282,7 @@ function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; y
             onSaltar={yo.rol !== "guest" ? saltar : undefined}
             saltando={saltando}
           />
-        </div>
 
-        <div className="flex flex-col gap-5">
           <BuscarSeccion codigo={sala.codigo} token={token} sonando={sonando} enCola={enCola} onSesionCaducada={onSesionCaducada} />
 
           <section className="flex flex-col gap-2">
