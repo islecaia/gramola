@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { hashToken } from "./sala";
-import type { Participante, Rol, SalaPublica } from "./tipos";
+import { CADUCIDAD_SALA_MS, type Participante, type Rol, type SalaPublica } from "./tipos";
 
 export function error(mensaje: string, status: number, extra: Record<string, unknown> = {}) {
   return Response.json({ error: mensaje, ...extra }, { status });
@@ -14,14 +14,23 @@ export const SALA_NO_EXISTE = () => error("Esta sala no existe o ha terminado.",
 /** Código de Postgres para «valor duplicado en un índice único». */
 export const DUPLICADO = "23505";
 
+/**
+ * La sala activa con ese código, o null si no existe o ha terminado.
+ * FR-023: si lleva 5 días sin actividad se cierra aquí mismo, la primera vez que alguien la pide.
+ */
 export async function buscarSalaActiva(db: SupabaseClient, codigo: string): Promise<SalaPublica | null> {
   const { data } = await db
     .from("rooms")
-    .select("id, code, name")
+    .select("id, code, name, last_activity_at")
     .eq("code", codigo)
     .eq("status", "active")
     .maybeSingle();
-  return data ? { id: data.id, codigo: data.code, nombre: data.name } : null;
+  if (!data) return null;
+  if (Date.now() - new Date(data.last_activity_at).getTime() > CADUCIDAD_SALA_MS) {
+    await db.from("rooms").update({ status: "closed" }).eq("id", data.id).eq("status", "active");
+    return null;
+  }
+  return { id: data.id, codigo: data.code, nombre: data.name };
 }
 
 export function aParticipante(fila: { id: string; alias: string; role: Rol }): Participante {

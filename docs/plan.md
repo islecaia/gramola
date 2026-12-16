@@ -25,7 +25,7 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - Reglas en el servidor (rutas API o funciones de Postgres), no en el cliente: duplicados (FR-010), bloqueo (FR-011/012), máximo de 10 min (FR-021), permisos por rol (FR-015 a FR-018) y el orden por bloques de estilo (FR-028).
 - Seguridad: el navegador (clave `anon`) solo lee `rooms`, `participants`, `styles` y `queue_items` (RLS) y recibe sus cambios por Realtime. Todas las escrituras pasan por rutas API (`src/app/api/`) con la clave `service_role`, que comprueban el token del participante.
 - Esquema en `supabase/migrations/` (se aplica en el SQL Editor de Supabase). Un índice único parcial impide duplicados en la cola incluso si dos personas añaden a la vez.
-- Caducidad: tarea programada diaria (Vercel Cron) que cierra las salas con más de 5 días sin actividad (FR-023).
+- Caducidad (FR-023): una sala con más de 5 días sin actividad (`last_activity_at`) se cierra la primera vez que alguien la pide (`buscarSalaActiva`, en todas las rutas API). Así no hace falta una tarea programada (Vercel Cron) ni un secreto más; para quien abre el enlace el resultado es el mismo: «Esta sala no existe o ha terminado». (Cambio del 16/12, tarea 7.)
 
 ## Búsqueda y cola (tarea 3)
 
@@ -69,10 +69,25 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - Cola vacía: «Añade una canción» en lugar del vídeo, junto al QR.
 - Salir: botón «Salir» arriba a la izquierda o Escape (también al salir de la pantalla completa del navegador).
 
+## Roles, ajustes y cerrar sala (tarea 7, 16/12)
+
+- Sin cambios de esquema: `participants.role`, `rooms.cooldown_mode`, `cooldown_minutes` y `status` ya existían.
+- `PATCH /api/salas/[codigo]/participantes/[id]` { token, rol }: «Hacer admin» (`admin`) lo pueden hacer el anfitrión y los admins, solo a un invitado; «Quitar admin» (`guest`) solo el anfitrión, solo a un admin (FR-016, decisiones 1 y 7). Al anfitrión no se le cambia el rol. El cambio solo se aplica si el participante sigue con el rol comprobado.
+- `PATCH /api/salas/[codigo]` { token, modoBloqueo, minutosBloqueo }: ajustes del bloqueo tras sonar (HU8, FR-012), anfitrión y admins. Fuera de 0–240 responde «El bloqueo tras sonar tiene que estar entre 0 y 240 minutos.». Se aplica a las nuevas peticiones porque `bloqueo.ts` ya lee la sala en cada una.
+- `DELETE /api/salas/[codigo]` { token }: cerrar la sala, solo el anfitrión (FR-023). Pone `status = 'closed'` y suelta el reproductor.
+- Todos los permisos se comprueban en el servidor con el rol que hay en la base de datos en ese momento, no con el que recuerda el navegador. El navegador sigue sin poder escribir (RLS).
+- En directo para todos (Realtime): la lista de participantes con su rol (FR-019), el propio rol (si te hacen admin aparecen al momento los controles; si te lo quitan, desaparecen), los ajustes y el cierre: con la sala cerrada todos pasan a «Esta sala no existe o ha terminado».
+- Interfaz «Gestionar sala» (diseño, pantalla 4), plegable, con dos pestañas:
+  - Participantes: inicial con color, alias («(tú)»), rol (Anfitrión en rosa, Admin en ámbar, Invitado en gris) y los botones «Hacer admin» / «Quitar admin» solo a quien puede usarlos.
+  - Ajustes: «Por tiempo» / «Definitivo», minutos con campo numérico (0 a 240) y deslizador (de 5 en 5), texto de la regla y «Guardar». Un invitado ve la regla sin poder cambiarla (HU8 escenario 3). Al final, solo para el anfitrión, «Cerrar sala» con confirmación.
+  - Para un invitado se titula «Participantes y reglas».
+- Dónde: en el ordenador, en la columna izquierda debajo del reproductor; en el móvil, al final de la sala, después de «Ya sonaron».
+- Pendiente de FR-017 (no entra en esta tarea): reordenar la cola y pausar/reanudar.
+
 ## Sala en el ordenador (16/12)
 
 - En el móvil la sala es una sola columna (máx. 448 px). Desde 1024 px de ancho (`lg`) pasa a dos columnas en un contenedor de hasta 1152 px (`max-w-6xl`), con el mismo tema:
-  - Izquierda, más ancha (3/5): la sala y el reproductor: cabecera (nombre, código, Invitar) y vídeo con «Pantalla grande» y «Dejar de reproducir». Aquí irán también los ajustes de la sala (tarea 7).
+  - Izquierda, más ancha (3/5): la sala y el reproductor: cabecera (nombre, código, Invitar), vídeo con «Pantalla grande» y «Dejar de reproducir», y «Gestionar sala» (tarea 7).
   - Derecha (2/5): todo lo de las canciones: arriba del todo «Sonando ahora» con «Saltar canción», y debajo el buscador, «A continuación» con sus avisos y «Ya sonaron».
 - El orden en el móvil no cambia: cabecera, reproductor, sonando ahora, buscador, cola y ya sonaron.
 
