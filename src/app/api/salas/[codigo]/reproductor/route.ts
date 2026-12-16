@@ -17,6 +17,8 @@ import { MOTIVO_MANUAL, REPRODUCTOR_CADUCA_MS, type Participante } from "@/lib/t
  * - saltar { cancion }: anfitrión o admin, desde cualquier dispositivo (FR-017). La canción queda
  *   saltada con motivo «manual» (no cuenta para el bloqueo tras sonar) y empieza la siguiente.
  *   El reproductor se entera por Realtime.
+ * - posicion { cancion, segundos }: el reproductor dice en qué segundo va el vídeo (al reanudar y,
+ *   mientras está en pausa, cada pocos segundos). Se guarda como started_at = ahora − segundos.
  *
  * Todos los cambios de estado de la cola pasan por aquí, con la clave service_role.
  */
@@ -101,6 +103,22 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
     case "siguiente": {
       if (!soyYo) return error("Otro dispositivo es ahora el reproductor.", 409, { perdido: true });
       return siguiente(db, sala.id, yo, cuerpo, ahora);
+    }
+
+    case "posicion": {
+      // El vídeo real manda: started_at = ahora − segundo en el que va. Así la barra de «Sonando ahora»
+      // de todos sigue al vídeo (se queda quieta mientras está en pausa) y no se da por terminada antes.
+      if (!soyYo) return error("Otro dispositivo es ahora el reproductor.", 409, { perdido: true });
+      const segundos = Number(cuerpo.segundos);
+      if (typeof cuerpo.cancion !== "string" || !cuerpo.cancion || !Number.isFinite(segundos) || segundos < 0)
+        return error("Falta la canción o el segundo.", 400);
+      await db
+        .from("queue_items")
+        .update({ started_at: new Date(ahora.getTime() - Math.floor(segundos) * 1000).toISOString() })
+        .eq("id", cuerpo.cancion)
+        .eq("room_id", sala.id)
+        .eq("status", "playing");
+      return Response.json({ ok: true });
     }
 
     default:

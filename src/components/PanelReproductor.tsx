@@ -207,18 +207,55 @@ function Reproductor({ codigo, token, sonando, hayCola, proximas, onCambio, onSe
       }
       const desde = transcurrido > 0 ? transcurrido : 0;
       yt.loadVideoById({ videoId: sonando.youtubeId, startSeconds: desde });
-      // Si el navegador no deja empezar con sonido sin un toque (se queda sin empezar o en pausa),
-      // se pide uno con «Pulsa para que empiece a sonar».
-      const t = setTimeout(() => {
-        const e = yt.getPlayerState();
-        if (e !== YT_ESTADO.SONANDO && e !== YT_ESTADO.CARGANDO && e !== YT_ESTADO.TERMINADO) setBloqueado(true);
-      }, 3000);
-      return () => clearTimeout(t);
+      // Si el navegador no deja empezar con sonido sin un toque, lo detecta el vigilante de abajo.
+      return;
     }
     cargado.current = null;
     yt.stopVideo();
     if (hayCola) siguienteRef.current();
   }, [listo, sonando, hayCola]);
+
+  /** Guarda en qué segundo va el vídeo (started_at = ahora − segundos) para que la barra de todos lo siga. */
+  const enviarPosicion = useCallback(
+    (cancion: string, segundos: number) => {
+      llamar(codigo, { token, dispositivo, accion: "posicion", cancion, segundos }).catch(() => null);
+    },
+    [codigo, token, dispositivo],
+  );
+
+  // Vigilante, cada segundo: si hay canción y el vídeo lleva 2 s sin sonar (el navegador no lo deja
+  // empezar sin un toque, o se ha pausado), aparece «Pulsa para que empiece a sonar». Mientras está
+  // en pausa se guarda su posición cada 3 s (la barra de «Sonando ahora» se queda quieta para todos)
+  // y al volver a sonar se guarda una vez más.
+  useEffect(() => {
+    if (!listo) return;
+    let segundosParado = 0;
+    let estabaParado = false;
+    const id = setInterval(() => {
+      const yt = reproductor.current;
+      const cancion = actual.current;
+      if (!yt || !cancion || cargado.current !== cancion.id) {
+        segundosParado = 0;
+        estabaParado = false;
+        return;
+      }
+      const e = yt.getPlayerState();
+      if (e === YT_ESTADO.SONANDO) {
+        if (estabaParado) enviarPosicion(cancion.id, yt.getCurrentTime());
+        segundosParado = 0;
+        estabaParado = false;
+        setBloqueado(false);
+        return;
+      }
+      if (e !== YT_ESTADO.PAUSADO && e !== YT_ESTADO.SIN_EMPEZAR && e !== YT_ESTADO.PREPARADO) return;
+      segundosParado += 1;
+      estabaParado = true;
+      if (segundosParado >= 2) setBloqueado(true);
+      // Solo en pausa: sin empezar, YouTube aún no da un segundo fiable.
+      if (e === YT_ESTADO.PAUSADO && segundosParado % 3 === 0) enviarPosicion(cancion.id, yt.getCurrentTime());
+    }, 1000);
+    return () => clearInterval(id);
+  }, [listo, enviarPosicion]);
 
   // Latido: «sigo siendo el reproductor».
   useEffect(() => {
@@ -301,10 +338,20 @@ function Reproductor({ codigo, token, sonando, hayCola, proximas, onCambio, onSe
           <button
             type="button"
             onClick={() => {
-              reproductor.current?.playVideo();
+              const yt = reproductor.current;
+              if (!yt) return;
+              // Se sigue desde el segundo que marca la cola, para que vídeo y «Sonando ahora» vayan a la par.
+              const transcurrido = sonando.inicio ? (Date.now() - new Date(sonando.inicio).getTime()) / 1000 : 0;
+              if (sonando.duracionS > 0 && transcurrido >= sonando.duracionS - 3) {
+                yt.stopVideo();
+                siguienteRef.current(sonando.id);
+              } else {
+                if (transcurrido > 0 && Math.abs(yt.getCurrentTime() - transcurrido) > 2) yt.seekTo(transcurrido, true);
+                yt.playVideo();
+              }
               setBloqueado(false);
             }}
-            className="absolute inset-0 flex items-center justify-center bg-black/70 font-display text-lg font-bold"
+            className={`absolute inset-0 z-20 flex items-center justify-center bg-black/70 font-display font-bold ${grande ? "text-4xl" : "text-lg"}`}
           >
             Pulsa para que empiece a sonar
           </button>
