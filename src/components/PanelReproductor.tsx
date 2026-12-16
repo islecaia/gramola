@@ -196,14 +196,22 @@ function Reproductor({ codigo, token, sonando, hayCola, proximas, onCambio, onSe
     if (sonando) {
       if (cargado.current === sonando.id) return;
       cargado.current = sonando.id;
-      // Al recargar la página, se retoma por donde iba.
+      // Al recargar la página o volver a tomar el reproductor, se retoma por donde iba.
       const transcurrido = sonando.inicio ? Math.floor((Date.now() - new Date(sonando.inicio).getTime()) / 1000) : 0;
-      const desde = sonando.duracionS > 0 && transcurrido > 0 && transcurrido < sonando.duracionS - 5 ? transcurrido : 0;
+      // Si ya tendría que haber terminado (no había reproductor mientras tanto), se da por sonada
+      // y se pasa a la siguiente en lugar de empezarla otra vez.
+      if (sonando.duracionS > 0 && transcurrido >= sonando.duracionS - 3) {
+        yt.stopVideo();
+        siguienteRef.current(sonando.id);
+        return;
+      }
+      const desde = transcurrido > 0 ? transcurrido : 0;
       yt.loadVideoById({ videoId: sonando.youtubeId, startSeconds: desde });
-      // Si el navegador no deja empezar con sonido sin un toque, se pide uno.
+      // Si el navegador no deja empezar con sonido sin un toque (se queda sin empezar o en pausa),
+      // se pide uno con «Pulsa para que empiece a sonar».
       const t = setTimeout(() => {
         const e = yt.getPlayerState();
-        if (e === YT_ESTADO.SIN_EMPEZAR || e === YT_ESTADO.PREPARADO) setBloqueado(true);
+        if (e !== YT_ESTADO.SONANDO && e !== YT_ESTADO.CARGANDO && e !== YT_ESTADO.TERMINADO) setBloqueado(true);
       }, 3000);
       return () => clearTimeout(t);
     }
