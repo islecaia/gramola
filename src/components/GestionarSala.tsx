@@ -1,0 +1,355 @@
+"use client";
+
+import { useState } from "react";
+import { claseInput } from "./estilos";
+import { BLOQUEO_MIN_MAX, type AjustesSala, type ModoBloqueo, type Participante, type ParticipanteSala, type Rol } from "@/lib/tipos";
+
+interface Props {
+  codigo: string;
+  token: string;
+  yo: Participante;
+  participantes: ParticipanteSala[] | null;
+  ajustes: AjustesSala | null;
+  onSesionCaducada: () => void;
+}
+
+/** Texto del rol en la lista (como en el diseño, pantalla 4). */
+const TEXTO_ROL: Record<Rol, string> = { host: "Anfitrión", admin: "Admin", guest: "Invitado" };
+const COLOR_ROL: Record<Rol, string> = { host: "text-acento", admin: "text-[#FFB86B]", guest: "text-tenue" };
+const COLORES_AVATAR = ["#5A2A3C", "#2C3A5C", "#4A3326", "#244536", "#3D2D55", "#4D4420"];
+
+async function pedir(url: string, metodo: string, cuerpo: Record<string, unknown>) {
+  const res = await fetch(url, { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
+  const datos = res.status === 204 ? {} : await res.json().catch(() => ({}));
+  return { res, datos };
+}
+
+/**
+ * HU7 y HU8: «Gestionar sala». Todos ven los participantes con su rol (FR-019) y las reglas;
+ * solo anfitrión y admins cambian roles y ajustes, y solo el anfitrión quita admins y cierra la sala.
+ * Los permisos se comprueban también en el servidor.
+ */
+export default function GestionarSala({ codigo, token, yo, participantes, ajustes, onSesionCaducada }: Props) {
+  const [pestana, setPestana] = useState<"participantes" | "ajustes">("participantes");
+  const [aviso, setAviso] = useState("");
+  const puedeGestionar = yo.rol !== "guest";
+
+  function tratarError(datos: { error?: string; tokenInvalido?: boolean }, porDefecto: string) {
+    if (datos.tokenInvalido) onSesionCaducada();
+    else setAviso(datos.error ?? porDefecto);
+  }
+
+  return (
+    <details className="group rounded-[20px] border border-borde">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 [&::-webkit-details-marker]:hidden">
+        <span className="font-display text-lg font-bold">{puedeGestionar ? "Gestionar sala" : "Participantes y reglas"}</span>
+        <span className="flex items-center gap-2 text-[13px] text-tenue">
+          {participantes ? `${participantes.length} en la sala` : ""}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="transition-transform group-open:rotate-180" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </span>
+      </summary>
+
+      <div className="flex flex-col gap-4 px-5 pb-5">
+        <div role="tablist" className="grid grid-cols-2 gap-1 rounded-[14px] bg-superficie p-1">
+          {(["participantes", "ajustes"] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              role="tab"
+              aria-selected={pestana === p}
+              onClick={() => {
+                setPestana(p);
+                setAviso("");
+              }}
+              className={`min-h-11 rounded-[10px] text-base font-semibold ${pestana === p ? "bg-borde text-texto" : "text-suave"}`}
+            >
+              {p === "participantes" ? "Participantes" : "Ajustes"}
+            </button>
+          ))}
+        </div>
+
+        {aviso && (
+          <p role="alert" className="text-sm text-acento">
+            {aviso}
+          </p>
+        )}
+
+        {pestana === "participantes" ? (
+          <ListaParticipantes codigo={codigo} token={token} yo={yo} participantes={participantes} onAviso={setAviso} onError={tratarError} />
+        ) : (
+          <Ajustes codigo={codigo} token={token} yo={yo} ajustes={ajustes} onAviso={setAviso} onError={tratarError} />
+        )}
+      </div>
+    </details>
+  );
+}
+
+type AlError = (datos: { error?: string; tokenInvalido?: boolean }, porDefecto: string) => void;
+
+function ListaParticipantes({
+  codigo,
+  token,
+  yo,
+  participantes,
+  onAviso,
+  onError,
+}: {
+  codigo: string;
+  token: string;
+  yo: Participante;
+  participantes: ParticipanteSala[] | null;
+  onAviso: (t: string) => void;
+  onError: AlError;
+}) {
+  const [cambiando, setCambiando] = useState<string | null>(null);
+
+  async function cambiarRol(p: ParticipanteSala, rol: "admin" | "guest") {
+    setCambiando(p.id);
+    onAviso("");
+    try {
+      const { res, datos } = await pedir(`/api/salas/${codigo}/participantes/${p.id}`, "PATCH", { token, rol });
+      if (!res.ok) onError(datos, "No se pudo cambiar el rol.");
+    } catch {
+      onAviso("No hay conexión: el rol no ha cambiado.");
+    } finally {
+      setCambiando(null);
+    }
+  }
+
+  if (!participantes) return <p className="text-sm text-tenue">Cargando participantes…</p>;
+
+  return (
+    <ul className="flex flex-col">
+      {participantes.map((p, i) => {
+        const soyYo = p.id === yo.id;
+        // HU7: el anfitrión y los admins hacen admin a un invitado; solo el anfitrión quita admins.
+        const puedeHacerAdmin = !soyYo && p.rol === "guest" && yo.rol !== "guest";
+        const puedeQuitarAdmin = !soyYo && p.rol === "admin" && yo.rol === "host";
+        return (
+          <li key={p.id} className="flex items-center gap-3 border-b border-borde/60 py-2.5 last:border-b-0">
+            <span
+              aria-hidden="true"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full font-display font-bold"
+              style={{ backgroundColor: COLORES_AVATAR[i % COLORES_AVATAR.length] }}
+            >
+              {p.alias.charAt(0).toUpperCase()}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">
+                {p.alias}
+                {soyYo && " (tú)"}
+              </p>
+              <p className={`text-[13px] font-semibold ${COLOR_ROL[p.rol]}`}>{TEXTO_ROL[p.rol]}</p>
+            </div>
+            {puedeHacerAdmin && (
+              <button
+                type="button"
+                disabled={cambiando === p.id}
+                onClick={() => cambiarRol(p, "admin")}
+                className="min-h-11 shrink-0 rounded-xl border border-acento px-3.5 text-sm font-semibold text-acento disabled:opacity-60"
+              >
+                Hacer admin
+              </button>
+            )}
+            {puedeQuitarAdmin && (
+              <button
+                type="button"
+                disabled={cambiando === p.id}
+                onClick={() => cambiarRol(p, "guest")}
+                className="min-h-11 shrink-0 rounded-xl border border-borde px-3.5 text-sm font-semibold text-suave disabled:opacity-60"
+              >
+                Quitar admin
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Ajustes({
+  codigo,
+  token,
+  yo,
+  ajustes,
+  onAviso,
+  onError,
+}: {
+  codigo: string;
+  token: string;
+  yo: Participante;
+  ajustes: AjustesSala | null;
+  onAviso: (t: string) => void;
+  onError: AlError;
+}) {
+  // Borrador local: lo que se está editando, hasta pulsar «Guardar». Null = igual que en la sala.
+  const [borrador, setBorrador] = useState<{ modo: ModoBloqueo; minutos: string } | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [guardado, setGuardado] = useState(false);
+  const [cerrando, setCerrando] = useState(false);
+  const [confirmarCierre, setConfirmarCierre] = useState(false);
+  const puedeCambiar = yo.rol !== "guest";
+
+  if (!ajustes) return <p className="text-sm text-tenue">Cargando ajustes…</p>;
+
+  const modo = borrador?.modo ?? ajustes.modoBloqueo;
+  const minutosTexto = borrador?.minutos ?? String(ajustes.minutosBloqueo);
+  const minutos = Number(minutosTexto);
+  const fueraDeRango = modo === "minutes" && (minutosTexto.trim() === "" || !Number.isInteger(minutos) || minutos < 0 || minutos > BLOQUEO_MIN_MAX);
+
+  function cambiar(nuevo: { modo?: ModoBloqueo; minutos?: string }) {
+    setGuardado(false);
+    setBorrador({ modo: nuevo.modo ?? modo, minutos: nuevo.minutos ?? minutosTexto });
+  }
+
+  async function guardar() {
+    // HU8 escenario 4: fuera de rango, se indica el rango permitido.
+    if (fueraDeRango) {
+      onAviso(`El bloqueo tras sonar tiene que estar entre 0 y ${BLOQUEO_MIN_MAX} minutos.`);
+      return;
+    }
+    setGuardando(true);
+    onAviso("");
+    try {
+      const { res, datos } = await pedir(`/api/salas/${codigo}`, "PATCH", { token, modoBloqueo: modo, minutosBloqueo: minutos });
+      if (res.ok) {
+        setBorrador(null);
+        setGuardado(true);
+      } else onError(datos, "No se pudieron guardar los ajustes.");
+    } catch {
+      onAviso("No hay conexión: los ajustes no se han guardado.");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  async function cerrar() {
+    setCerrando(true);
+    onAviso("");
+    try {
+      const { res, datos } = await pedir(`/api/salas/${codigo}`, "DELETE", { token });
+      if (!res.ok) onError(datos, "No se pudo cerrar la sala.");
+      // Si va bien, la sala pasa a «cerrada» por Realtime y todos ven que ha terminado.
+    } catch {
+      onAviso("No hay conexión: la sala sigue abierta.");
+    } finally {
+      setCerrando(false);
+      setConfirmarCierre(false);
+    }
+  }
+
+  const textoRegla =
+    modo === "permanent"
+      ? "Una canción que ya ha sonado no se puede volver a pedir en esta sala."
+      : minutos === 0
+        ? "Sin bloqueo: una canción puede volver a pedirse en cuanto termine."
+        : "Una canción que ya ha sonado no se puede volver a pedir hasta que pase este tiempo.";
+
+  return (
+    <div className="flex flex-col gap-4">
+      <section className="flex flex-col gap-3 rounded-[20px] bg-superficie p-4">
+        <h3 className="font-display text-base font-bold">Bloqueo tras sonar</h3>
+        {puedeCambiar ? (
+          <>
+            <div role="radiogroup" aria-label="Tipo de bloqueo" className="grid grid-cols-2 gap-1 rounded-[14px] bg-fondo p-1">
+              {(["minutes", "permanent"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={modo === m}
+                  onClick={() => cambiar({ modo: m })}
+                  className={`min-h-11 rounded-[10px] text-base font-semibold ${modo === m ? "bg-borde text-texto" : "text-suave"}`}
+                >
+                  {m === "minutes" ? "Por tiempo" : "Definitivo"}
+                </button>
+              ))}
+            </div>
+            {modo === "minutes" && (
+              <div className="flex flex-col gap-2">
+                <label className="flex items-center justify-between gap-3 text-sm text-texto/85">
+                  Minutos (0 a {BLOQUEO_MIN_MAX})
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={BLOQUEO_MIN_MAX}
+                    value={minutosTexto}
+                    onChange={(e) => cambiar({ minutos: e.target.value })}
+                    aria-invalid={fueraDeRango}
+                    className={`${claseInput} w-24 text-right font-semibold ${fueraDeRango ? "border-acento" : ""}`}
+                  />
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={BLOQUEO_MIN_MAX}
+                  step={5}
+                  value={Number.isFinite(minutos) ? Math.min(BLOQUEO_MIN_MAX, Math.max(0, minutos)) : 0}
+                  onChange={(e) => cambiar({ minutos: e.target.value })}
+                  aria-label="Minutos de bloqueo tras sonar"
+                  className="h-11 w-full accent-acento"
+                />
+              </div>
+            )}
+            <p className="text-[13px] text-tenue">{textoRegla}</p>
+            {fueraDeRango && <p className="text-sm text-acento">Tiene que estar entre 0 y {BLOQUEO_MIN_MAX} minutos.</p>}
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                disabled={!borrador || guardando}
+                onClick={guardar}
+                className="min-h-11 rounded-xl bg-acento px-5 text-base font-semibold text-acento-tinta disabled:opacity-50"
+              >
+                {guardando ? "Guardando…" : "Guardar"}
+              </button>
+              {guardado && !borrador && <span className="text-sm text-suave">Guardado. Se aplica a las nuevas peticiones.</span>}
+            </div>
+          </>
+        ) : (
+          // HU8 escenario 3: un invitado ve las reglas pero no las cambia.
+          <>
+            <p className="font-semibold">
+              {ajustes.modoBloqueo === "permanent"
+                ? "Definitivo"
+                : ajustes.minutosBloqueo === 0
+                  ? "Sin bloqueo"
+                  : `${ajustes.minutosBloqueo} min`}
+            </p>
+            <p className="text-[13px] text-tenue">{textoRegla}</p>
+            <p className="text-[13px] text-tenue">Solo el anfitrión o un admin pueden cambiarlo.</p>
+          </>
+        )}
+      </section>
+
+      <p className="text-[13px] text-tenue">Canciones de 10 minutos como máximo.</p>
+
+      {yo.rol === "host" &&
+        (confirmarCierre ? (
+          <div className="flex flex-col gap-3 rounded-[20px] border border-acento/60 p-4">
+            <p className="text-sm">¿Cerrar la sala? La música se para y nadie podrá volver a entrar. No se puede deshacer.</p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                disabled={cerrando}
+                onClick={cerrar}
+                className="min-h-11 flex-1 rounded-xl bg-[#FF7A7A] px-4 text-base font-semibold text-acento-tinta disabled:opacity-60"
+              >
+                {cerrando ? "Cerrando…" : "Sí, cerrar"}
+              </button>
+              <button type="button" onClick={() => setConfirmarCierre(false)} className="min-h-11 flex-1 rounded-xl border border-borde px-4 text-base font-semibold">
+                Cancelar
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setConfirmarCierre(true)} className="min-h-11 self-center px-4 text-base font-semibold text-[#FF7A7A]">
+            Cerrar sala
+          </button>
+        ))}
+    </div>
+  );
+}

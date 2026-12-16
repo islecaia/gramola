@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import BuscarSeccion from "@/components/BuscarSeccion";
+import GestionarSala from "@/components/GestionarSala";
 import InvitarPanel from "@/components/InvitarPanel";
 import PanelReproductor from "@/components/PanelReproductor";
 import { claseBotonPrincipal, claseInput } from "@/components/estilos";
@@ -12,6 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { useAhora } from "@/lib/useAhora";
 import { useCola } from "@/lib/useCola";
 import { useEstadoReproductor } from "@/lib/useEstadoReproductor";
+import { useAjustesSala, useParticipantes } from "@/lib/useSala";
 import { NOMBRE_ROL, segundoActual, type CancionCola, type CancionSonada, type Participante, type RespuestaEntrada, type SalaPublica } from "@/lib/tipos";
 
 type Estado =
@@ -140,32 +142,14 @@ function PedirAlias({ sala, aviso, onEnviar }: { sala: SalaPublica; aviso?: stri
   );
 }
 
-/** Número de participantes en directo (Supabase Realtime). Null si aún no hay claves públicas. */
-function useNumeroParticipantes(salaId: string) {
-  const [numero, setNumero] = useState<number | null>(null);
-  useEffect(() => {
-    if (!supabase) return;
-    const db = supabase;
-    const contar = async () => {
-      const { count } = await db.from("participants").select("id", { count: "exact", head: true }).eq("room_id", salaId);
-      setNumero(count ?? null);
-    };
-    contar();
-    const canal = db
-      .channel(`participantes-${salaId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "participants", filter: `room_id=eq.${salaId}` }, contar)
-      .subscribe();
-    return () => {
-      db.removeChannel(canal);
-    };
-  }, [salaId]);
-  return numero;
-}
-
-function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; yo: Participante; token: string; onSesionCaducada: () => void }) {
+function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: SalaPublica; yo: Participante; token: string; onSesionCaducada: () => void }) {
   const [invitando, setInvitando] = useState(false);
   const [aviso, setAviso] = useState("");
-  const participantes = useNumeroParticipantes(sala.id);
+  const { participantes } = useParticipantes(sala.id);
+  const { ajustes } = useAjustesSala(sala.id);
+  // HU7: el rol se sigue en directo; si me hacen admin o me lo quitan, cambia al momento.
+  const rolVivo = participantes?.find((p) => p.id === yoAlEntrar.id)?.rol ?? yoAlEntrar.rol;
+  const yo: Participante = { ...yoAlEntrar, rol: rolVivo };
   const { cargando, sonando, enCola, saltada, historial, desconectado, recargar } = useCola(sala.id);
   const [saltando, setSaltando] = useState(false);
 
@@ -217,21 +201,28 @@ function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; y
 
   const totalS = enCola.reduce((suma, c) => suma + c.duracionS, 0);
 
+  // FR-023: si el anfitrión la cierra (o caduca), todos ven que ha terminado.
+  if (ajustes?.cerrada) return <SalaNoExiste />;
+
+  const gestion = (
+    <GestionarSala codigo={sala.codigo} token={token} yo={yo} participantes={participantes} ajustes={ajustes} onSesionCaducada={onSesionCaducada} />
+  );
+
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-5 pb-10 pt-10 lg:max-w-6xl lg:px-8">
       {/*
-        Móvil: una columna, en el orden de siempre. Ordenador (lg): dos columnas. A la izquierda, más
-        ancha, la sala y el reproductor (cabecera y vídeo); a la derecha, todo lo de las canciones
-        («Sonando ahora» arriba, buscador, cola y «Ya sonaron»).
+        Móvil: una columna, en el orden de siempre y con «Gestionar sala» al final. Ordenador (lg): dos
+        columnas. A la izquierda, más ancha, la sala y el reproductor (cabecera, vídeo y «Gestionar
+        sala»); a la derecha, todo lo de las canciones («Sonando ahora» arriba, buscador, cola y «Ya sonaron»).
       */}
       <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-8">
         <div className="flex flex-col gap-5">
           <header className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h1 className="truncate font-display text-[26px] font-bold tracking-tight">{sala.nombre}</h1>
+              <h1 className="truncate font-display text-[26px] font-bold tracking-tight">{ajustes?.nombre ?? sala.nombre}</h1>
               <p className="text-sm text-suave">
                 Código <span className="font-display font-bold tracking-[2px] text-texto">{sala.codigo}</span>
-                {participantes !== null && ` · ${participantes} en la sala`}
+                {participantes && ` · ${participantes.length} en la sala`}
               </p>
               <p className="mt-1 text-[13px] text-tenue">
                 Eres <span className="text-texto">{yo.alias}</span> · {NOMBRE_ROL[yo.rol]}
@@ -272,6 +263,9 @@ function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; y
               onSesionCaducada={onSesionCaducada}
             />
           )}
+
+          {/* En el ordenador, debajo del reproductor; en el móvil, al final (ver abajo). */}
+          <div className="hidden lg:block">{gestion}</div>
         </div>
 
         <div className="flex flex-col gap-5">
@@ -342,6 +336,8 @@ function VistaSala({ sala, yo, token, onSesionCaducada }: { sala: SalaPublica; y
           </section>
 
           <YaSonaron historial={historial} yo={yo} />
+
+          <div className="lg:hidden">{gestion}</div>
         </div>
       </div>
 

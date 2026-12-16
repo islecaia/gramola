@@ -94,6 +94,26 @@ export interface EstadoReproductor {
 export const REPRODUCTOR_CADUCA_MS = 90_000;
 export const LATIDO_MS = 30_000;
 
+/** FR-023: una sala sin actividad durante este tiempo se cierra sola. */
+export const CADUCIDAD_SALA_MS = 5 * 24 * 60 * 60 * 1000;
+
+/** FR-012: bloqueo tras sonar, de 0 a 240 min (60 por defecto) o definitivo. */
+export const BLOQUEO_MIN_MAX = 240;
+export type ModoBloqueo = "minutes" | "permanent";
+
+/** Ajustes de la sala (HU8) y su estado, tal como los lee el navegador en directo. */
+export interface AjustesSala {
+  nombre: string;
+  modoBloqueo: ModoBloqueo;
+  minutosBloqueo: number;
+  cerrada: boolean;
+}
+
+/** Participante de la lista de «Gestionar sala» (FR-019). */
+export interface ParticipanteSala extends Participante {
+  creado: string;
+}
+
 /** skip_reason de una canción saltada a mano (FR-017): no se avisa como error ni bloquea. */
 export const MOTIVO_MANUAL = "manual";
 

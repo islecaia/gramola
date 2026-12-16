@@ -1,0 +1,80 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "./supabase";
+import type { AjustesSala, ModoBloqueo, ParticipanteSala, Rol } from "./tipos";
+
+/** Ajustes y estado de la sala (HU8, FR-023), en directo: si alguien los cambia o se cierra, se ve al momento. */
+export function useAjustesSala(salaId: string) {
+  const [ajustes, setAjustes] = useState<AjustesSala | null>(null);
+
+  const leer = useCallback(async () => {
+    if (!supabase) return;
+    const { data } = await supabase
+      .from("rooms")
+      .select("name, cooldown_mode, cooldown_minutes, status")
+      .eq("id", salaId)
+      .maybeSingle();
+    if (!data) return;
+    setAjustes({
+      nombre: data.name,
+      modoBloqueo: data.cooldown_mode as ModoBloqueo,
+      minutosBloqueo: data.cooldown_minutes,
+      cerrada: data.status !== "active",
+    });
+  }, [salaId]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const db = supabase;
+    const canal = db
+      .channel(`ajustes-${salaId}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "rooms", filter: `id=eq.${salaId}` }, leer)
+      .subscribe((e) => {
+        if (e === "SUBSCRIBED" || e === "CHANNEL_ERROR" || e === "TIMED_OUT") leer();
+      });
+    return () => {
+      db.removeChannel(canal);
+    };
+  }, [salaId, leer]);
+
+  return { ajustes, recargar: leer };
+}
+
+const ORDEN_ROL: Record<Rol, number> = { host: 0, admin: 1, guest: 2 };
+
+/** Participantes de la sala con su rol (FR-019), en directo: anfitrión, admins e invitados, por orden de llegada. */
+export function useParticipantes(salaId: string) {
+  const [participantes, setParticipantes] = useState<ParticipanteSala[] | null>(null);
+
+  const leer = useCallback(async () => {
+    if (!supabase) return;
+    const { data } = await supabase
+      .from("participants")
+      .select("id, alias, role, created_at")
+      .eq("room_id", salaId)
+      .order("created_at");
+    if (!data) return;
+    setParticipantes(
+      data
+        .map((f) => ({ id: f.id, alias: f.alias, rol: f.role as Rol, creado: f.created_at }))
+        .sort((a, b) => ORDEN_ROL[a.rol] - ORDEN_ROL[b.rol]),
+    );
+  }, [salaId]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const db = supabase;
+    const canal = db
+      .channel(`participantes-${salaId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "participants", filter: `room_id=eq.${salaId}` }, leer)
+      .subscribe((e) => {
+        if (e === "SUBSCRIBED" || e === "CHANNEL_ERROR" || e === "TIMED_OUT") leer();
+      });
+    return () => {
+      db.removeChannel(canal);
+    };
+  }, [salaId, leer]);
+
+  return { participantes, recargar: leer };
+}
