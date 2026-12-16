@@ -4,6 +4,8 @@
 export interface ReproductorYT {
   loadVideoById(opciones: { videoId: string; startSeconds?: number }): void;
   playVideo(): void;
+  seekTo(segundos: number, permitirBusqueda: boolean): void;
+  getCurrentTime(): number;
   stopVideo(): void;
   getPlayerState(): number;
   destroy(): void;

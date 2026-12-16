@@ -17,6 +17,10 @@ import { MOTIVO_MANUAL, REPRODUCTOR_CADUCA_MS, type Participante } from "@/lib/t
  * - saltar { cancion }: anfitrión o admin, desde cualquier dispositivo (FR-017). La canción queda
  *   saltada con motivo «manual» (no cuenta para el bloqueo tras sonar) y empieza la siguiente.
  *   El reproductor se entera por Realtime.
+ * - posicion { cancion, segundos, pausada }: el reproductor dice en qué segundo va el vídeo, una vez
+ *   al quedarse parado y otra al volver a sonar. started_at = ahora − segundos; mientras está parada,
+ *   played_at = ahora marca la pausa (la barra se queda fija en played_at − started_at). Al reanudar,
+ *   played_at vuelve a null. Para una canción que suena, played_at no se usa para nada más.
  *
  * Todos los cambios de estado de la cola pasan por aquí, con la clave service_role.
  */
@@ -101,6 +105,25 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
     case "siguiente": {
       if (!soyYo) return error("Otro dispositivo es ahora el reproductor.", 409, { perdido: true });
       return siguiente(db, sala.id, yo, cuerpo, ahora);
+    }
+
+    case "posicion": {
+      // El vídeo real manda sobre la barra de «Sonando ahora» de todos: fija en la pausa y, al reanudar,
+      // sigue desde ese segundo, sin darse por terminada antes de tiempo.
+      if (!soyYo) return error("Otro dispositivo es ahora el reproductor.", 409, { perdido: true });
+      const segundos = Number(cuerpo.segundos);
+      if (typeof cuerpo.cancion !== "string" || !cuerpo.cancion || !Number.isFinite(segundos) || segundos < 0)
+        return error("Falta la canción o el segundo.", 400);
+      await db
+        .from("queue_items")
+        .update({
+          started_at: new Date(ahora.getTime() - Math.floor(segundos) * 1000).toISOString(),
+          played_at: cuerpo.pausada === true ? ahora.toISOString() : null,
+        })
+        .eq("id", cuerpo.cancion)
+        .eq("room_id", sala.id)
+        .eq("status", "playing");
+      return Response.json({ ok: true });
     }
 
     default:
