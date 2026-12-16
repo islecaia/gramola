@@ -43,7 +43,12 @@ export function idDispositivo(): string {
   const clave = "gramola:dispositivo";
   let id = sessionStorage.getItem(clave);
   if (!id) {
-    id = crypto.randomUUID();
+    // crypto.randomUUID solo existe en contextos seguros (https o localhost). Por http con la IP
+    // de la red local (probar desde el móvil) no está, así que se usa crypto.getRandomValues.
+    id =
+      typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
     sessionStorage.setItem(clave, id);
   }
   return id;
