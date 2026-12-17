@@ -30,6 +30,8 @@ export function supabaseFalso(responder: (c: Consulta) => unknown = () => null) 
         eq: (col: string, v: unknown) => (c.filtros.push([col, "eq", v]), q),
         in: (col: string, v: unknown) => (c.filtros.push([col, "in", v]), q),
         gte: (col: string, v: unknown) => (c.filtros.push([col, "gte", v]), q),
+        is: (col: string, v: unknown) => (c.filtros.push([col, "is", v]), q),
+        not: (col: string, op: string, v: unknown) => (c.filtros.push([col, `not.${op}`, v]), q),
         order: () => q,
         limit: () => q,
         single: resultado,

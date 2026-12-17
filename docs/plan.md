@@ -11,7 +11,7 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 | Identidad | Alias + token anónimo en `localStorage` | Sin registro ni datos personales (FR-002, FR-003, FR-020) |
 | Música | Reproductor embebido de YouTube (IFrame API) solo en el dispositivo reproductor | Gratis y oficial |
 | Búsqueda | YouTube Data API v3 (`search.list` + `videos.list` para la duración), llamada desde el servidor | La clave no se expone; hay caché de búsquedas para ahorrar cuota (unas 100 búsquedas al día) |
-| Detección de estilo | 1) Etiquetas de Last.fm (`track.getTopTags`) mapeadas a los estilos de la sala → 2) si no hay resultado, clasificación con un modelo de Claude (Haiku) a partir del título y el canal → 3) «Otros» | Cumple FR-025 (automático y corregible) |
+| Detección de estilo | 1) Género del catálogo de Apple Music (iTunes Search API, gratis y sin clave) mapeado a los estilos de la sala → 2) si iTunes no la encuentra o falla, clasificación con Claude Haiku a partir del título y el canal → 3) «Otros» | Cumple FR-025 (automático y corregible). Cambio del 17/12: iTunes sustituye a Last.fm (no necesita clave) |
 | QR | Librería `qrcode` en el cliente | Sin servicios externos |
 | Despliegue | Vercel (app) + Supabase (BD) | Requisito del entregable 2 |
 
@@ -110,6 +110,20 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - Tests nuevos para permisos, reglas de la cola, reproductor y las ayudas de rutas (130 en total).
 - Pendiente (opcional, si hay tiempo): cliente de API único en el navegador, hook de tiempo real genérico, componentes más pequeños y tipos generados de Supabase.
 
+## Modo por estilos (tarea 8, 17/12)
+
+- **Detección** (`lib/deteccion-estilo.ts`, solo servidor), al añadir con el modo activo:
+  1. Se limpia el título de YouTube (fuera «(Official Video)», «[Lyrics]», «ft. …», «| Canal», emojis) y se separa en artista y canción («Artista - Canción»; si no hay guion, el artista sale del canal sin «- Topic» ni «VEVO»).
+  2. **iTunes Search API** (`itunes.apple.com/search?term=…&entity=song&limit=3&country=ES`, campo `primaryGenreName`). Su género se mapea a los estilos de la sala (`mapearGenero`): nombre igual, luego familias en orden de prioridad (Latin/Latina/Reggaeton/Urbano/Salsa… → Latino antes que Pop; Electronic/Dance/House → Electrónica; Rock/Alternative/Metal/Indie → Rock; Pop), y si la sala tiene estilos propios, por nombre. Un género que no encaja en ninguno (p. ej. «Banda sonora») → «Otros».
+  3. Si iTunes no la encuentra o falla: **Claude Haiku** (`claude-haiku-5-5`, SDK oficial `@anthropic-ai/sdk`, salida JSON con `enum` de los estilos de la sala, esfuerzo bajo), solo si hay `ANTHROPIC_API_KEY`.
+  4. Si no: «Otros». La detección nunca rompe el añadir.
+  - iTunes admite unas 20 peticiones por minuto: caché en memoria por `youtube_id` (1000 vídeos) y, si responde 403/429, un minuto sin preguntarle.
+- **Corrección** (FR-025b, FR-029): `PATCH /api/salas/[codigo]/cola/[id]` con `{ token, estiloId }`. Quien añadió la canción corrige su estilo; anfitrión y admins, el de cualquiera (`puedeCambiarEstilo`, permiso `cambiarEstilo`). La canción entra directamente con el estilo detectado, sin confirmar, y el buscador solo dice ««título» añadida» (decisión de Ismael, 17/12: fuera la fila «Estilo detectado · ¿No es? Cambiar» de la pantalla 3). El estilo se corrige con el selector de cada canción en la cola; el cambio la recoloca en su bloque.
+- **Rotación** (`lib/estilos.ts`, pura y con tests): `ordenarPorBloques(cola, estilos, N, turno)`. El turno (estilo del bloque en curso y cuántas suyas han sonado) no se guarda: se deduce de lo último que sonó (`turnoActual`: la que suena y las sonadas o saltadas, de la más reciente a la más antigua; las seguidas del mismo estilo son el bloque en curso). Sin migración nueva: el esquema ya tenía `styles`, `style_mode`, `block_size` y `style_id`.
+  - El servidor elige la siguiente con eso (`primeraEnCola` en `lib/modo-estilos.ts`, usada por `pasarALaSiguiente`) y la interfaz enseña la cola con el mismo cálculo, agrupada por bloques (escenario 8), así lo que se ve es lo que suena. Las «próximas 3» de la pantalla grande y las posiciones del buscador usan ese orden.
+  - Canciones sin estilo o con un estilo borrado → «Otros». Al activar el modo, las que ya esperaban se clasifican después de responder (`after` de Next.js, como mucho 15; el resto a «Otros»).
+- **Ajustes** (FR-024, FR-026, FR-027): pestaña «Estilos» en «Gestionar sala» (pantalla 6): interruptor, canciones por bloque (1–20, botones − y +), orden de rotación con flechas (en vez de arrastrar: más fácil en el móvil y accesible), añadir y quitar estilos (máx. 12; «Otros» no se puede quitar) y «Así sonará». Ruta `PATCH /api/salas/[codigo]/estilos` con `{ token, activo?, tamanoBloque?, estilos? }`. Al quitar un estilo, sus canciones pasan a «Otros».
+
 ## Orden de construcción (≈1 h al día)
 
 | # | Tarea | Historias | Días aprox. |
@@ -131,8 +145,7 @@ Total: unas 16 sesiones, con margen hasta el 5 de enero. Del 6 al 10 de enero, e
 1. **Supabase**: proyecto nuevo → URL y `anon key` (o la nueva `publishable key`) y la `secret key` (o `service_role`) solo para el servidor.
 2. **Vercel**: cuenta conectada a GitHub.
 3. **Google Cloud**: proyecto con *YouTube Data API v3* activada → API key.
-4. **Last.fm**: API key gratuita (last.fm/api).
-5. **Anthropic** (opcional, para el respaldo de la detección de estilo): API key con un poco de saldo.
+4. **Anthropic** (opcional, para el respaldo de la detección de estilo): API key con un poco de saldo. La fuente principal, iTunes Search API, no necesita clave.
 
 Las claves van en variables de entorno (`.env.local` y Vercel), nunca en el repo.
 

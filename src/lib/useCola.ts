@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { RECIENTES_PARA_TURNO } from "./estilos";
 import { supabase } from "./supabase";
 import { MOTIVO_MANUAL, type CancionCola, type CancionSaltada, type CancionSonada, type EstadoCancion } from "./tipos";
 
@@ -16,10 +17,12 @@ interface FilaCola {
   started_at: string | null;
   // Mientras suena, played_at marca que el vídeo está parado (ver acción «posicion» del reproductor).
   played_at: string | null;
+  style_id: string | null;
   participants: { alias: string } | null;
 }
 
-const LIMITE_HISTORIAL = 50;
+// El mismo número de canciones que mira el servidor para saber por dónde va la rotación de estilos.
+const LIMITE_HISTORIAL = RECIENTES_PARA_TURNO;
 
 interface FilaSonada {
   id: string;
@@ -30,6 +33,7 @@ interface FilaSonada {
   status: EstadoCancion;
   played_at: string;
   skip_reason: string | null;
+  style_id: string | null;
   participants: { alias: string } | null;
 }
 
@@ -49,14 +53,14 @@ export function useCola(salaId: string) {
     const [{ data, error }, { data: sonadas }] = await Promise.all([
       supabase
         .from("queue_items")
-        .select("id, youtube_id, title, channel, duration_s, thumbnail, added_by, status, started_at, played_at, participants(alias)")
+        .select("id, youtube_id, title, channel, duration_s, thumbnail, added_by, status, started_at, played_at, style_id, participants(alias)")
         .eq("room_id", salaId)
         .in("status", ["playing", "queued"])
         .order("position"),
       // FR-030: «Ya sonaron», de la más reciente a la más antigua.
       supabase
         .from("queue_items")
-        .select("id, title, channel, thumbnail, added_by, status, played_at, skip_reason, participants(alias)")
+        .select("id, title, channel, thumbnail, added_by, status, played_at, skip_reason, style_id, participants(alias)")
         .eq("room_id", salaId)
         .in("status", ["played", "skipped"])
         .not("played_at", "is", null)
@@ -75,6 +79,7 @@ export function useCola(salaId: string) {
         aliasAnadidaPor: f.participants?.alias ?? null,
         cuando: f.played_at,
         saltada: f.status === "skipped",
+        estiloId: f.style_id,
       })),
     );
     // HU4 escenario 3: avisar de la última que no se pudo reproducir (no de las saltadas a mano), si fue hace poco.
@@ -97,6 +102,7 @@ export function useCola(salaId: string) {
           f.status === "playing" && f.started_at && f.played_at
             ? (new Date(f.played_at).getTime() - new Date(f.started_at).getTime()) / 1000
             : null,
+        estiloId: f.style_id,
       })),
     );
   }, [salaId]);

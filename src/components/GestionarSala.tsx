@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { claseInput } from "./estilos";
+import ModoEstilos from "./ModoEstilos";
+import type { Bloque, Estilo } from "@/lib/estilos";
 import { motivoNoCambiarRol, puede } from "@/lib/permisos";
 import { MENSAJE_RANGO_BLOQUEO, validarMinutosBloqueo } from "@/lib/reglas-cola";
 import { BLOQUEO_MIN_MAX, NOMBRE_ROL, type AjustesSala, type ModoBloqueo, type Participante, type ParticipanteSala, type Rol } from "@/lib/tipos";
@@ -12,6 +14,10 @@ interface Props {
   yo: Participante;
   participantes: ParticipanteSala[] | null;
   ajustes: AjustesSala | null;
+  /** HU9: estilos de la sala, la cola (para contar por estilo) y sus bloques si el modo está activo. */
+  estilos: Estilo[] | null;
+  enCola: { estiloId: string | null }[];
+  bloques: Bloque<unknown>[] | null;
   onSesionCaducada: () => void;
 }
 
@@ -29,8 +35,11 @@ async function pedir(url: string, metodo: string, cuerpo: Record<string, unknown
  * solo anfitrión y admins cambian roles y ajustes, y solo el anfitrión quita admins y cierra la sala.
  * Los permisos se comprueban también en el servidor.
  */
-export default function GestionarSala({ codigo, token, yo, participantes, ajustes, onSesionCaducada }: Props) {
-  const [pestana, setPestana] = useState<"participantes" | "ajustes">("participantes");
+const PESTANAS = { participantes: "Participantes", ajustes: "Ajustes", estilos: "Estilos" } as const;
+type Pestana = keyof typeof PESTANAS;
+
+export default function GestionarSala({ codigo, token, yo, participantes, ajustes, estilos, enCola, bloques, onSesionCaducada }: Props) {
+  const [pestana, setPestana] = useState<Pestana>("participantes");
   const [aviso, setAviso] = useState("");
   const puedeGestionar = puede(yo.rol, "cambiarAjustes");
 
@@ -52,8 +61,8 @@ export default function GestionarSala({ codigo, token, yo, participantes, ajuste
       </summary>
 
       <div className="flex flex-col gap-4 px-5 pb-5">
-        <div role="tablist" className="grid grid-cols-2 gap-1 rounded-[14px] bg-superficie p-1">
-          {(["participantes", "ajustes"] as const).map((p) => (
+        <div role="tablist" className="grid grid-cols-3 gap-1 rounded-[14px] bg-superficie p-1">
+          {(Object.keys(PESTANAS) as Pestana[]).map((p) => (
             <button
               key={p}
               type="button"
@@ -65,7 +74,7 @@ export default function GestionarSala({ codigo, token, yo, participantes, ajuste
               }}
               className={`min-h-11 rounded-[10px] text-base font-semibold ${pestana === p ? "bg-borde text-texto" : "text-suave"}`}
             >
-              {p === "participantes" ? "Participantes" : "Ajustes"}
+              {PESTANAS[p]}
             </button>
           ))}
         </div>
@@ -78,8 +87,20 @@ export default function GestionarSala({ codigo, token, yo, participantes, ajuste
 
         {pestana === "participantes" ? (
           <ListaParticipantes codigo={codigo} token={token} yo={yo} participantes={participantes} onAviso={setAviso} onError={tratarError} />
-        ) : (
+        ) : pestana === "ajustes" ? (
           <Ajustes codigo={codigo} token={token} yo={yo} ajustes={ajustes} onAviso={setAviso} onError={tratarError} />
+        ) : (
+          <ModoEstilos
+            codigo={codigo}
+            token={token}
+            yo={yo}
+            ajustes={ajustes}
+            estilos={estilos}
+            enCola={enCola}
+            bloques={bloques}
+            onAviso={setAviso}
+            onError={tratarError}
+          />
         )}
       </div>
     </details>

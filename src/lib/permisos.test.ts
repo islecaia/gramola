@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { motivoNoCambiarRol, puede, puedeQuitarCancion, type Accion } from "./permisos";
+import { motivoNoCambiarRol, puede, puedeCambiarEstilo, puedeQuitarCancion, type Accion } from "./permisos";
 import type { Participante, Rol } from "./tipos";
 
 const yo = (rol: Rol, id = "yo"): Participante => ({ id, alias: "Laura", rol });
@@ -10,6 +10,7 @@ const TABLA: Record<Accion, Record<Rol, boolean>> = {
   pasarReproductor: { host: true, admin: false, guest: false },
   saltar: { host: true, admin: true, guest: false },
   quitarCualquiera: { host: true, admin: true, guest: false },
+  cambiarEstilo: { host: true, admin: true, guest: false },
   hacerAdmin: { host: true, admin: true, guest: false },
   quitarAdmin: { host: true, admin: false, guest: false },
   cambiarAjustes: { host: true, admin: true, guest: false },
@@ -33,6 +34,17 @@ describe("puedeQuitarCancion (FR-017, FR-018)", () => {
   it("anfitrión y admins quitan cualquiera", () => {
     expect(puedeQuitarCancion(yo("host"), "otro")).toBe(true);
     expect(puedeQuitarCancion(yo("admin"), null)).toBe(true);
+  });
+});
+
+describe("puedeCambiarEstilo (FR-025b, FR-029)", () => {
+  it("un invitado corrige el estilo de las suyas, no el de las de otros", () => {
+    expect(puedeCambiarEstilo(yo("guest"), "yo")).toBe(true);
+    expect(puedeCambiarEstilo(yo("guest"), "otro")).toBe(false);
+  });
+  it("anfitrión y admins cambian el de cualquiera", () => {
+    expect(puedeCambiarEstilo(yo("host"), "otro")).toBe(true);
+    expect(puedeCambiarEstilo(yo("admin"), null)).toBe(true);
   });
 });
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import type { Estilo } from "./estilos";
 import type { AjustesSala, ModoBloqueo, ParticipanteSala, Rol } from "./tipos";
 
 /** Ajustes y estado de la sala (HU8, FR-023), en directo: si alguien los cambia o se cierra, se ve al momento. */
@@ -12,7 +13,7 @@ export function useAjustesSala(salaId: string) {
     if (!supabase) return;
     const { data } = await supabase
       .from("rooms")
-      .select("name, cooldown_mode, cooldown_minutes, status")
+      .select("name, cooldown_mode, cooldown_minutes, status, style_mode, block_size")
       .eq("id", salaId)
       .maybeSingle();
     if (!data) return;
@@ -21,6 +22,8 @@ export function useAjustesSala(salaId: string) {
       modoBloqueo: data.cooldown_mode as ModoBloqueo,
       minutosBloqueo: data.cooldown_minutes,
       cerrada: data.status !== "active",
+      modoEstilos: data.style_mode,
+      tamanoBloque: data.block_size,
     });
   }, [salaId]);
 
@@ -77,4 +80,32 @@ export function useParticipantes(salaId: string) {
   }, [salaId, leer]);
 
   return { participantes, recargar: leer };
+}
+
+/** Estilos de la sala en su orden de rotación (HU9, FR-026), en directo. */
+export function useEstilos(salaId: string) {
+  const [estilos, setEstilos] = useState<Estilo[] | null>(null);
+
+  const leer = useCallback(async () => {
+    if (!supabase) return;
+    const { data } = await supabase.from("styles").select("id, name, position").eq("room_id", salaId).order("position");
+    if (!data) return;
+    setEstilos(data.map((f) => ({ id: f.id, nombre: f.name, posicion: f.position })));
+  }, [salaId]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const db = supabase;
+    const canal = db
+      .channel(`estilos-${salaId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "styles", filter: `room_id=eq.${salaId}` }, leer)
+      .subscribe((e) => {
+        if (e === "SUBSCRIBED" || e === "CHANNEL_ERROR" || e === "TIMED_OUT") leer();
+      });
+    return () => {
+      db.removeChannel(canal);
+    };
+  }, [salaId, leer]);
+
+  return { estilos };
 }

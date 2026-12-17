@@ -8,13 +8,14 @@ import InvitarPanel from "@/components/InvitarPanel";
 import PanelReproductor from "@/components/PanelReproductor";
 import { claseBotonPrincipal, claseInput } from "@/components/estilos";
 import { formatoDuracion, formatoMinutos } from "@/lib/formato";
-import { puede } from "@/lib/permisos";
+import { BLOQUE_POR_DEFECTO, colorEstilo, ordenarPorBloques, turnoActual, type Bloque, type Estilo } from "@/lib/estilos";
+import { puede, puedeCambiarEstilo } from "@/lib/permisos";
 import { borrarSesion, guardarSesion, leerAliasRecordado, leerSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
 import { useAhora } from "@/lib/useAhora";
 import { useCola } from "@/lib/useCola";
 import { useEstadoReproductor } from "@/lib/useEstadoReproductor";
-import { useAjustesSala, useParticipantes } from "@/lib/useSala";
+import { useAjustesSala, useEstilos, useParticipantes } from "@/lib/useSala";
 import { NOMBRE_ROL, segundoActual, type CancionCola, type CancionSonada, type Participante, type RespuestaEntrada, type SalaPublica } from "@/lib/tipos";
 
 type Estado =
@@ -153,6 +154,16 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
   const yo: Participante = { ...yoAlEntrar, rol: rolVivo };
   const { cargando, sonando, enCola, saltada, historial, desconectado, recargar } = useCola(sala.id);
   const [saltando, setSaltando] = useState(false);
+  const { estilos } = useEstilos(sala.id);
+
+  // HU9 (FR-028): con el modo por estilos, la cola se ve en el orden en que va a sonar, agrupada por bloques.
+  // Es el mismo cálculo que hace el servidor al pasar de canción (lib/estilos.ts).
+  const tamanoBloque = ajustes?.tamanoBloque ?? BLOQUE_POR_DEFECTO;
+  const bloques =
+    ajustes?.modoEstilos && estilos?.length
+      ? ordenarPorBloques(enCola, estilos, tamanoBloque, turnoActual([...(sonando ? [sonando] : []), ...historial], estilos, tamanoBloque))
+      : null;
+  const colaOrdenada = bloques ? bloques.flatMap((b) => b.canciones) : enCola;
 
   /** FR-017: anfitrión o admin saltan la canción actual desde cualquier dispositivo. */
   async function saltar() {
@@ -200,13 +211,41 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
     }
   }
 
+  /** FR-025b / FR-029: corregir el estilo de una canción que espera. */
+  async function cambiarEstilo(cancion: CancionCola, estiloId: string) {
+    setAviso("");
+    try {
+      const res = await fetch(`/api/salas/${sala.codigo}/cola/${cancion.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, estiloId }),
+      });
+      if (res.ok) return;
+      const datos = await res.json().catch(() => ({}));
+      if (datos.tokenInvalido) onSesionCaducada();
+      else setAviso(datos.error ?? "No se pudo cambiar el estilo.");
+    } catch {
+      setAviso("No hay conexión: el estilo no ha cambiado.");
+    }
+  }
+
   const totalS = enCola.reduce((suma, c) => suma + c.duracionS, 0);
 
   // FR-023: si el anfitrión la cierra (o caduca), todos ven que ha terminado.
   if (ajustes?.cerrada) return <SalaNoExiste />;
 
   const gestion = (
-    <GestionarSala codigo={sala.codigo} token={token} yo={yo} participantes={participantes} ajustes={ajustes} onSesionCaducada={onSesionCaducada} />
+    <GestionarSala
+      codigo={sala.codigo}
+      token={token}
+      yo={yo}
+      participantes={participantes}
+      ajustes={ajustes}
+      estilos={estilos}
+      enCola={enCola}
+      bloques={bloques}
+      onSesionCaducada={onSesionCaducada}
+    />
   );
 
   return (
@@ -259,7 +298,7 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
               aliasReproductor={aliasReproductor}
               sonando={sonando}
               hayCola={enCola.length > 0}
-              proximas={enCola.slice(0, 3)}
+              proximas={colaOrdenada.slice(0, 3)}
               onCambio={alCambiarReproductor}
               onSesionCaducada={onSesionCaducada}
             />
@@ -278,7 +317,13 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
             saltando={saltando}
           />
 
-          <BuscarSeccion codigo={sala.codigo} token={token} sonando={sonando} enCola={enCola} onSesionCaducada={onSesionCaducada} />
+          <BuscarSeccion
+            codigo={sala.codigo}
+            token={token}
+            sonando={sonando}
+            enCola={colaOrdenada}
+            onSesionCaducada={onSesionCaducada}
+          />
 
           <section className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between gap-3">
@@ -303,36 +348,15 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
             ) : enCola.length === 0 ? (
               <p className="text-sm text-tenue">La cola está vacía. ¡Añade la primera canción!</p>
             ) : (
-              <ol className="flex flex-col">
-                {enCola.map((cancion, i) => {
-                  const esMia = cancion.anadidaPor === yo.id;
-                  return (
-                    <li key={cancion.id} className="flex items-center gap-3 border-b border-borde/60 py-2.5">
-                      <span className="w-5 shrink-0 text-center text-sm text-tenue">{i + 1}</span>
-                      <Miniatura cancion={cancion} />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium">{cancion.titulo}</p>
-                        <p className="truncate text-[13px] text-tenue">
-                          {esMia ? "Tú" : (cancion.aliasAnadidaPor ?? "Alguien")}
-                          {cancion.duracionS > 0 && ` · ${formatoDuracion(cancion.duracionS)}`}
-                        </p>
-                      </div>
-                      {(esMia || puedeQuitarTodas) && (
-                        <button
-                          type="button"
-                          onClick={() => quitar(cancion)}
-                          aria-label={`Quitar ${cancion.titulo} de la cola`}
-                          className="flex size-11 shrink-0 items-center justify-center rounded-xl text-suave"
-                        >
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                            <path d="M6 6l12 12M18 6 6 18" />
-                          </svg>
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
+              <ListaCola
+                bloques={bloques ?? [{ estiloId: "", canciones: enCola }]}
+                agrupada={bloques !== null}
+                estilos={estilos ?? []}
+                yo={yo}
+                puedeQuitarTodas={puedeQuitarTodas}
+                onQuitar={quitar}
+                onCambiarEstilo={cambiarEstilo}
+              />
             )}
           </section>
 
@@ -419,6 +443,117 @@ function SonandoAhora({
         <p className="text-suave">Añade una canción y empezará a sonar.</p>
       )}
     </section>
+  );
+}
+
+/**
+ * «A continuación»: la cola en el orden en que va a sonar. Con el modo por estilos (HU9 escenario 8),
+ * agrupada por bloques con el nombre del estilo, y con un selector para cambiar el estilo (FR-025b, FR-029).
+ */
+function ListaCola({
+  bloques,
+  agrupada,
+  estilos,
+  yo,
+  puedeQuitarTodas,
+  onQuitar,
+  onCambiarEstilo,
+}: {
+  bloques: Bloque<CancionCola>[];
+  agrupada: boolean;
+  estilos: Estilo[];
+  yo: Participante;
+  puedeQuitarTodas: boolean;
+  onQuitar: (c: CancionCola) => void;
+  onCambiarEstilo: (c: CancionCola, estiloId: string) => void;
+}) {
+  let posicion = 0;
+  return (
+    <div className="flex flex-col gap-3">
+      {bloques.map((bloque, b) => {
+        const estilo = estilos.find((e) => e.id === bloque.estiloId);
+        return (
+          <section key={b} aria-label={agrupada ? `Bloque de ${estilo?.nombre ?? "Otros"}` : undefined}>
+            {agrupada && (
+              <h3 className="flex items-center gap-2 pb-1 text-[13px] font-semibold uppercase tracking-wider text-suave">
+                <span className="size-2.5 rounded-full" style={{ backgroundColor: colorEstilo(estilo) }} aria-hidden="true" />
+                {estilo?.nombre ?? "Otros"}
+                <span className="font-normal normal-case tracking-normal text-tenue">
+                  · {bloque.canciones.length} {bloque.canciones.length === 1 ? "canción" : "canciones"}
+                </span>
+              </h3>
+            )}
+            <ol className="flex flex-col">
+              {bloque.canciones.map((cancion) => {
+                posicion++;
+                const esMia = cancion.anadidaPor === yo.id;
+                return (
+                  <li key={cancion.id} className="flex items-center gap-3 border-b border-borde/60 py-2.5">
+                    <span className="w-5 shrink-0 text-center text-sm text-tenue">{posicion}</span>
+                    <Miniatura cancion={cancion} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{cancion.titulo}</p>
+                      <p className="truncate text-[13px] text-tenue">
+                        {esMia ? "Tú" : (cancion.aliasAnadidaPor ?? "Alguien")}
+                        {cancion.duracionS > 0 && ` · ${formatoDuracion(cancion.duracionS)}`}
+                      </p>
+                    </div>
+                    {agrupada && puedeCambiarEstilo(yo, cancion.anadidaPor) && (
+                      <SelectorEstilo
+                        estilos={estilos}
+                        valor={bloque.estiloId}
+                        etiqueta={`Estilo de ${cancion.titulo}`}
+                        onCambiar={(id) => onCambiarEstilo(cancion, id)}
+                      />
+                    )}
+                    {(esMia || puedeQuitarTodas) && (
+                      <button
+                        type="button"
+                        onClick={() => onQuitar(cancion)}
+                        aria-label={`Quitar ${cancion.titulo} de la cola`}
+                        className="flex size-11 shrink-0 items-center justify-center rounded-xl text-suave"
+                      >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                          <path d="M6 6l12 12M18 6 6 18" />
+                        </svg>
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Selector compacto del estilo de una canción (un select nativo: accesible y cómodo en el móvil). */
+function SelectorEstilo({
+  estilos,
+  valor,
+  etiqueta,
+  onCambiar,
+}: {
+  estilos: Estilo[];
+  valor: string;
+  etiqueta: string;
+  onCambiar: (estiloId: string) => void;
+}) {
+  return (
+    <select
+      aria-label={etiqueta}
+      value={valor}
+      onChange={(e) => onCambiar(e.target.value)}
+      className="h-11 w-[104px] shrink-0 truncate rounded-xl border border-borde bg-fondo px-2 text-[13px] text-suave"
+    >
+      {estilos.map((e) => (
+        <option key={e.id} value={e.id}>
+          {e.nombre}
+        </option>
+      ))}
+    </select>
   );
 }
 

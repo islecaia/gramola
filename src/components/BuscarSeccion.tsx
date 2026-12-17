@@ -76,6 +76,7 @@ export default function BuscarSeccion({ codigo, token, sonando, enCola, onSesion
         body: JSON.stringify({ token, youtubeId: video.youtubeId }),
       });
       const datos = await res.json();
+      // HU9: con el modo por estilos, la canción entra con el estilo detectado; se cambia desde la cola si hace falta.
       if (res.ok) setAviso({ ok: true, texto: `«${datos.titulo}» añadida` });
       else if (datos.tokenInvalido) onSesionCaducada();
       else setAviso({ ok: false, texto: datos.error ?? "No se pudo añadir." });
