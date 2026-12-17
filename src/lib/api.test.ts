@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { supabaseFalso } from "@/test/supabase-falso";
-import { autenticar, buscarSalaActiva } from "./api";
+import { abrirSala, autenticar, buscarSalaActiva, leerCuerpo } from "./api";
 import { CADUCIDAD_SALA_MS } from "./tipos";
 
 const AHORA = Date.parse("2026-12-16T21:00:00Z");
@@ -64,5 +64,23 @@ describe("autenticar", () => {
   it("un token de otra sala no vale", async () => {
     const { db } = supabaseFalso(() => null);
     expect(await autenticar(db, "id-sala", "token-de-otra-sala")).toBeNull();
+  });
+});
+
+describe("leerCuerpo", () => {
+  const peticion = (cuerpo: string) => new Request("http://x", { method: "POST", body: cuerpo });
+  it("devuelve el objeto JSON", async () => expect(await leerCuerpo(peticion('{"token":"t"}'))).toEqual({ token: "t" }));
+  it("sin cuerpo, JSON roto, un array o null: objeto vacío", async () => {
+    for (const c of ["", "{roto", "[1,2]", "null", "42"]) expect(await leerCuerpo(peticion(c))).toEqual({});
+  });
+});
+
+describe("abrirSala", () => {
+  it("sin Supabase configurado responde 503", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    const r = await abrirSala("KBUKBB");
+    expect(r).toBeInstanceOf(Response);
+    expect((r as Response).status).toBe(503);
+    vi.unstubAllEnvs();
   });
 });

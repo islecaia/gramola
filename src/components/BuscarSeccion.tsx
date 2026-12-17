@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { formatoDuracion } from "@/lib/formato";
-import { DURACION_MAXIMA_S, type CancionCola, type ResultadoBusqueda } from "@/lib/tipos";
+import { TEXTO_NO_ANADIBLE, motivoNoAnadible } from "@/lib/reglas-cola";
+import { type CancionCola, type ResultadoBusqueda } from "@/lib/tipos";
 
 type EstadoBusqueda =
   | { tipo: "inicio" }
@@ -91,9 +92,8 @@ export default function BuscarSeccion({ codigo, token, sonando, enCola, onSesion
     const i = enCola.findIndex((c) => c.youtubeId === video.youtubeId);
     if (i !== -1) return `Ya está en la cola (posición ${i + 1})`;
     if (video.yaSono) return video.yaSono;
-    if (video.duracionS !== null && video.duracionS > DURACION_MAXIMA_S) return "Dura más de 10 min";
-    if (video.duracionS === 0) return "Es un directo";
-    return null;
+    const motivo = motivoNoAnadible(video.duracionS);
+    return motivo ? TEXTO_NO_ANADIBLE[motivo].corto : null;
   }
 
   const botonCerrar = (

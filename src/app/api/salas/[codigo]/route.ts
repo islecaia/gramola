@@ -1,18 +1,12 @@
-import { SALA_NO_EXISTE, SIN_BASE_DE_DATOS, SIN_SESION, autenticar, buscarSalaActiva, error, marcarActividad } from "@/lib/api";
-import { esCodigoValido, normalizarCodigo } from "@/lib/sala";
-import { supabaseServidor } from "@/lib/supabase-servidor";
-import { BLOQUEO_MIN_MAX } from "@/lib/tipos";
+import { abrirSala, abrirSalaConSesion, error, marcarActividad } from "@/lib/api";
+import { puede } from "@/lib/permisos";
+import { MENSAJE_RANGO_BLOQUEO, validarMinutosBloqueo } from "@/lib/reglas-cola";
 
 /** Datos públicos de una sala activa (para saber si existe antes de pedir alias). */
 export async function GET(_request: Request, ctx: RouteContext<"/api/salas/[codigo]">) {
-  const db = supabaseServidor();
-  if (!db) return SIN_BASE_DE_DATOS();
-
-  const codigo = normalizarCodigo((await ctx.params).codigo);
-  if (!esCodigoValido(codigo)) return SALA_NO_EXISTE();
-
-  const sala = await buscarSalaActiva(db, codigo);
-  return sala ? Response.json({ sala }) : SALA_NO_EXISTE();
+  const abierta = await abrirSala((await ctx.params).codigo);
+  if (abierta instanceof Response) return abierta;
+  return Response.json({ sala: abierta.sala });
 }
 
 /**
@@ -20,28 +14,18 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/salas/[codi
  * Cuerpo: { token, modoBloqueo: "minutes" | "permanent", minutosBloqueo?: 0–240 } (FR-012).
  */
 export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[codigo]">) {
-  const db = supabaseServidor();
-  if (!db) return SIN_BASE_DE_DATOS();
+  const abierta = await abrirSalaConSesion(request, (await ctx.params).codigo);
+  if (abierta instanceof Response) return abierta;
+  const { db, sala, cuerpo, yo } = abierta;
+  if (!puede(yo.rol, "cambiarAjustes")) return error("Solo el anfitrión o un admin pueden cambiar los ajustes.", 403);
 
-  const codigo = normalizarCodigo((await ctx.params).codigo);
-  if (!esCodigoValido(codigo)) return SALA_NO_EXISTE();
-  const sala = await buscarSalaActiva(db, codigo);
-  if (!sala) return SALA_NO_EXISTE();
-
-  const cuerpo = await request.json().catch(() => ({}));
-  const yo = await autenticar(db, sala.id, cuerpo.token);
-  if (!yo) return SIN_SESION();
-  if (yo.rol === "guest") return error("Solo el anfitrión o un admin pueden cambiar los ajustes.", 403);
-
-  const cambios: Record<string, unknown> = {};
   if (cuerpo.modoBloqueo !== "minutes" && cuerpo.modoBloqueo !== "permanent")
     return error("Elige el bloqueo «Por tiempo» o «Definitivo».", 400);
-  cambios.cooldown_mode = cuerpo.modoBloqueo;
+  const cambios: Record<string, unknown> = { cooldown_mode: cuerpo.modoBloqueo };
   if (cuerpo.modoBloqueo === "minutes") {
-    const minutos = Number(cuerpo.minutosBloqueo);
+    const minutos = validarMinutosBloqueo(cuerpo.minutosBloqueo);
     // HU8 escenario 4: fuera de rango, se indica el rango permitido.
-    if (!Number.isInteger(minutos) || minutos < 0 || minutos > BLOQUEO_MIN_MAX)
-      return error(`El bloqueo tras sonar tiene que estar entre 0 y ${BLOQUEO_MIN_MAX} minutos.`, 400);
+    if (minutos === null) return error(MENSAJE_RANGO_BLOQUEO, 400);
     cambios.cooldown_minutes = minutos;
   }
 
@@ -53,18 +37,10 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
 
 /** FR-023: cerrar la sala. Solo el anfitrión. Quien abra después el enlace ve que ha terminado. */
 export async function DELETE(request: Request, ctx: RouteContext<"/api/salas/[codigo]">) {
-  const db = supabaseServidor();
-  if (!db) return SIN_BASE_DE_DATOS();
-
-  const codigo = normalizarCodigo((await ctx.params).codigo);
-  if (!esCodigoValido(codigo)) return SALA_NO_EXISTE();
-  const sala = await buscarSalaActiva(db, codigo);
-  if (!sala) return SALA_NO_EXISTE();
-
-  const cuerpo = await request.json().catch(() => ({}));
-  const yo = await autenticar(db, sala.id, cuerpo.token);
-  if (!yo) return SIN_SESION();
-  if (yo.rol !== "host") return error("Solo el anfitrión puede cerrar la sala.", 403);
+  const abierta = await abrirSalaConSesion(request, (await ctx.params).codigo);
+  if (abierta instanceof Response) return abierta;
+  const { db, sala, yo } = abierta;
+  if (!puede(yo.rol, "cerrarSala")) return error("Solo el anfitrión puede cerrar la sala.", 403);
 
   const { error: fallo } = await db
     .from("rooms")

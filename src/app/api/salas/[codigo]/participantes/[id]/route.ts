@@ -1,6 +1,5 @@
-import { SALA_NO_EXISTE, SIN_BASE_DE_DATOS, SIN_SESION, autenticar, buscarSalaActiva, error, marcarActividad } from "@/lib/api";
-import { esCodigoValido, normalizarCodigo } from "@/lib/sala";
-import { supabaseServidor } from "@/lib/supabase-servidor";
+import { abrirSalaConSesion, error, marcarActividad } from "@/lib/api";
+import { motivoNoCambiarRol } from "@/lib/permisos";
 import type { Rol } from "@/lib/tipos";
 
 /**
@@ -8,22 +7,15 @@ import type { Rol } from "@/lib/tipos";
  * - «Hacer admin» (FR-016): el anfitrión o un administrador, a un invitado.
  * - «Quitar admin» (FR-016, decisión 7): solo el anfitrión, a un administrador, que vuelve a invitado.
  * - Al anfitrión nadie le cambia el rol.
+ * Las reglas están en `lib/permisos.ts`.
  */
 export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[codigo]/participantes/[id]">) {
-  const db = supabaseServidor();
-  if (!db) return SIN_BASE_DE_DATOS();
+  const { codigo, id } = await ctx.params;
+  const abierta = await abrirSalaConSesion(request, codigo);
+  if (abierta instanceof Response) return abierta;
+  const { db, sala, cuerpo, yo } = abierta;
 
-  const { codigo: crudo, id } = await ctx.params;
-  const codigo = normalizarCodigo(crudo);
-  if (!esCodigoValido(codigo)) return SALA_NO_EXISTE();
-  const sala = await buscarSalaActiva(db, codigo);
-  if (!sala) return SALA_NO_EXISTE();
-
-  const cuerpo = await request.json().catch(() => ({}));
-  const yo = await autenticar(db, sala.id, cuerpo.token);
-  if (!yo) return SIN_SESION();
-
-  const nuevo = cuerpo.rol as Rol;
+  const nuevo = cuerpo.rol;
   if (nuevo !== "admin" && nuevo !== "guest") return error("Rol no válido.", 400);
 
   const { data: otro } = await db
@@ -31,17 +23,12 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
     .select("id, role")
     .eq("id", id)
     .eq("room_id", sala.id)
-    .maybeSingle();
+    .maybeSingle<{ id: string; role: Rol }>();
   if (!otro) return error("Esa persona ya no está en la sala.", 404);
-  if (otro.role === "host") return error("Al anfitrión no se le puede cambiar el rol.", 403);
 
-  if (nuevo === "admin") {
-    if (yo.rol === "guest") return error("Solo el anfitrión o un admin pueden hacer admin a alguien.", 403);
-    if (otro.role === "admin") return Response.json({ ok: true });
-  } else {
-    if (yo.rol !== "host") return error("Solo el anfitrión puede quitar permisos de admin.", 403);
-    if (otro.role === "guest") return Response.json({ ok: true });
-  }
+  const motivo = motivoNoCambiarRol(yo, { rol: otro.role }, nuevo);
+  if (motivo) return error(motivo, 403);
+  if (otro.role === nuevo) return Response.json({ ok: true });
 
   // Solo cambia si sigue teniendo el rol que se ha comprobado (dos cambios a la vez no se pisan).
   const { error: fallo } = await db

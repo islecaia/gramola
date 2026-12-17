@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { hashToken } from "./sala";
+import { esCodigoValido, hashToken, normalizarCodigo } from "./sala";
+import { supabaseServidor } from "./supabase-servidor";
 import { CADUCIDAD_SALA_MS, type Participante, type Rol, type SalaPublica } from "./tipos";
 
 export function error(mensaje: string, status: number, extra: Record<string, unknown> = {}) {
@@ -60,4 +61,44 @@ export async function marcarActividad(db: SupabaseClient, salaId: string, partic
     db.from("rooms").update({ last_activity_at: ahora }).eq("id", salaId),
     db.from("participants").update({ last_seen_at: ahora }).eq("id", participanteId),
   ]);
+}
+
+/** Lo que tienen todas las rutas de una sala: la base de datos y la sala activa del código de la URL. */
+export interface SalaAbierta {
+  db: SupabaseClient;
+  sala: SalaPublica;
+}
+
+/** Además, el cuerpo de la petición y quién la hace (ya autenticado). */
+export interface SalaConSesion extends SalaAbierta {
+  cuerpo: Record<string, unknown>;
+  yo: Participante;
+}
+
+/**
+ * Primer paso de toda ruta `/api/salas/[codigo]/…`: base de datos configurada, código válido y sala activa.
+ * Devuelve la respuesta de error lista para devolver si algo falla.
+ */
+export async function abrirSala(codigoCrudo: string): Promise<SalaAbierta | Response> {
+  const db = supabaseServidor();
+  if (!db) return SIN_BASE_DE_DATOS();
+  const codigo = normalizarCodigo(codigoCrudo);
+  if (!esCodigoValido(codigo)) return SALA_NO_EXISTE();
+  const sala = await buscarSalaActiva(db, codigo);
+  return sala ? { db, sala } : SALA_NO_EXISTE();
+}
+
+/** El cuerpo JSON de la petición; si no hay o no es un objeto, uno vacío. */
+export async function leerCuerpo(request: Request): Promise<Record<string, unknown>> {
+  const cuerpo: unknown = await request.json().catch(() => ({}));
+  return cuerpo && typeof cuerpo === "object" && !Array.isArray(cuerpo) ? (cuerpo as Record<string, unknown>) : {};
+}
+
+/** `abrirSala` + leer el cuerpo + autenticar el `token` que trae. Para las rutas que solo usan participantes. */
+export async function abrirSalaConSesion(request: Request, codigoCrudo: string): Promise<SalaConSesion | Response> {
+  const abierta = await abrirSala(codigoCrudo);
+  if (abierta instanceof Response) return abierta;
+  const cuerpo = await leerCuerpo(request);
+  const yo = await autenticar(abierta.db, abierta.sala.id, cuerpo.token);
+  return yo ? { ...abierta, cuerpo, yo } : SIN_SESION();
 }

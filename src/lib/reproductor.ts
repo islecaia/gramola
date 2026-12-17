@@ -1,0 +1,116 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { limpiarTexto } from "./sala";
+import { REPRODUCTOR_CADUCA_MS } from "./tipos";
+
+/**
+ * HU4: lógica del dispositivo reproductor y del paso de una canción a otra, separada de la ruta
+ * `/api/salas/[codigo]/reproductor` para poder probarla y reutilizarla.
+ */
+
+/** Columnas de `rooms` que dicen quién es el reproductor. */
+export interface EstadoReproductor {
+  player_participant_id: string | null;
+  player_device_id: string | null;
+  player_seen_at: string | null;
+}
+
+/**
+ * Si este dispositivo es el reproductor (`soyYo`) y si hay alguno activo (`activo`):
+ * uno que dio señales hace menos de REPRODUCTOR_CADUCA_MS (FR-022).
+ */
+export function situacionReproductor(estado: EstadoReproductor, dispositivo: string, ahora: Date) {
+  const soyYo = estado.player_device_id === dispositivo;
+  const activo =
+    estado.player_device_id !== null &&
+    estado.player_seen_at !== null &&
+    ahora.getTime() - new Date(estado.player_seen_at).getTime() < REPRODUCTOR_CADUCA_MS;
+  return { soyYo, activo };
+}
+
+/** El texto de «ya hay un reproductor activo», con el alias de quien lo tiene si se sabe. */
+export function mensajeOcupado(alias: string | null, soyAnfitrion: boolean) {
+  return (
+    `Ya hay un reproductor activo${alias ? ` en el dispositivo de ${alias}` : ""}.` +
+    (soyAnfitrion ? "" : " Solo el anfitrión puede pasarlo a este dispositivo.")
+  );
+}
+
+export async function aliasDe(db: SupabaseClient, participanteId: string | null) {
+  if (!participanteId) return null;
+  const { data } = await db.from("participants").select("alias").eq("id", participanteId).maybeSingle();
+  return data?.alias ?? null;
+}
+
+/**
+ * Posición del vídeo (FR-022): started_at = ahora − segundos; mientras está parada, played_at = ahora
+ * marca la pausa (la barra se queda fija en played_at − started_at). Al reanudar, played_at vuelve a null.
+ */
+export function cambiosPosicion(segundos: number, pausada: boolean, ahora: Date) {
+  return {
+    started_at: new Date(ahora.getTime() - Math.floor(segundos) * 1000).toISOString(),
+    played_at: pausada ? ahora.toISOString() : null,
+  };
+}
+
+/**
+ * Cierra la canción `terminada` (sonada, o saltada si llega `motivo`, FR-009) y empieza la primera
+ * de la cola en orden de llegada (FR-008). Devuelve el id de la que suena (o null si la cola está vacía),
+ * o `undefined` si no se pudo tras varios intentos.
+ */
+export async function pasarALaSiguiente(
+  db: SupabaseClient,
+  salaId: string,
+  participanteId: string,
+  cuerpo: { terminada?: unknown; motivo?: unknown },
+  ahora: Date,
+): Promise<string | null | undefined> {
+  const marca = ahora.toISOString();
+
+  // 1. Cerrar la que sonaba (solo si sigue sonando: dos avisos seguidos no hacen nada dos veces).
+  if (typeof cuerpo.terminada === "string" && cuerpo.terminada) {
+    const motivo = limpiarTexto(cuerpo.motivo, 120);
+    await db
+      .from("queue_items")
+      .update(motivo ? { status: "skipped", played_at: marca, skip_reason: motivo } : { status: "played", played_at: marca })
+      .eq("id", cuerpo.terminada)
+      .eq("room_id", salaId)
+      .eq("status", "playing");
+  }
+
+  // 2. Si ya hay otra sonando (p. ej. otra petición llegó antes), se devuelve esa.
+  const { data: sonando } = await db
+    .from("queue_items")
+    .select("id")
+    .eq("room_id", salaId)
+    .eq("status", "playing")
+    .maybeSingle();
+  if (sonando) return sonando.id;
+
+  // 3. La primera de la cola, en orden de llegada. Si otra petición la toma a la vez,
+  //    el índice «una sonando por sala» hace fallar esta y se reintenta con la siguiente lectura.
+  for (let intento = 0; intento < 3; intento++) {
+    const { data: primera } = await db
+      .from("queue_items")
+      .select("id")
+      .eq("room_id", salaId)
+      .eq("status", "queued")
+      .order("position")
+      .limit(1)
+      .maybeSingle();
+    if (!primera) return null;
+
+    const { data: empezada } = await db
+      .from("queue_items")
+      .update({ status: "playing", started_at: marca })
+      .eq("id", primera.id)
+      .eq("status", "queued")
+      .select("id")
+      .maybeSingle();
+    if (empezada) {
+      await db.from("rooms").update({ last_activity_at: marca, player_seen_at: marca }).eq("id", salaId);
+      await db.from("participants").update({ last_seen_at: marca }).eq("id", participanteId);
+      return empezada.id;
+    }
+  }
+  return undefined;
+}

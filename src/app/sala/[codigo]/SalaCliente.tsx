@@ -8,6 +8,7 @@ import InvitarPanel from "@/components/InvitarPanel";
 import PanelReproductor from "@/components/PanelReproductor";
 import { claseBotonPrincipal, claseInput } from "@/components/estilos";
 import { formatoDuracion, formatoMinutos } from "@/lib/formato";
+import { puede } from "@/lib/permisos";
 import { borrarSesion, guardarSesion, leerAliasRecordado, leerSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
 import { useAhora } from "@/lib/useAhora";
@@ -175,12 +176,12 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
     }
   }
   const { estado: estadoReproductor, alias: aliasReproductor, recargar: recargarReproductor } = useEstadoReproductor(sala.id);
-  const puedeReproducir = yo.rol !== "guest" && supabase !== null;
+  const puedeReproducir = puede(yo.rol, "reproducir") && supabase !== null;
   const alCambiarReproductor = useCallback(() => {
     recargar();
     recargarReproductor();
   }, [recargar, recargarReproductor]);
-  const puedeQuitarTodas = yo.rol !== "guest";
+  const puedeQuitarTodas = puede(yo.rol, "quitarCualquiera");
 
   async function quitar(cancion: CancionCola) {
     setAviso("");
@@ -273,7 +274,7 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
             sonando={sonando}
             yo={yo}
             hayCola={enCola.length > 0}
-            onSaltar={yo.rol !== "guest" ? saltar : undefined}
+            onSaltar={puede(yo.rol, "saltar") ? saltar : undefined}
             saltando={saltando}
           />
 

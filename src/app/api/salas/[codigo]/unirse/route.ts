@@ -1,6 +1,5 @@
-import { DUPLICADO, SALA_NO_EXISTE, SIN_BASE_DE_DATOS, aParticipante, buscarSalaActiva, error } from "@/lib/api";
-import { esCodigoValido, generarToken, hashToken, limpiarTexto, normalizarCodigo } from "@/lib/sala";
-import { supabaseServidor } from "@/lib/supabase-servidor";
+import { DUPLICADO, abrirSala, aParticipante, autenticar, error, leerCuerpo, marcarActividad } from "@/lib/api";
+import { generarToken, hashToken, limpiarTexto } from "@/lib/sala";
 import type { RespuestaEntrada } from "@/lib/tipos";
 
 /**
@@ -9,29 +8,16 @@ import type { RespuestaEntrada } from "@/lib/tipos";
  * - Con `alias`: crea un invitado nuevo. Si el alias ya existe, se añade un sufijo («Ana 2»).
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codigo]/unirse">) {
-  const db = supabaseServidor();
-  if (!db) return SIN_BASE_DE_DATOS();
-
-  const codigo = normalizarCodigo((await ctx.params).codigo);
-  if (!esCodigoValido(codigo)) return SALA_NO_EXISTE();
-  const sala = await buscarSalaActiva(db, codigo);
-  if (!sala) return SALA_NO_EXISTE();
-
-  const cuerpo = await request.json().catch(() => ({}));
-  const ahora = new Date().toISOString();
+  const abierta = await abrirSala((await ctx.params).codigo);
+  if (abierta instanceof Response) return abierta;
+  const { db, sala } = abierta;
+  const cuerpo = await leerCuerpo(request);
 
   if (typeof cuerpo.token === "string" && cuerpo.token) {
-    const { data } = await db
-      .from("participant_tokens")
-      .select("participants!inner(id, alias, role, room_id)")
-      .eq("token_hash", hashToken(cuerpo.token))
-      .eq("participants.room_id", sala.id)
-      .maybeSingle();
-    const fila = data?.participants as unknown as { id: string; alias: string; role: "host" | "admin" | "guest" } | undefined;
-    if (fila) {
-      await db.from("participants").update({ last_seen_at: ahora }).eq("id", fila.id);
-      await db.from("rooms").update({ last_activity_at: ahora }).eq("id", sala.id);
-      const respuesta: RespuestaEntrada = { sala, token: cuerpo.token, participante: aParticipante(fila) };
+    const yo = await autenticar(db, sala.id, cuerpo.token);
+    if (yo) {
+      await marcarActividad(db, sala.id, yo.id);
+      const respuesta: RespuestaEntrada = { sala, token: cuerpo.token, participante: yo };
       return Response.json(respuesta);
     }
     if (!cuerpo.alias) return error("Tu sesión en esta sala ya no es válida. Vuelve a escribir tu alias.", 401, { tokenInvalido: true });
@@ -58,7 +44,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
       await db.from("participants").delete().eq("id", invitado.id);
       break;
     }
-    await db.from("rooms").update({ last_activity_at: ahora }).eq("id", sala.id);
+    await db.from("rooms").update({ last_activity_at: new Date().toISOString() }).eq("id", sala.id);
     const respuesta: RespuestaEntrada = { sala, token, participante: aParticipante(invitado) };
     return Response.json(respuesta, { status: 201 });
   }

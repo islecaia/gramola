@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { claseInput } from "./estilos";
-import { BLOQUEO_MIN_MAX, type AjustesSala, type ModoBloqueo, type Participante, type ParticipanteSala, type Rol } from "@/lib/tipos";
+import { motivoNoCambiarRol, puede } from "@/lib/permisos";
+import { MENSAJE_RANGO_BLOQUEO, validarMinutosBloqueo } from "@/lib/reglas-cola";
+import { BLOQUEO_MIN_MAX, NOMBRE_ROL, type AjustesSala, type ModoBloqueo, type Participante, type ParticipanteSala, type Rol } from "@/lib/tipos";
 
 interface Props {
   codigo: string;
@@ -13,8 +15,6 @@ interface Props {
   onSesionCaducada: () => void;
 }
 
-/** Texto del rol en la lista (como en el diseño, pantalla 4). */
-const TEXTO_ROL: Record<Rol, string> = { host: "Anfitrión", admin: "Admin", guest: "Invitado" };
 const COLOR_ROL: Record<Rol, string> = { host: "text-acento", admin: "text-[#FFB86B]", guest: "text-tenue" };
 const COLORES_AVATAR = ["#5A2A3C", "#2C3A5C", "#4A3326", "#244536", "#3D2D55", "#4D4420"];
 
@@ -32,7 +32,7 @@ async function pedir(url: string, metodo: string, cuerpo: Record<string, unknown
 export default function GestionarSala({ codigo, token, yo, participantes, ajustes, onSesionCaducada }: Props) {
   const [pestana, setPestana] = useState<"participantes" | "ajustes">("participantes");
   const [aviso, setAviso] = useState("");
-  const puedeGestionar = yo.rol !== "guest";
+  const puedeGestionar = puede(yo.rol, "cambiarAjustes");
 
   function tratarError(datos: { error?: string; tokenInvalido?: boolean }, porDefecto: string) {
     if (datos.tokenInvalido) onSesionCaducada();
@@ -125,8 +125,8 @@ function ListaParticipantes({
       {participantes.map((p, i) => {
         const soyYo = p.id === yo.id;
         // HU7: el anfitrión y los admins hacen admin a un invitado; solo el anfitrión quita admins.
-        const puedeHacerAdmin = !soyYo && p.rol === "guest" && yo.rol !== "guest";
-        const puedeQuitarAdmin = !soyYo && p.rol === "admin" && yo.rol === "host";
+        const puedeHacerAdmin = !soyYo && p.rol === "guest" && !motivoNoCambiarRol(yo, p, "admin");
+        const puedeQuitarAdmin = !soyYo && p.rol === "admin" && !motivoNoCambiarRol(yo, p, "guest");
         return (
           <li key={p.id} className="flex items-center gap-3 border-b border-borde/60 py-2.5 last:border-b-0">
             <span
@@ -141,7 +141,7 @@ function ListaParticipantes({
                 {p.alias}
                 {soyYo && " (tú)"}
               </p>
-              <p className={`text-[13px] font-semibold ${COLOR_ROL[p.rol]}`}>{TEXTO_ROL[p.rol]}</p>
+              <p className={`text-[13px] font-semibold ${COLOR_ROL[p.rol]}`}>{NOMBRE_ROL[p.rol]}</p>
             </div>
             {puedeHacerAdmin && (
               <button
@@ -191,14 +191,14 @@ function Ajustes({
   const [guardado, setGuardado] = useState(false);
   const [cerrando, setCerrando] = useState(false);
   const [confirmarCierre, setConfirmarCierre] = useState(false);
-  const puedeCambiar = yo.rol !== "guest";
+  const puedeCambiar = puede(yo.rol, "cambiarAjustes");
 
   if (!ajustes) return <p className="text-sm text-tenue">Cargando ajustes…</p>;
 
   const modo = borrador?.modo ?? ajustes.modoBloqueo;
   const minutosTexto = borrador?.minutos ?? String(ajustes.minutosBloqueo);
   const minutos = Number(minutosTexto);
-  const fueraDeRango = modo === "minutes" && (minutosTexto.trim() === "" || !Number.isInteger(minutos) || minutos < 0 || minutos > BLOQUEO_MIN_MAX);
+  const fueraDeRango = modo === "minutes" && validarMinutosBloqueo(minutosTexto) === null;
 
   function cambiar(nuevo: { modo?: ModoBloqueo; minutos?: string }) {
     setGuardado(false);
@@ -208,7 +208,7 @@ function Ajustes({
   async function guardar() {
     // HU8 escenario 4: fuera de rango, se indica el rango permitido.
     if (fueraDeRango) {
-      onAviso(`El bloqueo tras sonar tiene que estar entre 0 y ${BLOQUEO_MIN_MAX} minutos.`);
+      onAviso(MENSAJE_RANGO_BLOQUEO);
       return;
     }
     setGuardando(true);
@@ -327,7 +327,7 @@ function Ajustes({
 
       <p className="text-[13px] text-tenue">Canciones de 10 minutos como máximo.</p>
 
-      {yo.rol === "host" &&
+      {puede(yo.rol, "cerrarSala") &&
         (confirmarCierre ? (
           <div className="flex flex-col gap-3 rounded-[20px] border border-acento/60 p-4">
             <p className="text-sm">¿Cerrar la sala? La música se para y nadie podrá volver a entrar. No se puede deshacer.</p>
