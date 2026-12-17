@@ -16,6 +16,7 @@ function cancion(cambios: Partial<CancionCola> = {}): CancionCola {
     estado: "playing",
     inicio: new Date(INICIO).toISOString(),
     pausadaEnS: null,
+    estiloId: null,
     ...cambios,
   };
 }

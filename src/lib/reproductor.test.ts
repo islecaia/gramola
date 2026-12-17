@@ -40,7 +40,7 @@ describe("pasarALaSiguiente (FR-008, FR-009)", () => {
       if (c.tabla !== "queue_items") return null;
       const estado = c.filtros.find(([col]) => col === "status")?.[2];
       if (c.operacion === "select" && estado === "playing") return sonando ? { id: sonando } : null;
-      if (c.operacion === "select" && estado === "queued") return cola.length ? { id: cola[0] } : null;
+      if (c.operacion === "select" && estado === "queued") return cola.map((id) => ({ id, style_id: null }));
       if (c.operacion === "update" && (c.cambios as { status?: string }).status === "playing") return { id: cola[0] };
       return null;
     };
@@ -68,9 +68,33 @@ describe("pasarALaSiguiente (FR-008, FR-009)", () => {
 
   it("si nunca consigue empezar una, devuelve undefined tras 3 intentos", async () => {
     const { db, consultas } = supabaseFalso((c) =>
-      c.operacion === "select" && c.filtros.some(([, , v]) => v === "queued") ? { id: "c2" } : null,
+      c.operacion === "select" && c.filtros.some(([, , v]) => v === "queued") ? [{ id: "c2", style_id: null }] : null,
     );
     expect(await pasarALaSiguiente(db, "sala", "p1", {}, AHORA)).toBeUndefined();
     expect(consultas.filter((c) => c.operacion === "update")).toHaveLength(3);
+  });
+});
+
+describe("pasarALaSiguiente con el modo por estilos (FR-028)", () => {
+  it("empieza la primera del bloque que toca, no la primera en llegar", async () => {
+    const { db, consultas } = supabaseFalso((c) => {
+      const estado = c.filtros.find(([col]) => col === "status")?.[2];
+      if (c.tabla === "rooms" && c.operacion === "select") return { style_mode: true, block_size: 2 };
+      if (c.tabla === "styles") return [
+        { id: "pop", name: "Pop", position: 0 },
+        { id: "rock", name: "Rock", position: 1 },
+        { id: "otros", name: "Otros", position: 2 },
+      ];
+      if (c.tabla !== "queue_items") return null;
+      if (c.operacion === "update" && (c.cambios as { status?: string }).status === "playing") return { id: "r1" };
+      if (c.operacion !== "select") return null;
+      if (estado === "queued") return [{ id: "p3", style_id: "pop" }, { id: "r1", style_id: "rock" }];
+      if (estado === "playing") return null;
+      // Ya sonaron dos de pop seguidas: bloque de pop completo, toca rock.
+      return [{ style_id: "pop" }, { style_id: "pop" }, { style_id: "rock" }];
+    });
+    expect(await pasarALaSiguiente(db, "sala", "p1", {}, AHORA)).toBe("r1");
+    const empezar = consultas.find((c) => c.operacion === "update" && (c.cambios as { status?: string }).status === "playing");
+    expect(empezar?.filtros).toContainEqual(["id", "eq", "r1"]);
   });
 });

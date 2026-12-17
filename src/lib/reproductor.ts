@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { primeraEnCola } from "./modo-estilos";
 import { limpiarTexto } from "./sala";
 import { REPRODUCTOR_CADUCA_MS } from "./tipos";
 
@@ -54,7 +55,7 @@ export function cambiosPosicion(segundos: number, pausada: boolean, ahora: Date)
 
 /**
  * Cierra la canción `terminada` (sonada, o saltada si llega `motivo`, FR-009) y empieza la primera
- * de la cola en orden de llegada (FR-008). Devuelve el id de la que suena (o null si la cola está vacía),
+ * de la cola (FR-008; con el modo por estilos, la del bloque que toca, FR-028). Devuelve el id de la que suena (o null si la cola está vacía),
  * o `undefined` si no se pudo tras varios intentos.
  */
 export async function pasarALaSiguiente(
@@ -86,23 +87,16 @@ export async function pasarALaSiguiente(
     .maybeSingle();
   if (sonando) return sonando.id;
 
-  // 3. La primera de la cola, en orden de llegada. Si otra petición la toma a la vez,
+  // 3. La primera de la cola: en orden de llegada o, con el modo por estilos, la del bloque que toca (FR-028). Si otra petición la toma a la vez,
   //    el índice «una sonando por sala» hace fallar esta y se reintenta con la siguiente lectura.
   for (let intento = 0; intento < 3; intento++) {
-    const { data: primera } = await db
-      .from("queue_items")
-      .select("id")
-      .eq("room_id", salaId)
-      .eq("status", "queued")
-      .order("position")
-      .limit(1)
-      .maybeSingle();
+    const primera = await primeraEnCola(db, salaId);
     if (!primera) return null;
 
     const { data: empezada } = await db
       .from("queue_items")
       .update({ status: "playing", started_at: marca })
-      .eq("id", primera.id)
+      .eq("id", primera)
       .eq("status", "queued")
       .select("id")
       .maybeSingle();

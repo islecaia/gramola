@@ -51,6 +51,8 @@ export interface CancionCola {
   inicio: string | null;
   /** Si el vídeo del reproductor está parado: el segundo en el que se quedó. Si suena, null. */
   pausadaEnS: number | null;
+  /** Estilo (HU9), o null si se añadió sin el modo por estilos. */
+  estiloId: string | null;
 }
 
 /**
@@ -107,6 +109,9 @@ export interface AjustesSala {
   modoBloqueo: ModoBloqueo;
   minutosBloqueo: number;
   cerrada: boolean;
+  /** HU9: modo por estilos activado y canciones por bloque (FR-024, FR-027). */
+  modoEstilos: boolean;
+  tamanoBloque: number;
 }
 
 /** Participante de la lista de «Gestionar sala» (FR-019). */
@@ -127,4 +132,5 @@ export interface CancionSonada {
   anadidaPor: string | null;
   cuando: string;
   saltada: boolean;
+  estiloId: string | null;
 }

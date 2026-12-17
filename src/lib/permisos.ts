@@ -14,6 +14,8 @@ export type Accion =
   | "saltar"
   /** Quitar de la cola canciones de otros (FR-017); las propias las quita cualquiera (FR-018). */
   | "quitarCualquiera"
+  /** Cambiar el estilo de cualquier canción de la cola (FR-029); el de las propias lo corrige quien la añadió (FR-025b). */
+  | "cambiarEstilo"
   /** Hacer admin a un invitado (FR-016). */
   | "hacerAdmin"
   /** Devolver a invitado a un admin (FR-016, decisión 7). */
@@ -28,6 +30,7 @@ const QUIEN_PUEDE: Record<Accion, readonly Rol[]> = {
   pasarReproductor: ["host"],
   saltar: ["host", "admin"],
   quitarCualquiera: ["host", "admin"],
+  cambiarEstilo: ["host", "admin"],
   hacerAdmin: ["host", "admin"],
   quitarAdmin: ["host"],
   cambiarAjustes: ["host", "admin"],
@@ -41,6 +44,11 @@ export function puede(rol: Rol, accion: Accion): boolean {
 /** FR-017 / FR-018: cada uno quita las suyas; anfitrión y admins, cualquiera. */
 export function puedeQuitarCancion(yo: Participante, anadidaPor: string | null): boolean {
   return anadidaPor === yo.id || puede(yo.rol, "quitarCualquiera");
+}
+
+/** FR-025b / FR-029: quien añadió la canción corrige su estilo; anfitrión y admins, el de cualquiera. */
+export function puedeCambiarEstilo(yo: Participante, anadidaPor: string | null): boolean {
+  return anadidaPor === yo.id || puede(yo.rol, "cambiarEstilo");
 }
 
 /**

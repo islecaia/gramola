@@ -1,6 +1,8 @@
 import { bloqueosTrasSonar, mensajeBloqueo } from "@/lib/bloqueo";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DUPLICADO, abrirSalaConSesion, error, marcarActividad } from "@/lib/api";
+import { detectarEstilo } from "@/lib/deteccion-estilo";
+import { leerModoEstilos } from "@/lib/modo-estilos";
 import { TEXTO_NO_ANADIBLE, motivoNoAnadible } from "@/lib/reglas-cola";
 import { ErrorYoutube, extraerIdYoutube, obtenerVideo } from "@/lib/youtube";
 
@@ -8,6 +10,8 @@ import { ErrorYoutube, extraerIdYoutube, obtenerVideo } from "@/lib/youtube";
  * HU3 escenario 2 (FR-006): añade una canción al final de la cola con el alias de quien la pide.
  * Los datos del vídeo se piden a YouTube aquí, no se fían del navegador.
  * El índice único de la base de datos impide duplicados aunque dos personas añadan a la vez (FR-010).
+ * Con el modo por estilos (HU9, FR-025) se detecta el estilo aquí y se devuelve para que quien la añade lo vea
+ * y pueda corregirlo (FR-025b, PATCH /cola/[id]).
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codigo]/cola">) {
   const abierta = await abrirSalaConSesion(request, (await ctx.params).codigo);
@@ -33,6 +37,10 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
   const noAnadible = motivoNoAnadible(video.duracionS);
   if (noAnadible) return error(TEXTO_NO_ANADIBLE[noAnadible].mensaje, 422);
 
+  // FR-025: estilo automático. Si no se reconoce, «Otros»; si la detección falla, la canción entra igual.
+  const modo = await leerModoEstilos(db, sala.id);
+  const deteccion = modo.activo ? await detectarEstilo(video, modo.estilos) : null;
+
   const { data: cancion, error: fallo } = await db
     .from("queue_items")
     .insert({
@@ -44,6 +52,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
       duration_s: video.duracionS ?? 0,
       thumbnail: video.miniatura,
       added_by: yo.id,
+      style_id: deteccion?.estilo?.id ?? null,
     })
     .select("id")
     .single();
@@ -55,7 +64,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
   if (!cancion) return error("No se pudo añadir la canción. Inténtalo de nuevo.", 500);
 
   await marcarActividad(db, sala.id, yo.id);
-  return Response.json({ id: cancion.id, titulo: video.titulo }, { status: 201 });
+  const estilo = deteccion?.estilo ? { id: deteccion.estilo.id, nombre: deteccion.estilo.nombre, fuente: deteccion.fuente } : null;
+  return Response.json({ id: cancion.id, titulo: video.titulo, estilo }, { status: 201 });
 }
 
 /** Posición (1, 2, 3…) de una canción entre las que esperan; null si está sonando. */

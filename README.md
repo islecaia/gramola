@@ -87,7 +87,7 @@ Hace falta Node.js 22, una cuenta gratuita de Supabase y una clave de la YouTube
    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Navegador (solo lectura) | Supabase → API Keys |
    | `SUPABASE_SERVICE_ROLE_KEY` | Solo servidor | Supabase → API Keys → Secret keys |
    | `YOUTUBE_API_KEY` | Solo servidor | Google Cloud → YouTube Data API v3 |
-   | `LASTFM_API_KEY`, `ANTHROPIC_API_KEY` | Modo por estilos (pendiente) | Last.fm y Anthropic |
+   | `ANTHROPIC_API_KEY` (opcional) | Solo servidor: respaldo de la detección de estilo | Claude Console (Anthropic) |
 4. Arranca la app:
    ```bash
    npm run dev
