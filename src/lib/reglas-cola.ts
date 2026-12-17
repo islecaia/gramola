@@ -28,3 +28,27 @@ export function validarMinutosBloqueo(valor: unknown): number | null {
 }
 
 export const MENSAJE_RANGO_BLOQUEO = `El bloqueo tras sonar tiene que estar entre 0 y ${BLOQUEO_MIN_MAX} minutos.`;
+
+/** FR-017: hacia dónde se mueve una canción de la cola. */
+export type Direccion = "subir" | "bajar";
+
+/**
+ * FR-017: con qué canción se intercambia la posición `id` al subirla o bajarla.
+ * `cola` va en orden de llegada (position). Con el modo por estilos (`porEstilo`), se mueve dentro de su estilo:
+ * el vecino es la anterior o siguiente del mismo estilo, que es el orden que cuenta dentro de los bloques (FR-028).
+ * Devuelve el id del vecino, o null si ya está en el extremo.
+ */
+export function vecinoAlMover(
+  cola: readonly { id: string; estiloId: string | null }[],
+  id: string,
+  direccion: Direccion,
+  porEstilo: boolean,
+): string | null {
+  const i = cola.findIndex((c) => c.id === id);
+  if (i === -1) return null;
+  const paso = direccion === "subir" ? -1 : 1;
+  for (let j = i + paso; j >= 0 && j < cola.length; j += paso) {
+    if (!porEstilo || cola[j].estiloId === cola[i].estiloId) return cola[j].id;
+  }
+  return null;
+}

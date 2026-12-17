@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MENSAJE_RANGO_BLOQUEO, TEXTO_NO_ANADIBLE, motivoNoAnadible, validarMinutosBloqueo } from "./reglas-cola";
+import { MENSAJE_RANGO_BLOQUEO, TEXTO_NO_ANADIBLE, motivoNoAnadible, validarMinutosBloqueo, vecinoAlMover } from "./reglas-cola";
 import { BLOQUEO_MIN_MAX, DURACION_MAXIMA_S } from "./tipos";
 
 describe("motivoNoAnadible (FR-021)", () => {
@@ -26,4 +26,26 @@ describe("validarMinutosBloqueo (FR-012)", () => {
     for (const v of [-1, BLOQUEO_MIN_MAX + 1, 1.5, "", "  ", "abc", undefined, NaN]) expect(validarMinutosBloqueo(v)).toBeNull();
   });
   it("el mensaje dice el rango", () => expect(MENSAJE_RANGO_BLOQUEO).toBe("El bloqueo tras sonar tiene que estar entre 0 y 240 minutos."));
+});
+
+describe("vecinoAlMover (FR-017)", () => {
+  const cola = [
+    { id: "a", estiloId: "pop" },
+    { id: "b", estiloId: "rock" },
+    { id: "c", estiloId: "pop" },
+  ];
+  it("sin modo por estilos, con la de al lado", () => {
+    expect(vecinoAlMover(cola, "b", "subir", false)).toBe("a");
+    expect(vecinoAlMover(cola, "b", "bajar", false)).toBe("c");
+  });
+  it("con el modo por estilos, con la anterior o siguiente de su estilo", () => {
+    expect(vecinoAlMover(cola, "c", "subir", true)).toBe("a");
+    expect(vecinoAlMover(cola, "a", "bajar", true)).toBe("c");
+    expect(vecinoAlMover(cola, "b", "subir", true)).toBeNull();
+  });
+  it("en los extremos o si no está, null", () => {
+    expect(vecinoAlMover(cola, "a", "subir", false)).toBeNull();
+    expect(vecinoAlMover(cola, "c", "bajar", false)).toBeNull();
+    expect(vecinoAlMover(cola, "x", "subir", false)).toBeNull();
+  });
 });

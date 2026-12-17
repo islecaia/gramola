@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MENSAJE_RANGO_BLOQUE,
   estiloReserva,
+  moverEstiloEnRotacion,
   ordenDeReproduccion,
   ordenarPorBloques,
   turnoActual,
@@ -163,4 +164,19 @@ describe("validarListaEstilos (FR-026)", () => {
 describe("estiloReserva", () => {
   it("es «Otros»", () => expect(estiloReserva(ESTILOS)?.id).toBe("otros"));
   it("o el último si no hay «Otros»", () => expect(estiloReserva(ESTILOS.slice(0, 3))?.id).toBe("lat"));
+});
+
+describe("moverEstiloEnRotacion (mover grupos desde la cola)", () => {
+  const conCanciones = new Set(["pop", "rock", "elec"]);
+  const nombres = (l: Estilo[] | null) => l?.map((e) => e.id);
+  it("sube un estilo por encima del anterior", () =>
+    expect(nombres(moverEstiloEnRotacion(ESTILOS, conCanciones, "rock", "subir"))).toEqual(["rock", "pop", "lat", "elec", "otros"]));
+  it("salta los estilos vacíos para que el cambio se vea en la cola", () =>
+    expect(nombres(moverEstiloEnRotacion(ESTILOS, conCanciones, "elec", "subir"))).toEqual(["pop", "elec", "lat", "rock", "otros"]));
+  it("en el extremo (o sin vecinos con canciones) no se mueve", () => {
+    expect(moverEstiloEnRotacion(ESTILOS, conCanciones, "pop", "subir")).toBeNull();
+    expect(moverEstiloEnRotacion(ESTILOS, conCanciones, "elec", "bajar")).toBeNull();
+  });
+  it("renumera las posiciones", () =>
+    expect(moverEstiloEnRotacion(ESTILOS, conCanciones, "rock", "bajar")?.map((e) => e.posicion)).toEqual([0, 1, 2, 3, 4]));
 });

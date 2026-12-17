@@ -184,3 +184,27 @@ export function colorEstilo(estilo: Estilo | undefined): string {
   if (normalizarNombre(estilo.nombre) === normalizarNombre(ESTILO_OTROS)) return COLOR_OTROS;
   return COLORES[estilo.posicion % COLORES.length];
 }
+
+/**
+ * Mover un grupo de estilo desde la cola (FR-026): sube o baja el estilo `id` en la rotación,
+ * intercambiándolo con el estilo anterior o siguiente que tenga canciones (los vacíos se saltan,
+ * así el cambio se ve en la cola). Devuelve la nueva lista en orden de rotación, o null si no se puede mover.
+ */
+export function moverEstiloEnRotacion(
+  estilos: readonly Estilo[],
+  conCanciones: ReadonlySet<string>,
+  id: string,
+  direccion: "subir" | "bajar",
+): Estilo[] | null {
+  const orden = ordenarEstilos(estilos);
+  const i = orden.findIndex((e) => e.id === id);
+  if (i === -1) return null;
+  const paso = direccion === "subir" ? -1 : 1;
+  for (let j = i + paso; j >= 0 && j < orden.length; j += paso) {
+    if (!conCanciones.has(orden[j].id)) continue;
+    const copia = [...orden];
+    [copia[i], copia[j]] = [copia[j], copia[i]];
+    return copia.map((e, posicion) => ({ ...e, posicion }));
+  }
+  return null;
+}

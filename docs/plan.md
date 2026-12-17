@@ -82,7 +82,7 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
   - Ajustes: «Por tiempo» / «Definitivo», minutos con campo numérico (0 a 240) y deslizador (de 5 en 5), texto de la regla y «Guardar». Un invitado ve la regla sin poder cambiarla (HU8 escenario 3). Al final, solo para el anfitrión, «Cerrar sala» con confirmación.
   - Para un invitado se titula «Participantes y reglas».
 - Dónde: en el ordenador, en la columna izquierda debajo del reproductor; en el móvil, al final de la sala, después de «Ya sonaron».
-- Pendiente de FR-017 (no entra en esta tarea): reordenar la cola y pausar/reanudar.
+- Pendiente de FR-017 (no entra en esta tarea): reordenar la cola y pausar/reanudar. Reordenar se hizo el 17/12 (ver «Reordenar la cola»).
 
 ## Sala en el ordenador (16/12)
 
@@ -123,6 +123,13 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
   - El servidor elige la siguiente con eso (`primeraEnCola` en `lib/modo-estilos.ts`, usada por `pasarALaSiguiente`) y la interfaz enseña la cola con el mismo cálculo, agrupada por bloques (escenario 8), así lo que se ve es lo que suena. Las «próximas 3» de la pantalla grande y las posiciones del buscador usan ese orden.
   - Canciones sin estilo o con un estilo borrado → «Otros». Al activar el modo, las que ya esperaban se clasifican después de responder (`after` de Next.js, como mucho 15; el resto a «Otros»).
 - **Ajustes** (FR-024, FR-026, FR-027): pestaña «Estilos» en «Gestionar sala» (pantalla 6): interruptor, canciones por bloque (1–20, botones − y +), orden de rotación con flechas (en vez de arrastrar: más fácil en el móvil y accesible), añadir y quitar estilos (máx. 12; «Otros» no se puede quitar) y «Así sonará». Ruta `PATCH /api/salas/[codigo]/estilos` con `{ token, activo?, tamanoBloque?, estilos? }`. Al quitar un estilo, sus canciones pasan a «Otros».
+
+## Reordenar la cola (FR-017, 17/12)
+
+- Botón «Reordenar» en «A continuación», solo para anfitrión y admins (permiso `reordenar`) y con 2 canciones o más. En ese modo, cada canción tiene flechas de subir y bajar (44 px) en lugar de quitar y cambiar estilo; «Listo» vuelve a la vista normal. Flechas en vez de arrastrar: funcionan igual en el móvil y con teclado o lector de pantalla.
+- Canciones: `PATCH /api/salas/[codigo]/cola/[id]` con `{ token, mover: "subir" | "bajar" }`. El servidor intercambia `position` con la vecina (`vecinoAlMover` en `lib/reglas-cola.ts`, con tests). Con el modo por estilos la vecina es la anterior o siguiente **del mismo estilo**, que es el orden que cuenta dentro de los bloques.
+- Grupos de estilo (modo por estilos): flechas en la cabecera de cada grupo, en su primera aparición. Suben o bajan el estilo en la rotación intercambiándolo con el estilo anterior o siguiente **que tenga canciones** (`moverEstiloEnRotacion` en `lib/estilos.ts`, con tests), y lo guardan con la misma ruta que «Gestionar sala → Estilos» (`PATCH /api/salas/[codigo]/estilos`). El grupo que está sonando se completa primero (FR-028), así que su cabecera puede seguir arriba.
+- Todo llega a los demás por Realtime (cambios en `queue_items` y `styles`).
 
 ## Orden de construcción (≈1 h al día)
 

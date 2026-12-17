@@ -8,7 +8,8 @@ import InvitarPanel from "@/components/InvitarPanel";
 import PanelReproductor from "@/components/PanelReproductor";
 import { claseBotonPrincipal, claseInput } from "@/components/estilos";
 import { formatoDuracion, formatoMinutos } from "@/lib/formato";
-import { BLOQUE_POR_DEFECTO, colorEstilo, ordenarPorBloques, turnoActual, type Bloque, type Estilo } from "@/lib/estilos";
+import { BLOQUE_POR_DEFECTO, colorEstilo, moverEstiloEnRotacion, ordenarPorBloques, turnoActual, type Bloque, type Estilo } from "@/lib/estilos";
+import { vecinoAlMover, type Direccion } from "@/lib/reglas-cola";
 import { puede, puedeCambiarEstilo } from "@/lib/permisos";
 import { borrarSesion, guardarSesion, leerAliasRecordado, leerSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
@@ -193,6 +194,11 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
     recargarReproductor();
   }, [recargar, recargarReproductor]);
   const puedeQuitarTodas = puede(yo.rol, "quitarCualquiera");
+  // FR-017: anfitrión y admins entran en «Reordenar» para mover canciones y, con el modo por estilos, grupos.
+  const puedeReordenar = puede(yo.rol, "reordenar");
+  const [reordenandoPedido, setReordenando] = useState(false);
+  const reordenando = reordenandoPedido && puedeReordenar && enCola.length > 1;
+  const conCanciones = new Set(enCola.flatMap((c) => (c.estiloId ? [c.estiloId] : [])));
 
   async function quitar(cancion: CancionCola) {
     setAviso("");
@@ -208,6 +214,44 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
       else setAviso(datos.error ?? "No se pudo quitar la canción.");
     } catch {
       setAviso("No hay conexión: la canción sigue en la cola.");
+    }
+  }
+
+  /** FR-017: subir o bajar una canción (con el modo por estilos, dentro de su estilo). */
+  async function moverCancion(cancion: CancionCola, mover: Direccion) {
+    setAviso("");
+    try {
+      const res = await fetch(`/api/salas/${sala.codigo}/cola/${cancion.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, mover }),
+      });
+      if (res.ok) return;
+      const datos = await res.json().catch(() => ({}));
+      if (datos.tokenInvalido) onSesionCaducada();
+      else setAviso(datos.error ?? "No se pudo mover la canción.");
+    } catch {
+      setAviso("No hay conexión: la canción no se ha movido.");
+    }
+  }
+
+  /** Mover un grupo de estilo: cambia el orden de rotación (FR-026), como en «Gestionar sala → Estilos». */
+  async function moverEstilo(estiloId: string, direccion: Direccion) {
+    const nueva = estilos && moverEstiloEnRotacion(estilos, conCanciones, estiloId, direccion);
+    if (!nueva) return;
+    setAviso("");
+    try {
+      const res = await fetch(`/api/salas/${sala.codigo}/estilos`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, estilos: nueva.map((e) => ({ id: e.id, nombre: e.nombre })) }),
+      });
+      if (res.ok) return;
+      const datos = await res.json().catch(() => ({}));
+      if (datos.tokenInvalido) onSesionCaducada();
+      else setAviso(datos.error ?? "No se pudo mover el estilo.");
+    } catch {
+      setAviso("No hay conexión: el orden de los estilos no ha cambiado.");
     }
   }
 
@@ -328,13 +372,32 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
           <section className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="font-display text-lg font-bold">A continuación</h2>
-              {enCola.length > 0 && (
-                <span className="text-[13px] text-tenue">
-                  {enCola.length} {enCola.length === 1 ? "canción" : "canciones"}
-                  {totalS > 0 && ` · ${formatoMinutos(totalS)}`}
-                </span>
-              )}
+              <div className="flex items-center gap-3">
+                {enCola.length > 0 && (
+                  <span className="text-[13px] text-tenue">
+                    {enCola.length} {enCola.length === 1 ? "canción" : "canciones"}
+                    {totalS > 0 && ` · ${formatoMinutos(totalS)}`}
+                  </span>
+                )}
+                {puedeReordenar && enCola.length > 1 && (
+                  <button
+                    type="button"
+                    aria-pressed={reordenando}
+                    onClick={() => setReordenando(!reordenando)}
+                    className={`min-h-11 rounded-xl px-3.5 text-sm font-semibold ${reordenando ? "bg-acento text-acento-tinta" : "border border-borde text-suave"}`}
+                  >
+                    {reordenando ? "Listo" : "Reordenar"}
+                  </button>
+                )}
+              </div>
             </div>
+            {reordenando && (
+              <p className="text-[13px] text-tenue">
+                {bloques
+                  ? "Mueve las canciones dentro de su estilo, o los grupos con las flechas de cada estilo (cambia el orden de rotación)."
+                  : "Sube o baja las canciones con las flechas."}
+              </p>
+            )}
             {aviso && <p role="alert" className="text-sm text-acento">{aviso}</p>}
             {saltada && (
               <p role="status" className="rounded-xl border border-borde px-3.5 py-2.5 text-sm text-suave">
@@ -356,6 +419,11 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
                 puedeQuitarTodas={puedeQuitarTodas}
                 onQuitar={quitar}
                 onCambiarEstilo={cambiarEstilo}
+                reordenando={reordenando}
+                puedeMoverCancion={(c, d) => vecinoAlMover(enCola, c.id, d, bloques !== null) !== null}
+                puedeMoverEstilo={(id, d) => estilos !== null && moverEstiloEnRotacion(estilos, conCanciones, id, d) !== null}
+                onMoverCancion={moverCancion}
+                onMoverEstilo={moverEstilo}
               />
             )}
           </section>
@@ -458,6 +526,11 @@ function ListaCola({
   puedeQuitarTodas,
   onQuitar,
   onCambiarEstilo,
+  reordenando,
+  puedeMoverCancion,
+  puedeMoverEstilo,
+  onMoverCancion,
+  onMoverEstilo,
 }: {
   bloques: Bloque<CancionCola>[];
   agrupada: boolean;
@@ -466,12 +539,22 @@ function ListaCola({
   puedeQuitarTodas: boolean;
   onQuitar: (c: CancionCola) => void;
   onCambiarEstilo: (c: CancionCola, estiloId: string) => void;
+  /** FR-017: modo «Reordenar» (solo anfitrión y admins): flechas en vez de quitar y cambiar estilo. */
+  reordenando: boolean;
+  puedeMoverCancion: (c: CancionCola, d: Direccion) => boolean;
+  puedeMoverEstilo: (estiloId: string, d: Direccion) => boolean;
+  onMoverCancion: (c: CancionCola, d: Direccion) => void;
+  onMoverEstilo: (estiloId: string, d: Direccion) => void;
 }) {
   let posicion = 0;
+  // Las flechas de grupo, solo en la primera aparición de cada estilo (después se repite la rotación).
+  const yaConFlechas = new Set<string>();
   return (
     <div className="flex flex-col gap-3">
       {bloques.map((bloque, b) => {
         const estilo = estilos.find((e) => e.id === bloque.estiloId);
+        const flechasGrupo = agrupada && reordenando && !yaConFlechas.has(bloque.estiloId);
+        yaConFlechas.add(bloque.estiloId);
         return (
           <section key={b} aria-label={agrupada ? `Bloque de ${estilo?.nombre ?? "Otros"}` : undefined}>
             {agrupada && (
@@ -481,6 +564,16 @@ function ListaCola({
                 <span className="font-normal normal-case tracking-normal text-tenue">
                   · {bloque.canciones.length} {bloque.canciones.length === 1 ? "canción" : "canciones"}
                 </span>
+                {flechasGrupo && (
+                  <span className="ml-auto flex gap-1.5 normal-case">
+                    <Flechas
+                      nombre={`el grupo ${estilo?.nombre ?? "Otros"} en la rotación`}
+                      puedeSubir={puedeMoverEstilo(bloque.estiloId, "subir")}
+                      puedeBajar={puedeMoverEstilo(bloque.estiloId, "bajar")}
+                      onMover={(d) => onMoverEstilo(bloque.estiloId, d)}
+                    />
+                  </span>
+                )}
               </h3>
             )}
             <ol className="flex flex-col">
@@ -498,7 +591,15 @@ function ListaCola({
                         {cancion.duracionS > 0 && ` · ${formatoDuracion(cancion.duracionS)}`}
                       </p>
                     </div>
-                    {agrupada && puedeCambiarEstilo(yo, cancion.anadidaPor) && (
+                    {reordenando && (
+                      <Flechas
+                        nombre={cancion.titulo}
+                        puedeSubir={puedeMoverCancion(cancion, "subir")}
+                        puedeBajar={puedeMoverCancion(cancion, "bajar")}
+                        onMover={(d) => onMoverCancion(cancion, d)}
+                      />
+                    )}
+                    {!reordenando && agrupada && puedeCambiarEstilo(yo, cancion.anadidaPor) && (
                       <SelectorEstilo
                         estilos={estilos}
                         valor={bloque.estiloId}
@@ -506,7 +607,7 @@ function ListaCola({
                         onCambiar={(id) => onCambiarEstilo(cancion, id)}
                       />
                     )}
-                    {(esMia || puedeQuitarTodas) && (
+                    {!reordenando && (esMia || puedeQuitarTodas) && (
                       <button
                         type="button"
                         onClick={() => onQuitar(cancion)}
@@ -526,6 +627,38 @@ function ListaCola({
         );
       })}
     </div>
+  );
+}
+
+/** Flechas de subir y bajar (44 px) para reordenar (FR-017). */
+function Flechas({
+  nombre,
+  puedeSubir,
+  puedeBajar,
+  onMover,
+}: {
+  nombre: string;
+  puedeSubir: boolean;
+  puedeBajar: boolean;
+  onMover: (d: Direccion) => void;
+}) {
+  return (
+    <>
+      {(["subir", "bajar"] as const).map((d) => (
+        <button
+          key={d}
+          type="button"
+          aria-label={`${d === "subir" ? "Subir" : "Bajar"} ${nombre}`}
+          disabled={d === "subir" ? !puedeSubir : !puedeBajar}
+          onClick={() => onMover(d)}
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-borde text-texto disabled:opacity-25"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+            <path d={d === "subir" ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"} />
+          </svg>
+        </button>
+      ))}
+    </>
   );
 }
 

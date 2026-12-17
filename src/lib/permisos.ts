@@ -14,6 +14,8 @@ export type Accion =
   | "saltar"
   /** Quitar de la cola canciones de otros (FR-017); las propias las quita cualquiera (FR-018). */
   | "quitarCualquiera"
+  /** Reordenar la cola: mover canciones y grupos de estilo (FR-017, FR-026). */
+  | "reordenar"
   /** Cambiar el estilo de cualquier canción de la cola (FR-029); el de las propias lo corrige quien la añadió (FR-025b). */
   | "cambiarEstilo"
   /** Hacer admin a un invitado (FR-016). */
@@ -31,6 +33,7 @@ const QUIEN_PUEDE: Record<Accion, readonly Rol[]> = {
   saltar: ["host", "admin"],
   quitarCualquiera: ["host", "admin"],
   cambiarEstilo: ["host", "admin"],
+  reordenar: ["host", "admin"],
   hacerAdmin: ["host", "admin"],
   quitarAdmin: ["host"],
   cambiarAjustes: ["host", "admin"],
