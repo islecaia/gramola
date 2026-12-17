@@ -91,6 +91,15 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
   - Derecha (2/5): todo lo de las canciones: arriba del todo «Sonando ahora» con «Saltar canción», y debajo el buscador, «A continuación» con sus avisos y «Ya sonaron».
 - El orden en el móvil no cambia: cabecera, reproductor, sonando ahora, buscador, cola y ya sonaron.
 
+## Calidad: tests e integración continua (17/12)
+
+- Primer paso de la refactorización. Los tests se ponen antes de tocar el código, para que vigilen que nada cambia de comportamiento.
+- **Vitest** (`npm test`) prueba la lógica pura que no necesita claves: enlaces de YouTube y duraciones, formato de tiempos, códigos y tokens de sala, la barra de «Sonando ahora» (`segundoActual`), los motivos de error del reproductor, el bloqueo tras sonar y, en `api.ts`, la caducidad de 5 días y la autenticación por hash del token.
+- Las consultas a Supabase se prueban con un cliente falso (`src/test/supabase-falso.ts`) que apunta cada consulta y devuelve lo que pide el test.
+- Los tests viven junto al código (`src/lib/*.test.ts`) y citan la historia o el requisito que protegen.
+- **GitHub Actions** (`.github/workflows/ci.yml`) ejecuta en cada PR: lint, tipos (`next typegen` + `tsc`), tests y build. No necesita claves.
+- Siguientes pasos de la refactorización (informe del 17/12): helper común para las rutas API, permisos y reglas de la cola compartidos entre cliente y servidor, cliente de API único, hook de tiempo real genérico y componentes de menos de 200 líneas.
+
 ## Orden de construcción (≈1 h al día)
 
 | # | Tarea | Historias | Días aprox. |
