@@ -53,7 +53,10 @@ src/
     api/salas/                Rutas API: crear, unirse, buscar, cola, reproductor, participantes, ajustes
   components/                 Piezas de la interfaz (buscador, reproductor, gestionar sala, invitar)
   lib/
-    api.ts                    Utilidades de las rutas: sala activa, autenticar, errores
+    api.ts                    Utilidades de las rutas: abrir la sala, autenticar, errores
+    permisos.ts               Quién puede qué según su rol (rutas e interfaz)
+    reglas-cola.ts            Qué se puede añadir y rango del bloqueo
+    reproductor.ts            Lógica del dispositivo reproductor y paso a la siguiente canción
     bloqueo.ts                Bloqueo tras sonar (HU5)
     youtube.ts                YouTube Data API (servidor) y lectura de enlaces
     youtube-iframe.ts         Reproductor de YouTube (navegador)

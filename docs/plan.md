@@ -100,6 +100,16 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - **GitHub Actions** (`.github/workflows/ci.yml`) ejecuta en cada PR: lint, tipos (`next typegen` + `tsc`), tests y build. No necesita claves.
 - Siguientes pasos de la refactorización (informe del 17/12): helper común para las rutas API, permisos y reglas de la cola compartidos entre cliente y servidor, cliente de API único, hook de tiempo real genérico y componentes de menos de 200 líneas.
 
+## Refactor del servidor (17/12)
+
+- Segundo paso de la refactorización. No cambia el comportamiento: mismos mensajes, códigos HTTP y consultas.
+- `lib/api.ts`: `abrirSala(codigo)` hace el arranque de todas las rutas de una sala (Supabase configurado, código válido, sala activa) y `abrirSalaConSesion(request, codigo)` añade leer el cuerpo (`leerCuerpo`) y autenticar el token. Devuelven los datos o la respuesta de error lista. `unirse` reutiliza `autenticar` y `marcarActividad`.
+- `lib/permisos.ts`: una sola tabla de quién puede qué (`puede(rol, accion)`, `puedeQuitarCancion`, `motivoNoCambiarRol`). La usan las rutas y también la interfaz para mostrar u ocultar botones, así no pueden dejar de coincidir.
+- `lib/reglas-cola.ts`: qué no se puede añadir (más de 10 min, directos) con su texto corto y su mensaje, y la validación de los minutos de bloqueo (0–240). Lo comparten el buscador, «Gestionar sala» y las rutas.
+- `lib/reproductor.ts`: la lógica del reproductor sacada de la ruta (quién está activo, mensaje de ocupado, posición y pausa, pasar a la siguiente canción).
+- Tests nuevos para permisos, reglas de la cola, reproductor y las ayudas de rutas (130 en total).
+- Pendiente (opcional, si hay tiempo): cliente de API único en el navegador, hook de tiempo real genérico, componentes más pequeños y tipos generados de Supabase.
+
 ## Orden de construcción (≈1 h al día)
 
 | # | Tarea | Historias | Días aprox. |

@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { motivoNoCambiarRol, puede, puedeQuitarCancion, type Accion } from "./permisos";
+import type { Participante, Rol } from "./tipos";
+
+const yo = (rol: Rol, id = "yo"): Participante => ({ id, alias: "Laura", rol });
+
+// La tabla de la spec (FR-015 a FR-018 y decisiones de HU7/HU8), tal cual.
+const TABLA: Record<Accion, Record<Rol, boolean>> = {
+  reproducir: { host: true, admin: true, guest: false },
+  pasarReproductor: { host: true, admin: false, guest: false },
+  saltar: { host: true, admin: true, guest: false },
+  quitarCualquiera: { host: true, admin: true, guest: false },
+  hacerAdmin: { host: true, admin: true, guest: false },
+  quitarAdmin: { host: true, admin: false, guest: false },
+  cambiarAjustes: { host: true, admin: true, guest: false },
+  cerrarSala: { host: true, admin: false, guest: false },
+};
+
+describe("puede", () => {
+  for (const [accion, porRol] of Object.entries(TABLA))
+    for (const [rol, esperado] of Object.entries(porRol))
+      it(`${rol} ${esperado ? "puede" : "no puede"} ${accion}`, () => {
+        expect(puede(rol as Rol, accion as Accion)).toBe(esperado);
+      });
+});
+
+describe("puedeQuitarCancion (FR-017, FR-018)", () => {
+  it("un invitado quita las suyas pero no las de otros", () => {
+    expect(puedeQuitarCancion(yo("guest"), "yo")).toBe(true);
+    expect(puedeQuitarCancion(yo("guest"), "otro")).toBe(false);
+    expect(puedeQuitarCancion(yo("guest"), null)).toBe(false);
+  });
+  it("anfitrión y admins quitan cualquiera", () => {
+    expect(puedeQuitarCancion(yo("host"), "otro")).toBe(true);
+    expect(puedeQuitarCancion(yo("admin"), null)).toBe(true);
+  });
+});
+
+describe("motivoNoCambiarRol (HU7)", () => {
+  it("al anfitrión nadie le cambia el rol", () => {
+    expect(motivoNoCambiarRol(yo("host"), { rol: "host" }, "guest")).toMatch(/anfitrión/);
+    expect(motivoNoCambiarRol(yo("admin"), { rol: "host" }, "admin")).toMatch(/anfitrión/);
+  });
+  it("anfitrión y admins hacen admin; un invitado no", () => {
+    expect(motivoNoCambiarRol(yo("host"), { rol: "guest" }, "admin")).toBeNull();
+    expect(motivoNoCambiarRol(yo("admin"), { rol: "guest" }, "admin")).toBeNull();
+    expect(motivoNoCambiarRol(yo("guest"), { rol: "guest" }, "admin")).toBe("Solo el anfitrión o un admin pueden hacer admin a alguien.");
+  });
+  it("solo el anfitrión quita admins", () => {
+    expect(motivoNoCambiarRol(yo("host"), { rol: "admin" }, "guest")).toBeNull();
+    expect(motivoNoCambiarRol(yo("admin"), { rol: "admin" }, "guest")).toBe("Solo el anfitrión puede quitar permisos de admin.");
+  });
+});

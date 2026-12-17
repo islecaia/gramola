@@ -1,11 +1,11 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { SALA_NO_EXISTE, SIN_BASE_DE_DATOS, SIN_SESION, autenticar, buscarSalaActiva, error } from "@/lib/api";
-import { esCodigoValido, limpiarTexto, normalizarCodigo } from "@/lib/sala";
-import { supabaseServidor } from "@/lib/supabase-servidor";
-import { MOTIVO_MANUAL, REPRODUCTOR_CADUCA_MS, type Participante } from "@/lib/tipos";
+import { SALA_NO_EXISTE, abrirSalaConSesion, error } from "@/lib/api";
+import { puede } from "@/lib/permisos";
+import { aliasDe, cambiosPosicion, mensajeOcupado, pasarALaSiguiente, situacionReproductor, type EstadoReproductor } from "@/lib/reproductor";
+import { limpiarTexto } from "@/lib/sala";
+import { MOTIVO_MANUAL } from "@/lib/tipos";
 
 /**
- * HU4: el dispositivo reproductor de la sala.
+ * HU4: el dispositivo reproductor de la sala. La lógica está en `lib/reproductor.ts`.
  *
  * Acciones (cuerpo: { token, dispositivo, accion, ... }):
  * - tomar { forzar? }: este dispositivo pasa a ser el reproductor (anfitrión o admin).
@@ -18,30 +18,27 @@ import { MOTIVO_MANUAL, REPRODUCTOR_CADUCA_MS, type Participante } from "@/lib/t
  *   saltada con motivo «manual» (no cuenta para el bloqueo tras sonar) y empieza la siguiente.
  *   El reproductor se entera por Realtime.
  * - posicion { cancion, segundos, pausada }: el reproductor dice en qué segundo va el vídeo, una vez
- *   al quedarse parado y otra al volver a sonar. started_at = ahora − segundos; mientras está parada,
- *   played_at = ahora marca la pausa (la barra se queda fija en played_at − started_at). Al reanudar,
- *   played_at vuelve a null. Para una canción que suena, played_at no se usa para nada más.
+ *   al quedarse parado y otra al volver a sonar (ver `cambiosPosicion`).
  *
  * Todos los cambios de estado de la cola pasan por aquí, con la clave service_role.
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codigo]/reproductor">) {
-  const db = supabaseServidor();
-  if (!db) return SIN_BASE_DE_DATOS();
+  const abierta = await abrirSalaConSesion(request, (await ctx.params).codigo);
+  if (abierta instanceof Response) return abierta;
+  const { db, sala, cuerpo, yo } = abierta;
+  if (!puede(yo.rol, "reproducir")) return error("Solo el anfitrión o un admin pueden usar el reproductor.", 403);
 
-  const codigo = normalizarCodigo((await ctx.params).codigo);
-  if (!esCodigoValido(codigo)) return SALA_NO_EXISTE();
-  const sala = await buscarSalaActiva(db, codigo);
-  if (!sala) return SALA_NO_EXISTE();
-
-  const cuerpo = await request.json().catch(() => ({}));
-  const yo = await autenticar(db, sala.id, cuerpo.token);
-  if (!yo) return SIN_SESION();
-  if (yo.rol === "guest") return error("Solo el anfitrión o un admin pueden usar el reproductor.", 403);
+  const siguiente = async (datos: { terminada?: unknown; motivo?: unknown }, ahora: Date) => {
+    const sonando = await pasarALaSiguiente(db, sala.id, yo.id, datos, ahora);
+    return sonando === undefined
+      ? error("No se pudo pasar a la siguiente canción. Inténtalo de nuevo.", 500)
+      : Response.json({ sonando });
+  };
 
   // Saltar no depende de qué dispositivo reproduce: lo puede pedir cualquier anfitrión o admin.
   if (cuerpo.accion === "saltar") {
     if (typeof cuerpo.cancion !== "string" || !cuerpo.cancion) return error("Falta la canción que saltar.", 400);
-    return siguiente(db, sala.id, yo, { terminada: cuerpo.cancion, motivo: MOTIVO_MANUAL }, new Date());
+    return siguiente({ terminada: cuerpo.cancion, motivo: MOTIVO_MANUAL }, new Date());
   }
 
   const dispositivo = limpiarTexto(cuerpo.dispositivo, 64);
@@ -51,28 +48,18 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
     .from("rooms")
     .select("player_participant_id, player_device_id, player_seen_at")
     .eq("id", sala.id)
-    .single();
+    .single<EstadoReproductor>();
   if (!estado) return SALA_NO_EXISTE();
 
   const ahora = new Date();
-  const soyYo = estado.player_device_id === dispositivo;
-  const activo =
-    estado.player_device_id !== null &&
-    estado.player_seen_at !== null &&
-    ahora.getTime() - new Date(estado.player_seen_at).getTime() < REPRODUCTOR_CADUCA_MS;
+  const { soyYo, activo } = situacionReproductor(estado, dispositivo, ahora);
+  const perdido = () => error("Otro dispositivo es ahora el reproductor.", 409, { perdido: true });
 
   switch (cuerpo.accion) {
     case "tomar": {
-      if (activo && !soyYo) {
-        if (!(cuerpo.forzar === true && yo.rol === "host")) {
-          const alias = await aliasDe(db, estado.player_participant_id);
-          return error(
-            `Ya hay un reproductor activo${alias ? ` en el dispositivo de ${alias}` : ""}.` +
-              (yo.rol === "host" ? "" : " Solo el anfitrión puede pasarlo a este dispositivo."),
-            409,
-            { ocupado: true },
-          );
-        }
+      if (activo && !soyYo && !(cuerpo.forzar === true && puede(yo.rol, "pasarReproductor"))) {
+        const alias = await aliasDe(db, estado.player_participant_id);
+        return error(mensajeOcupado(alias, puede(yo.rol, "pasarReproductor")), 409, { ocupado: true });
       }
       await db
         .from("rooms")
@@ -97,29 +84,26 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
     }
 
     case "latido": {
-      if (!soyYo) return error("Otro dispositivo es ahora el reproductor.", 409, { perdido: true });
+      if (!soyYo) return perdido();
       await db.from("rooms").update({ player_seen_at: ahora.toISOString() }).eq("id", sala.id).eq("player_device_id", dispositivo);
       return Response.json({ ok: true });
     }
 
     case "siguiente": {
-      if (!soyYo) return error("Otro dispositivo es ahora el reproductor.", 409, { perdido: true });
-      return siguiente(db, sala.id, yo, cuerpo, ahora);
+      if (!soyYo) return perdido();
+      return siguiente(cuerpo, ahora);
     }
 
     case "posicion": {
       // El vídeo real manda sobre la barra de «Sonando ahora» de todos: fija en la pausa y, al reanudar,
       // sigue desde ese segundo, sin darse por terminada antes de tiempo.
-      if (!soyYo) return error("Otro dispositivo es ahora el reproductor.", 409, { perdido: true });
+      if (!soyYo) return perdido();
       const segundos = Number(cuerpo.segundos);
       if (typeof cuerpo.cancion !== "string" || !cuerpo.cancion || !Number.isFinite(segundos) || segundos < 0)
         return error("Falta la canción o el segundo.", 400);
       await db
         .from("queue_items")
-        .update({
-          started_at: new Date(ahora.getTime() - Math.floor(segundos) * 1000).toISOString(),
-          played_at: cuerpo.pausada === true ? ahora.toISOString() : null,
-        })
+        .update(cambiosPosicion(segundos, cuerpo.pausada === true, ahora))
         .eq("id", cuerpo.cancion)
         .eq("room_id", sala.id)
         .eq("status", "playing");
@@ -129,71 +113,4 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
     default:
       return error("Acción desconocida.", 400);
   }
-}
-
-async function aliasDe(db: SupabaseClient, participanteId: string | null) {
-  if (!participanteId) return null;
-  const { data } = await db.from("participants").select("alias").eq("id", participanteId).maybeSingle();
-  return data?.alias ?? null;
-}
-
-async function siguiente(
-  db: SupabaseClient,
-  salaId: string,
-  yo: Participante,
-  cuerpo: { terminada?: unknown; motivo?: unknown },
-  ahora: Date,
-) {
-  const marca = ahora.toISOString();
-
-  // 1. Cerrar la que sonaba (solo si sigue sonando: dos avisos seguidos no hacen nada dos veces).
-  if (typeof cuerpo.terminada === "string" && cuerpo.terminada) {
-    const motivo = limpiarTexto(cuerpo.motivo, 120);
-    await db
-      .from("queue_items")
-      .update(motivo ? { status: "skipped", played_at: marca, skip_reason: motivo } : { status: "played", played_at: marca })
-      .eq("id", cuerpo.terminada)
-      .eq("room_id", salaId)
-      .eq("status", "playing");
-  }
-
-  // 2. Si ya hay otra sonando (p. ej. otra petición llegó antes), se devuelve esa.
-  const { data: sonando } = await db
-    .from("queue_items")
-    .select("id")
-    .eq("room_id", salaId)
-    .eq("status", "playing")
-    .maybeSingle();
-  if (sonando) return Response.json({ sonando: sonando.id });
-
-  // 3. La primera de la cola, en orden de llegada. Si otra petición la toma a la vez,
-  //    el índice «una sonando por sala» hace fallar esta y se reintenta con la siguiente lectura.
-  for (let intento = 0; intento < 3; intento++) {
-    const { data: primera } = await db
-      .from("queue_items")
-      .select("id")
-      .eq("room_id", salaId)
-      .eq("status", "queued")
-      .order("position")
-      .limit(1)
-      .maybeSingle();
-    if (!primera) return Response.json({ sonando: null });
-
-    const { data: empezada } = await db
-      .from("queue_items")
-      .update({ status: "playing", started_at: marca })
-      .eq("id", primera.id)
-      .eq("status", "queued")
-      .select("id")
-      .maybeSingle();
-    if (empezada) {
-      await db
-        .from("rooms")
-        .update({ last_activity_at: marca, player_seen_at: marca })
-        .eq("id", salaId);
-      await db.from("participants").update({ last_seen_at: marca }).eq("id", yo.id);
-      return Response.json({ sonando: empezada.id });
-    }
-  }
-  return error("No se pudo pasar a la siguiente canción. Inténtalo de nuevo.", 500);
 }

@@ -3,6 +3,7 @@
 import QRCode from "qrcode";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { claseBotonPrincipal, claseBotonSecundario } from "./estilos";
+import { puede } from "@/lib/permisos";
 import { useAhora } from "@/lib/useAhora";
 import { idDispositivo } from "@/lib/useEstadoReproductor";
 import { LATIDO_MS, REPRODUCTOR_CADUCA_MS, segundoActual, type CancionCola, type EstadoReproductor, type Participante } from "@/lib/tipos";
@@ -91,7 +92,7 @@ export default function PanelReproductor(props: Props) {
           <p className="text-sm text-suave">
             La música suena en el dispositivo de <span className="text-texto">{aliasReproductor ?? "otra persona"}</span>.
           </p>
-          {yo.rol === "host" && (
+          {puede(yo.rol, "pasarReproductor") && (
             <button type="button" disabled={ocupado} onClick={() => tomar(true)} className={`h-12 ${claseBotonSecundario}`}>
               Pasar el reproductor aquí
             </button>

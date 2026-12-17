@@ -1,4 +1,4 @@
-import { DUPLICADO, SIN_BASE_DE_DATOS, aParticipante, error } from "@/lib/api";
+import { DUPLICADO, SIN_BASE_DE_DATOS, aParticipante, error, leerCuerpo } from "@/lib/api";
 import {
   ESTILOS_POR_DEFECTO,
   NOMBRE_SALA_POR_DEFECTO,
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   const db = supabaseServidor();
   if (!db) return SIN_BASE_DE_DATOS();
 
-  const cuerpo = await request.json().catch(() => ({}));
+  const cuerpo = await leerCuerpo(request);
   const alias = limpiarTexto(cuerpo.alias, 30);
   if (!alias) return error("Escribe tu alias.", 400);
   const nombre = limpiarTexto(cuerpo.nombre, 60) || NOMBRE_SALA_POR_DEFECTO;

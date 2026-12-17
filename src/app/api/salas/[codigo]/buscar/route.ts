@@ -1,7 +1,7 @@
 import { bloqueosTrasSonar, etiquetaBloqueo } from "@/lib/bloqueo";
-import { SALA_NO_EXISTE, SIN_BASE_DE_DATOS, SIN_SESION, autenticar, buscarSalaActiva, error } from "@/lib/api";
-import { esCodigoValido, limpiarTexto, normalizarCodigo } from "@/lib/sala";
-import { supabaseServidor } from "@/lib/supabase-servidor";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { abrirSalaConSesion, error } from "@/lib/api";
+import { limpiarTexto } from "@/lib/sala";
 import type { ResultadoBusqueda } from "@/lib/tipos";
 import { ErrorYoutube, buscarVideos, extraerIdYoutube, obtenerVideo } from "@/lib/youtube";
 
@@ -17,16 +17,9 @@ const MENSAJE_SIN_BUSQUEDA: Record<string, string> = {
  * Solo para participantes de la sala, para no gastar la cuota con visitas de fuera.
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codigo]/buscar">) {
-  const db = supabaseServidor();
-  if (!db) return SIN_BASE_DE_DATOS();
-
-  const codigo = normalizarCodigo((await ctx.params).codigo);
-  if (!esCodigoValido(codigo)) return SALA_NO_EXISTE();
-  const sala = await buscarSalaActiva(db, codigo);
-  if (!sala) return SALA_NO_EXISTE();
-
-  const cuerpo = await request.json().catch(() => ({}));
-  if (!(await autenticar(db, sala.id, cuerpo.token))) return SIN_SESION();
+  const abierta = await abrirSalaConSesion(request, (await ctx.params).codigo);
+  if (abierta instanceof Response) return abierta;
+  const { db, sala, cuerpo } = abierta;
 
   const consulta = limpiarTexto(cuerpo.q, 200);
   if (!consulta) return error("Escribe qué quieres buscar.", 400);
@@ -52,7 +45,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
 
 /** Marca los resultados que ya sonaron y siguen bloqueados (HU5 escenario 4). */
 async function marcarSonadas(
-  db: NonNullable<ReturnType<typeof supabaseServidor>>,
+  db: SupabaseClient,
   salaId: string,
   videos: ResultadoBusqueda[],
 ): Promise<ResultadoBusqueda[]> {

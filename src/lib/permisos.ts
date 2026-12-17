@@ -1,0 +1,59 @@
+import type { Participante, Rol } from "./tipos";
+
+/**
+ * Quién puede hacer qué en una sala (FR-015 a FR-018 y decisiones de la spec).
+ * Lo usan las rutas API, que son las que deciden, y la interfaz, para enseñar solo los botones que valen:
+ * así los dos lados no pueden dejar de coincidir.
+ */
+export type Accion =
+  /** Ser el dispositivo reproductor y usar sus acciones (HU4, FR-022). */
+  | "reproducir"
+  /** Pasar a este dispositivo un reproductor que está activo en otro (FR-022). */
+  | "pasarReproductor"
+  /** Saltar la canción que suena desde cualquier dispositivo (FR-017). */
+  | "saltar"
+  /** Quitar de la cola canciones de otros (FR-017); las propias las quita cualquiera (FR-018). */
+  | "quitarCualquiera"
+  /** Hacer admin a un invitado (FR-016). */
+  | "hacerAdmin"
+  /** Devolver a invitado a un admin (FR-016, decisión 7). */
+  | "quitarAdmin"
+  /** Cambiar los ajustes de la sala (HU8). */
+  | "cambiarAjustes"
+  /** Cerrar la sala (FR-023). */
+  | "cerrarSala";
+
+const QUIEN_PUEDE: Record<Accion, readonly Rol[]> = {
+  reproducir: ["host", "admin"],
+  pasarReproductor: ["host"],
+  saltar: ["host", "admin"],
+  quitarCualquiera: ["host", "admin"],
+  hacerAdmin: ["host", "admin"],
+  quitarAdmin: ["host"],
+  cambiarAjustes: ["host", "admin"],
+  cerrarSala: ["host"],
+};
+
+export function puede(rol: Rol, accion: Accion): boolean {
+  return QUIEN_PUEDE[accion].includes(rol);
+}
+
+/** FR-017 / FR-018: cada uno quita las suyas; anfitrión y admins, cualquiera. */
+export function puedeQuitarCancion(yo: Participante, anadidaPor: string | null): boolean {
+  return anadidaPor === yo.id || puede(yo.rol, "quitarCualquiera");
+}
+
+/**
+ * HU7: si `yo` puede dejar a `otro` con el rol `nuevo`. Al anfitrión nadie le cambia el rol.
+ * Devuelve el motivo si no se puede, o null si se puede.
+ */
+export function motivoNoCambiarRol(
+  yo: Participante,
+  otro: { rol: Rol },
+  nuevo: "admin" | "guest",
+): string | null {
+  if (otro.rol === "host") return "Al anfitrión no se le puede cambiar el rol.";
+  if (nuevo === "admin" && !puede(yo.rol, "hacerAdmin")) return "Solo el anfitrión o un admin pueden hacer admin a alguien.";
+  if (nuevo === "guest" && !puede(yo.rol, "quitarAdmin")) return "Solo el anfitrión puede quitar permisos de admin.";
+  return null;
+}

@@ -1,8 +1,7 @@
 import { bloqueosTrasSonar, mensajeBloqueo } from "@/lib/bloqueo";
-import { DUPLICADO, SALA_NO_EXISTE, SIN_BASE_DE_DATOS, SIN_SESION, autenticar, buscarSalaActiva, error, marcarActividad } from "@/lib/api";
-import { esCodigoValido, normalizarCodigo } from "@/lib/sala";
-import { supabaseServidor } from "@/lib/supabase-servidor";
-import { DURACION_MAXIMA_S } from "@/lib/tipos";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { DUPLICADO, abrirSalaConSesion, error, marcarActividad } from "@/lib/api";
+import { TEXTO_NO_ANADIBLE, motivoNoAnadible } from "@/lib/reglas-cola";
 import { ErrorYoutube, extraerIdYoutube, obtenerVideo } from "@/lib/youtube";
 
 /**
@@ -11,17 +10,9 @@ import { ErrorYoutube, extraerIdYoutube, obtenerVideo } from "@/lib/youtube";
  * El índice único de la base de datos impide duplicados aunque dos personas añadan a la vez (FR-010).
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codigo]/cola">) {
-  const db = supabaseServidor();
-  if (!db) return SIN_BASE_DE_DATOS();
-
-  const codigo = normalizarCodigo((await ctx.params).codigo);
-  if (!esCodigoValido(codigo)) return SALA_NO_EXISTE();
-  const sala = await buscarSalaActiva(db, codigo);
-  if (!sala) return SALA_NO_EXISTE();
-
-  const cuerpo = await request.json().catch(() => ({}));
-  const yo = await autenticar(db, sala.id, cuerpo.token);
-  if (!yo) return SIN_SESION();
+  const abierta = await abrirSalaConSesion(request, (await ctx.params).codigo);
+  if (abierta instanceof Response) return abierta;
+  const { db, sala, cuerpo, yo } = abierta;
 
   const youtubeId = typeof cuerpo.youtubeId === "string" ? extraerIdYoutube(cuerpo.youtubeId) : null;
   if (!youtubeId) return error("Ese no es un vídeo de YouTube válido.", 400);
@@ -38,9 +29,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
     return error("YouTube no responde ahora mismo. Inténtalo en un momento.", 503);
   }
   if (!video) return error("Ese vídeo no existe o no está disponible.", 404);
-  if (video.duracionS !== null && video.duracionS > DURACION_MAXIMA_S)
-    return error("Dura más de 10 minutos: no se puede añadir.", 422);
-  if (video.duracionS === 0) return error("Los directos no se pueden añadir.", 422);
+  // FR-021: ni más de 10 minutos ni directos.
+  const noAnadible = motivoNoAnadible(video.duracionS);
+  if (noAnadible) return error(TEXTO_NO_ANADIBLE[noAnadible].mensaje, 422);
 
   const { data: cancion, error: fallo } = await db
     .from("queue_items")
@@ -68,7 +59,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
 }
 
 /** Posición (1, 2, 3…) de una canción entre las que esperan; null si está sonando. */
-async function posicionEnCola(db: NonNullable<ReturnType<typeof supabaseServidor>>, salaId: string, youtubeId: string) {
+async function posicionEnCola(db: SupabaseClient, salaId: string, youtubeId: string) {
   const { data } = await db
     .from("queue_items")
     .select("youtube_id")
