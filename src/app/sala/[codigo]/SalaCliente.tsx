@@ -194,10 +194,8 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
     recargarReproductor();
   }, [recargar, recargarReproductor]);
   const puedeQuitarTodas = puede(yo.rol, "quitarCualquiera");
-  // FR-017: anfitrión y admins entran en «Reordenar» para mover canciones y, con el modo por estilos, grupos.
-  const puedeReordenar = puede(yo.rol, "reordenar");
-  const [reordenandoPedido, setReordenando] = useState(false);
-  const reordenando = reordenandoPedido && puedeReordenar && enCola.length > 1;
+  // FR-017: anfitrión y admins pueden arrastrar siempre canciones y, con el modo por estilos, grupos.
+  const reordenando = puede(yo.rol, "reordenar") && enCola.length > 1;
 
   async function quitar(cancion: CancionCola) {
     setAviso("");
@@ -380,25 +378,8 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
                     {totalS > 0 && ` · ${formatoMinutos(totalS)}`}
                   </span>
                 )}
-                {puedeReordenar && enCola.length > 1 && (
-                  <button
-                    type="button"
-                    aria-pressed={reordenando}
-                    onClick={() => setReordenando(!reordenando)}
-                    className={`min-h-11 rounded-xl px-3.5 text-sm font-semibold ${reordenando ? "bg-acento text-acento-tinta" : "border border-borde text-suave"}`}
-                  >
-                    {reordenando ? "Listo" : "Reordenar"}
-                  </button>
-                )}
               </div>
             </div>
-            {reordenando && (
-              <p className="text-[13px] text-tenue">
-                {bloques
-                  ? "Arrastra las canciones dentro de su grupo, o un grupo entero por su cabecera (cambia el orden de rotación). En el móvil, arrastra desde ≡."
-                  : "Arrastra las canciones para cambiar el orden. En el móvil, arrastra desde ≡."}
-              </p>
-            )}
             {aviso && <p role="alert" className="text-sm text-acento">{aviso}</p>}
             {saltada && (
               <p role="status" className="rounded-xl border border-borde px-3.5 py-2.5 text-sm text-suave">

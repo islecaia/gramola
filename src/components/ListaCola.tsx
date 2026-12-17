@@ -32,9 +32,22 @@ class SensorArrastre extends PointerSensor {
       eventName: "onPointerDown" as const,
       handler: ({ nativeEvent: e }: ReactPointerEvent) => {
         if (!e.isPrimary || e.button !== 0) return false;
+        // La X y el selector de estilo siguen funcionando con un clic normal.
+        if (e.target instanceof Element && e.target.closest("button, select, a, input")) return false;
         if (e.pointerType === "mouse") return true;
         return e.target instanceof Element && e.target.closest("[data-asa]") !== null;
       },
+    },
+  ];
+}
+
+/** Teclado: solo se coge con espacio o Intro sobre la propia fila o cabecera, no sobre la X o el selector. */
+class TecladoArrastre extends KeyboardSensor {
+  static activators = [
+    {
+      eventName: "onKeyDown" as const,
+      handler: (...args: Parameters<(typeof KeyboardSensor.activators)[number]["handler"]>) =>
+        args[0].target === args[0].currentTarget && KeyboardSensor.activators[0].handler(...args),
     },
   ];
 }
@@ -51,7 +64,7 @@ interface Props {
   turno: Turno | null;
   yo: Participante;
   puedeQuitarTodas: boolean;
-  /** FR-017: modo «Reordenar» (anfitrión y admins): se arrastra en vez de quitar y cambiar estilo. */
+  /** FR-017: anfitrión y admins pueden arrastrar siempre (con 2 canciones o más). */
   reordenando: boolean;
   onQuitar: (c: CancionCola) => void;
   onCambiarEstilo: (c: CancionCola, estiloId: string) => void;
@@ -62,7 +75,7 @@ interface Props {
 
 /**
  * «A continuación»: la cola en el orden en que va a sonar. Con el modo por estilos, agrupada por bloques y con
- * un selector para cambiar el estilo (FR-025b, FR-029). En «Reordenar» se arrastran las canciones (dentro de su
+ * un selector para cambiar el estilo (FR-025b, FR-029). Anfitrión y admins arrastran siempre las canciones (dentro de su
  * bloque) y los grupos de estilo por su cabecera (cambia el orden de rotación, FR-026). También con teclado.
  */
 export default function ListaCola(props: Props) {
@@ -77,7 +90,7 @@ export default function ListaCola(props: Props) {
 
   const sensores = useSensors(
     useSensor(SensorArrastre, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(TecladoArrastre, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
   // Los grupos que se pueden arrastrar: la primera aparición de cada estilo, salvo el del turno.
@@ -250,7 +263,6 @@ function SeccionBloque({
               soloDestinoDe={activo}
               agrupada={agrupada}
               estilos={estilos}
-              reordenando={reordenando}
               {...resto}
             />
           ))}
@@ -269,12 +281,11 @@ function FilaCancion({
   soloDestinoDe,
   agrupada,
   estilos,
-  reordenando,
   yo,
   puedeQuitarTodas,
   onQuitar,
   onCambiarEstilo,
-}: Pick<Props, "agrupada" | "estilos" | "reordenando" | "yo" | "puedeQuitarTodas" | "onQuitar" | "onCambiarEstilo"> & {
+}: Pick<Props, "agrupada" | "estilos" | "yo" | "puedeQuitarTodas" | "onQuitar" | "onCambiarEstilo"> & {
   cancion: CancionCola;
   numero: number;
   indiceBloque: number;
@@ -309,8 +320,7 @@ function FilaCancion({
           {cancion.duracionS > 0 && ` · ${formatoDuracion(cancion.duracionS)}`}
         </p>
       </div>
-      {arrastrable && <Asa />}
-      {!reordenando && agrupada && puedeCambiarEstilo(yo, cancion.anadidaPor) && (
+      {agrupada && puedeCambiarEstilo(yo, cancion.anadidaPor) && (
         <SelectorEstilo
           estilos={estilos}
           valor={estiloBloque}
@@ -318,7 +328,7 @@ function FilaCancion({
           onCambiar={(id) => onCambiarEstilo(cancion, id)}
         />
       )}
-      {!reordenando && (esMia || puedeQuitarTodas) && (
+      {(esMia || puedeQuitarTodas) && (
         <button
           type="button"
           onClick={() => onQuitar(cancion)}
@@ -330,6 +340,7 @@ function FilaCancion({
           </svg>
         </button>
       )}
+      {arrastrable && <Asa />}
     </li>
   );
 }
