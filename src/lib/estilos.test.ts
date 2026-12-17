@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MENSAJE_RANGO_BLOQUE,
   estiloReserva,
-  moverEstiloEnRotacion,
+  rotacionTrasMoverGrupos,
   ordenDeReproduccion,
   ordenarPorBloques,
   turnoActual,
@@ -166,17 +166,27 @@ describe("estiloReserva", () => {
   it("o el último si no hay «Otros»", () => expect(estiloReserva(ESTILOS.slice(0, 3))?.id).toBe("lat"));
 });
 
-describe("moverEstiloEnRotacion (mover grupos desde la cola)", () => {
-  const conCanciones = new Set(["pop", "rock", "elec"]);
-  const nombres = (l: Estilo[] | null) => l?.map((e) => e.id);
-  it("sube un estilo por encima del anterior", () =>
-    expect(nombres(moverEstiloEnRotacion(ESTILOS, conCanciones, "rock", "subir"))).toEqual(["rock", "pop", "lat", "elec", "otros"]));
-  it("salta los estilos vacíos para que el cambio se vea en la cola", () =>
-    expect(nombres(moverEstiloEnRotacion(ESTILOS, conCanciones, "elec", "subir"))).toEqual(["pop", "elec", "lat", "rock", "otros"]));
-  it("en el extremo (o sin vecinos con canciones) no se mueve", () => {
-    expect(moverEstiloEnRotacion(ESTILOS, conCanciones, "pop", "subir")).toBeNull();
-    expect(moverEstiloEnRotacion(ESTILOS, conCanciones, "elec", "bajar")).toBeNull();
+describe("rotacionTrasMoverGrupos (arrastrar grupos en la cola)", () => {
+  const ids = (l: Estilo[]) => l.map((e) => e.id);
+  it("sin turno, la rotación es el orden visible y después los vacíos", () => {
+    expect(ids(rotacionTrasMoverGrupos(ESTILOS, ["rock", "pop", "elec"], null))).toEqual(["rock", "pop", "elec", "lat", "otros"]);
+  });
+  it("con turno, su estilo va detrás de los movidos para que la cola empiece por el primero", () => {
+    expect(ids(rotacionTrasMoverGrupos(ESTILOS, ["elec", "pop"], "rock"))).toEqual(["elec", "pop", "rock", "lat", "otros"]);
+  });
+  it("lo que se ve en la cola es lo que se soltó", () => {
+    const c = cola("p1", "r1", "l1", "e1", "r2");
+    for (const [visible, turno] of [
+      [["lat", "elec", "pop"], { estiloId: "rock", enBloque: 1 }],
+      [["elec", "lat", "pop", "rock"], { estiloId: "rock", enBloque: 0 }],
+      [["rock", "elec", "pop", "lat"], null],
+    ] as const) {
+      const rotacion = rotacionTrasMoverGrupos(ESTILOS, visible, turno?.estiloId ?? null);
+      const bloques = ordenarPorBloques(c, rotacion, 1, turno).map((b) => b.estiloId);
+      const sinTurno = turno?.enBloque ? bloques.slice(1) : bloques;
+      expect(sinTurno.slice(0, visible.length)).toEqual(visible);
+    }
   });
   it("renumera las posiciones", () =>
-    expect(moverEstiloEnRotacion(ESTILOS, conCanciones, "rock", "bajar")?.map((e) => e.posicion)).toEqual([0, 1, 2, 3, 4]));
+    expect(rotacionTrasMoverGrupos(ESTILOS, ["rock"], null).map((e) => e.posicion)).toEqual([0, 1, 2, 3, 4]));
 });

@@ -1,8 +1,7 @@
 import { abrirSalaConSesion, error, marcarActividad } from "@/lib/api";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { leerModoEstilos } from "@/lib/modo-estilos";
 import { puede, puedeCambiarEstilo, puedeQuitarCancion } from "@/lib/permisos";
-import { vecinoAlMover } from "@/lib/reglas-cola";
+import { posicionEntre } from "@/lib/reglas-cola";
 import type { Participante, SalaPublica } from "@/lib/tipos";
 
 /**
@@ -30,7 +29,7 @@ export async function DELETE(request: Request, ctx: RouteContext<"/api/salas/[co
 }
 
 /**
- * PATCH /cola/[id]: o mover la canción (`{ token, mover: "subir" | "bajar" }`, FR-017)
+ * PATCH /cola/[id]: o colocar la canción arrastrada (`{ token, colocar: { despuesDe, antesDe } }`, FR-017)
  * o cambiar su estilo (`{ token, estiloId }`, HU9).
  *
  * Cambiar el estilo de una canción que espera (HU9): quien la añadió corrige el detectado (FR-025b);
@@ -42,7 +41,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
   const abierta = await abrirSalaConSesion(request, codigo);
   if (abierta instanceof Response) return abierta;
   const { db, sala, cuerpo, yo } = abierta;
-  if (cuerpo.mover !== undefined) return mover(db, sala, yo, id, cuerpo.mover);
+  if (cuerpo.colocar !== undefined) return colocar(db, sala, yo, id, cuerpo.colocar);
 
   const { data: cancion } = await db
     .from("queue_items")
@@ -64,27 +63,27 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
 }
 
 /**
- * FR-017: anfitrión y admins suben o bajan una canción de la cola intercambiando su posición con la vecina.
- * Con el modo por estilos se mueve dentro de su estilo (el orden que cuenta dentro de los bloques, FR-028).
+ * FR-017: anfitrión y admins colocan una canción arrastrada entre dos de la cola (`despuesDe` y `antesDe`,
+ * ids o null en un extremo). Su position pasa a estar entre las de esas dos. La interfaz las elige con
+ * `vecinasAlSoltar`: con el modo por estilos son las vecinas de su mismo estilo (el orden dentro de los bloques).
  */
-async function mover(db: SupabaseClient, sala: SalaPublica, yo: Participante, id: string, direccion: unknown) {
+async function colocar(db: SupabaseClient, sala: SalaPublica, yo: Participante, id: string, destino: unknown) {
   if (!puede(yo.rol, "reordenar")) return error("Solo el anfitrión o un admin pueden reordenar la cola.", 403);
-  if (direccion !== "subir" && direccion !== "bajar") return error("Indica si la canción sube o baja.", 400);
+  const d = destino && typeof destino === "object" ? (destino as Record<string, unknown>) : {};
+  const ids = [id, d.despuesDe, d.antesDe].filter((x): x is string => typeof x === "string" && x !== "");
 
-  const [{ data: cola }, modo] = await Promise.all([
-    db.from("queue_items").select("id, style_id, position").eq("room_id", sala.id).eq("status", "queued").order("position"),
-    leerModoEstilos(db, sala.id),
-  ]);
-  const filas = (cola ?? []).map((f) => ({ id: f.id as string, estiloId: f.style_id as string | null, posicion: f.position as number }));
-  const yoFila = filas.find((f) => f.id === id);
-  if (!yoFila) return error("Esa canción ya no está en la cola.", 404);
-  const vecinoId = vecinoAlMover(filas, id, direccion, modo.activo);
-  if (!vecinoId) return Response.json({ ok: true, movida: false });
-  const vecino = filas.find((f) => f.id === vecinoId)!;
+  const { data } = await db.from("queue_items").select("id, position").eq("room_id", sala.id).eq("status", "queued").in("id", ids);
+  const posicion = new Map((data ?? []).map((f) => [f.id as string, f.position as number]));
+  if (!posicion.has(id)) return error("Esa canción ya no está en la cola.", 404);
+  const de = (x: unknown) => (typeof x === "string" && x && x !== id ? (posicion.get(x) ?? undefined) : null);
+  const despues = de(d.despuesDe);
+  const antes = de(d.antesDe);
+  // Una vecina que ya no está en la cola (alguien la quitó o empezó a sonar): se pide recargar.
+  if (despues === undefined || antes === undefined) return error("La cola ha cambiado. Vuelve a intentarlo.", 409);
 
-  // Intercambio de posiciones (solo si siguen en la cola).
-  await db.from("queue_items").update({ position: vecino.posicion }).eq("id", yoFila.id).eq("status", "queued");
-  await db.from("queue_items").update({ position: yoFila.posicion }).eq("id", vecino.id).eq("status", "queued");
+  const nueva = posicionEntre(despues, antes);
+  if (nueva === null) return Response.json({ ok: true });
+  await db.from("queue_items").update({ position: nueva }).eq("id", id).eq("status", "queued");
   await marcarActividad(db, sala.id, yo.id);
-  return Response.json({ ok: true, movida: true });
+  return Response.json({ ok: true });
 }

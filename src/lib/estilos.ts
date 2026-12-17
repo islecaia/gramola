@@ -186,25 +186,20 @@ export function colorEstilo(estilo: Estilo | undefined): string {
 }
 
 /**
- * Mover un grupo de estilo desde la cola (FR-026): sube o baja el estilo `id` en la rotación,
- * intercambiándolo con el estilo anterior o siguiente que tenga canciones (los vacíos se saltan,
- * así el cambio se ve en la cola). Devuelve la nueva lista en orden de rotación, o null si no se puede mover.
+ * Arrastrar un grupo de estilo en la cola (FR-026). `ordenVisible`: los estilos de los grupos que se pueden mover,
+ * en el orden en que han quedado tras soltar. Devuelve la nueva rotación (con posiciones 0, 1, 2…) para que la cola
+ * se vea en ese orden: como la cola empieza justo después del estilo del turno (FR-028), ese estilo va detrás de
+ * los movidos, y después los estilos sin canciones, en su orden de antes.
  */
-export function moverEstiloEnRotacion(
+export function rotacionTrasMoverGrupos(
   estilos: readonly Estilo[],
-  conCanciones: ReadonlySet<string>,
-  id: string,
-  direccion: "subir" | "bajar",
-): Estilo[] | null {
+  ordenVisible: readonly string[],
+  estiloTurno: string | null,
+): Estilo[] {
   const orden = ordenarEstilos(estilos);
-  const i = orden.findIndex((e) => e.id === id);
-  if (i === -1) return null;
-  const paso = direccion === "subir" ? -1 : 1;
-  for (let j = i + paso; j >= 0 && j < orden.length; j += paso) {
-    if (!conCanciones.has(orden[j].id)) continue;
-    const copia = [...orden];
-    [copia[i], copia[j]] = [copia[j], copia[i]];
-    return copia.map((e, posicion) => ({ ...e, posicion }));
-  }
-  return null;
+  const porId = new Map(orden.map((e) => [e.id, e]));
+  const ids = ordenVisible.filter((id) => porId.has(id) && id !== estiloTurno);
+  if (estiloTurno && porId.has(estiloTurno)) ids.push(estiloTurno);
+  for (const e of orden) if (!ids.includes(e.id)) ids.push(e.id);
+  return ids.map((id, posicion) => ({ ...porId.get(id)!, posicion }));
 }

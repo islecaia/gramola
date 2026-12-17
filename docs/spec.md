@@ -210,7 +210,7 @@ Como participante, quiero ver qué canciones han sonado ya en la sala, para reco
 - **FR-014**: El sistema DEBE permitir compartir el enlace de la sala (copiar y compartir nativo del dispositivo).
 - **FR-015**: El sistema DEBE distinguir tres roles: anfitrión, administrador e invitado.
 - **FR-016**: El anfitrión y los administradores DEBEN poder promover invitados a administradores; solo el anfitrión DEBE poder quitar permisos de administrador.
-- **FR-017**: Anfitrión y administradores DEBEN poder saltar la canción actual, quitar canciones, reordenar la cola, pausar/reanudar y cambiar ajustes. Reordenar es subir o bajar canciones; con el modo por estilos, cada canción se mueve dentro de su estilo y los grupos de estilo se mueven desde la propia cola (cambia el orden de rotación, FR-026).
+- **FR-017**: Anfitrión y administradores DEBEN poder saltar la canción actual, quitar canciones, reordenar la cola, pausar/reanudar y cambiar ajustes. Reordenar es arrastrar: en el ordenador, mantener pulsado y mover; en el móvil, arrastrar desde el asa de cada fila; también con teclado. Con el modo por estilos, cada canción se mueve dentro de su estilo y los grupos de estilo se arrastran desde la propia cola (cambia el orden de rotación, FR-026).
 - **FR-018**: Un invitado DEBE poder quitar de la cola solo las canciones que añadió él.
 - **FR-019**: El sistema DEBE mostrar la lista de participantes conectados con su rol.
 - **FR-020**: El sistema NO DEBE pedir ni guardar datos personales reales (solo alias).
