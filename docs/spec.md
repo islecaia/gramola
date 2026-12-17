@@ -156,7 +156,7 @@ Como anfitrión, quiero agrupar las canciones por estilo musical y que suenen en
 
 **Escenarios de aceptación**:
 1. **Dado** que el modo por estilos está activado, **Cuando** añado una canción, **Entonces** el sistema le asigna automáticamente uno de los estilos de la sala y me muestra cuál.
-1b. **Dado** que acabo de añadir una canción y el estilo asignado no corresponde, **Cuando** lo cambio por otro de la lista, **Entonces** la canción pasa al bloque del estilo que elegí. No hay que confirmar nada al añadir: la canción entra directamente con el estilo detectado.
+1b. **Dado** que añadí una canción y el estilo asignado no corresponde, **Cuando** lo cambio por otro de la lista desde la cola, **Entonces** la canción pasa al bloque del estilo que elegí. Al añadir no se pregunta ni se muestra nada más: la canción entra directamente con el estilo detectado.
 1c. **Dado** que el sistema no logra identificar el estilo, **Cuando** añado la canción, **Entonces** se le asigna «Otros» y puedo cambiarlo.
 2. **Dado** que hay 15 canciones (pop, rock, latino) y el bloque es de 5, **Cuando** se reproduce la cola, **Entonces** suenan 5 de pop, luego 5 de rock, luego 5 de latino, en orden de llegada dentro de cada estilo.
 3. **Dado** que han sonado los bloques de todos los estilos, **Cuando** termina el último bloque, **Entonces** se vuelve a empezar por el primer estilo con las canciones que queden.
@@ -218,7 +218,7 @@ Como participante, quiero ver qué canciones han sonado ya en la sala, para reco
 - **FR-022**: El sistema DEBE permitir un único dispositivo reproductor por sala.
 - **FR-024**: El sistema DEBE ofrecer un modo por estilos, desactivado por defecto, que anfitrión y administradores activan en los ajustes.
 - **FR-025**: Con el modo activo, el sistema DEBE asignar automáticamente a cada canción uno de los estilos de la sala al añadirla, sin que el usuario tenga que elegirlo.
-- **FR-025b**: La canción DEBE entrar en la cola directamente con el estilo asignado, sin pedir confirmación; quien la añadió DEBE poder corregirlo después mientras espera en la cola. Si no se puede identificar, el sistema DEBE asignar «Otros».
+- **FR-025b**: La canción DEBE entrar en la cola directamente con el estilo asignado, sin pedir confirmación; quien la añadió DEBE poder corregirlo después desde la cola, mientras espera. Si no se puede identificar, el sistema DEBE asignar «Otros».
 - **FR-025c**: El sistema DEBE acertar el estilo en al menos el 80% de las canciones (ver SC-006).
 - **FR-026**: Anfitrión y administradores DEBEN poder definir la lista de estilos de la sala y su orden de rotación (por defecto: Pop, Rock, Latino, Electrónica, Otros).
 - **FR-027**: Anfitrión y administradores DEBEN poder fijar el número de canciones por bloque, entre 1 y 20 (5 por defecto).

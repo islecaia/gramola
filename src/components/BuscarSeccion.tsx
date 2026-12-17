@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { colorEstilo, type Estilo } from "@/lib/estilos";
 import { formatoDuracion } from "@/lib/formato";
 import { TEXTO_NO_ANADIBLE, motivoNoAnadible } from "@/lib/reglas-cola";
 import { type CancionCola, type ResultadoBusqueda } from "@/lib/tipos";
@@ -18,8 +17,6 @@ interface Props {
   /** Lo que suena y lo que espera, para marcar los resultados que ya están (HU5 escenario 4). */
   sonando: CancionCola | null;
   enCola: CancionCola[];
-  /** HU9: estilos de la sala si el modo por estilos está activo (si no, null). */
-  estilos: Estilo[] | null;
   onSesionCaducada: () => void;
 }
 
@@ -27,16 +24,7 @@ interface Props {
  * Sección de la sala para buscar en YouTube o pegar un enlace, y añadir a la cola (HU3).
  * Antes era una pantalla aparte (pantalla 3 del diseño); ahora va dentro de la propia sala.
  */
-/** La última canción añadida con su estilo detectado, para poder corregirlo (FR-025b). */
-interface Anadida {
-  id: string;
-  titulo: string;
-  estiloId: string;
-  cambiando: boolean;
-}
-
-export default function BuscarSeccion({ codigo, token, sonando, enCola, estilos, onSesionCaducada }: Props) {
-  const [anadida, setAnadida] = useState<Anadida | null>(null);
+export default function BuscarSeccion({ codigo, token, sonando, enCola, onSesionCaducada }: Props) {
   const [consulta, setConsulta] = useState("");
   const [estado, setEstado] = useState<EstadoBusqueda>({ tipo: "inicio" });
   const [anadiendo, setAnadiendo] = useState<string | null>(null);
@@ -81,7 +69,6 @@ export default function BuscarSeccion({ codigo, token, sonando, enCola, estilos,
 
   async function anadir(video: ResultadoBusqueda) {
     setAnadiendo(video.youtubeId);
-    setAnadida(null);
     try {
       const res = await fetch(`/api/salas/${codigo}/cola`, {
         method: "POST",
@@ -89,41 +76,14 @@ export default function BuscarSeccion({ codigo, token, sonando, enCola, estilos,
         body: JSON.stringify({ token, youtubeId: video.youtubeId }),
       });
       const datos = await res.json();
-      if (res.ok && datos.estilo && estilos) {
-        // Pantalla 3: «Estilo detectado: Latino · ¿No es? Cambiar». Se queda hasta que se cierra.
-        setAviso(null);
-        setAnadida({ id: datos.id, titulo: datos.titulo, estiloId: datos.estilo.id, cambiando: false });
-      } else if (res.ok) setAviso({ ok: true, texto: `«${datos.titulo}» añadida` });
+      // HU9: con el modo por estilos, la canción entra con el estilo detectado; se cambia desde la cola si hace falta.
+      if (res.ok) setAviso({ ok: true, texto: `«${datos.titulo}» añadida` });
       else if (datos.tokenInvalido) onSesionCaducada();
       else setAviso({ ok: false, texto: datos.error ?? "No se pudo añadir." });
     } catch {
       setAviso({ ok: false, texto: "No hay conexión: la canción no se ha añadido." });
     } finally {
       setAnadiendo(null);
-    }
-  }
-
-  /** FR-025b: quien la añadió corrige el estilo detectado; la canción pasa al bloque de ese estilo. */
-  async function corregirEstilo(estiloId: string) {
-    if (!anadida) return;
-    const antes = anadida;
-    setAnadida({ ...antes, estiloId, cambiando: false });
-    try {
-      const res = await fetch(`/api/salas/${codigo}/cola/${antes.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, estiloId }),
-      });
-      if (res.ok) return;
-      const datos = await res.json().catch(() => ({}));
-      if (datos.tokenInvalido) onSesionCaducada();
-      else {
-        setAnadida(antes);
-        setAviso({ ok: false, texto: datos.error ?? "No se pudo cambiar el estilo." });
-      }
-    } catch {
-      setAnadida(antes);
-      setAviso({ ok: false, texto: "No hay conexión: el estilo no ha cambiado." });
     }
   }
 
@@ -199,8 +159,6 @@ export default function BuscarSeccion({ codigo, token, sonando, enCola, estilos,
           </p>
         )}
 
-        {anadida && estilos && <EstiloDetectado anadida={anadida} estilos={estilos} onCambiar={corregirEstilo} onAbrir={(cambiando) => setAnadida({ ...anadida, cambiando })} onCerrar={() => setAnadida(null)} />}
-
         {hayBusqueda && botonCerrar}
 
         {estado.tipo === "error" && (
@@ -264,72 +222,5 @@ export default function BuscarSeccion({ codigo, token, sonando, enCola, estilos,
         )}
         {estado.tipo === "resultados" && estado.resultados.length > 4 && botonCerrar}
     </section>
-  );
-}
-
-/** Aviso de canción añadida con el estilo detectado y el botón «¿No es? Cambiar» (pantalla 3 del diseño). */
-function EstiloDetectado({
-  anadida,
-  estilos,
-  onCambiar,
-  onAbrir,
-  onCerrar,
-}: {
-  anadida: Anadida;
-  estilos: Estilo[];
-  onCambiar: (estiloId: string) => void;
-  onAbrir: (cambiando: boolean) => void;
-  onCerrar: () => void;
-}) {
-  const estilo = estilos.find((e) => e.id === anadida.estiloId);
-  const color = colorEstilo(estilo);
-  return (
-    <div role="status" className="flex flex-col gap-3 rounded-xl border border-borde p-4">
-      <div className="flex items-start justify-between gap-3">
-        <p className="flex items-center gap-2 font-medium">
-          <span className="text-[#5FD39A]" aria-hidden="true">✓</span>
-          «{anadida.titulo}» añadida
-        </p>
-        <button type="button" onClick={onCerrar} aria-label="Cerrar aviso" className="-m-2 flex size-11 shrink-0 items-center justify-center text-suave">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-            <path d="M6 6l12 12M18 6 6 18" />
-          </svg>
-        </button>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="flex items-center gap-2 text-sm text-suave">
-          Estilo detectado:
-          <span className="rounded-lg px-2.5 py-1 font-semibold" style={{ color, backgroundColor: `${color}26` }}>
-            {estilo?.nombre ?? "Otros"}
-          </span>
-        </p>
-        {!anadida.cambiando && (
-          <button type="button" onClick={() => onAbrir(true)} className="min-h-11 rounded-xl border border-borde px-4 text-sm font-medium">
-            ¿No es? Cambiar
-          </button>
-        )}
-      </div>
-      {anadida.cambiando && (
-        <div role="radiogroup" aria-label="Elige el estilo" className="flex flex-wrap gap-2">
-          {estilos.map((e) => {
-            const c = colorEstilo(e);
-            const elegido = e.id === anadida.estiloId;
-            return (
-              <button
-                key={e.id}
-                type="button"
-                role="radio"
-                aria-checked={elegido}
-                onClick={() => onCambiar(e.id)}
-                className="min-h-11 rounded-xl border px-3.5 text-sm font-semibold"
-                style={{ color: c, borderColor: elegido ? c : "var(--color-borde, #34303F)", backgroundColor: elegido ? `${c}26` : "transparent" }}
-              >
-                {e.nombre}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
   );
 }

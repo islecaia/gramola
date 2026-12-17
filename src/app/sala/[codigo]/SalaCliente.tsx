@@ -322,7 +322,6 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
             token={token}
             sonando={sonando}
             enCola={colaOrdenada}
-            estilos={ajustes?.modoEstilos ? estilos : null}
             onSesionCaducada={onSesionCaducada}
           />
 
