@@ -14,6 +14,26 @@
   - **Administrador**: invitado de confianza al que el anfitrión da poder para gestionar la cola.
 - **Resultado deseado**: cualquiera en la fiesta añade canciones desde su móvil en segundos y suenan en orden justo de llegada, sin repeticiones.
 
+### Otros casos de uso
+
+El problema de fondo no es solo de fiestas: aparece siempre que **varias personas comparten un mismo altavoz** y solo una controla la música. La app sirve igual en estos casos, sin cambios en el MVP:
+
+| Caso | Quién reproduce | Qué aporta la app |
+|---|---|---|
+| **Viaje en coche o furgoneta** | El móvil conectado al coche (Bluetooth o cable) | Los pasajeros añaden canciones desde su móvil y el conductor no toca nada; el bloqueo evita que la misma canción suene diez veces en el viaje. |
+| **Piso compartido, residencia o barbacoa** | Un portátil o un móvil con altavoz | Todos ponen música sin pasarse el móvil; el anfitrión hace admins a los de confianza. |
+| **Bodas, cumpleaños y eventos pequeños** | El ordenador conectado a la tele o al proyector | La pantalla grande con el QR invita a pedir canciones; los admins quitan lo que no encaja. |
+| **Karaoke en casa** | La tele en pantalla grande | Se buscan vídeos de karaoke en YouTube y se cantan por turnos, en orden de llegada. |
+| **Oficina o coworking** | Un ordenador con altavoz | Música de fondo elegida entre todos, con el bloqueo para no repetir. |
+| **Gimnasio, clase dirigida o equipo deportivo** | El equipo de sonido de la sala | El monitor o el entrenador es el anfitrión y filtra; los alumnos proponen. |
+| **Aula o taller** | El ordenador del aula | El profesor modera (admins) y el grupo propone música para trabajar. |
+| **Bar pequeño o local de ensayo** | El ordenador del local | Los clientes piden por QR sin instalar nada; el bloqueo y el límite de 10 min mantienen la variedad. |
+
+**Límites a tener en cuenta** (no cambian el MVP):
+- En el **coche**, el móvil que reproduce necesita datos móviles y la pantalla encendida: los navegadores paran el vídeo de YouTube con la pantalla bloqueada o en segundo plano. Los pasajeros nunca deben pedir al conductor que use la app.
+- En **locales abiertos al público**, poner música en un negocio puede requerir licencias (SGAE u otras); es responsabilidad del local.
+- En todos los casos la música viene de YouTube, con su publicidad si la hay.
+
 ## Escenarios de usuario y pruebas *(obligatorio)*
 
 ### Historia de Usuario 1 - Crear una sala (Prioridad: P1)

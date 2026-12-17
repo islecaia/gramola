@@ -2,6 +2,8 @@
 
 La música de la fiesta la pone todo el mundo. El anfitrión crea una sala y comparte el QR, y cada invitado añade canciones de YouTube desde su móvil. Suenan en orden de llegada y sin repeticiones. Opcionalmente, pueden ir rotando por estilos.
 
+No es solo para fiestas: sirve siempre que varias personas comparten un altavoz, como en un viaje en coche (los pasajeros ponen las canciones que sonarán durante el viaje), un piso compartido, una boda, un karaoke en casa, la oficina o una clase. Ver [otros casos de uso](docs/spec.md#otros-casos-de-uso).
+
 Proyecto construido 100 % con Claude Code para el Hackathon de Vibe Coding (Big School, E8).
 
 - Especificación (el QUÉ): [docs/spec.md](docs/spec.md)
