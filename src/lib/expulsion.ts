@@ -3,24 +3,33 @@
  * la usan las rutas API (que deciden) y la interfaz (que enseña el aviso).
  */
 
-/** Las duraciones que se ofrecen, en minutos; null = sin límite. */
-export const DURACIONES_EXPULSION: readonly (number | null)[] = [15, 60, null];
+/** Minutos de expulsión que elige el anfitrión: de 1 a 1440 (24 h). Sin límite va aparte (null). */
+export const EXPULSION_MIN = 1;
+export const EXPULSION_MAX = 1440;
+export const EXPULSION_POR_DEFECTO = 15;
 
-export const NOMBRE_DURACION = (minutos: number | null) =>
-  minutos === null
-    ? "Sin límite"
-    : minutos === 60
-      ? "1 hora"
-      : `${minutos} min`;
+/** «15 min», «1 h», «1 h 30 min»; null = «Sin límite». */
+export function nombreDuracion(minutos: number | null): string {
+  if (minutos === null) return "Sin límite";
+  const h = Math.floor(minutos / 60);
+  const m = minutos % 60;
+  if (!h) return `${m} min`;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
 
-/** Valida la duración que manda la interfaz: un número de los ofrecidos o null (sin límite). */
-export function validarDuracionExpulsion(
-  valor: unknown,
-): { ok: true; minutos: number | null } | { ok: false } {
+/** Valida la duración que manda la interfaz: minutos enteros de 1 a 1440, o null (sin límite). */
+export function validarDuracionExpulsion(valor: unknown): { ok: true; minutos: number | null } | { ok: false } {
   if (valor === null) return { ok: true, minutos: null };
-  return typeof valor === "number" && DURACIONES_EXPULSION.includes(valor)
+  return typeof valor === "number" && Number.isInteger(valor) && valor >= EXPULSION_MIN && valor <= EXPULSION_MAX
     ? { ok: true, minutos: valor }
     : { ok: false };
+}
+
+/** Lee lo que se escribe en el campo de minutos; null si no es un número válido. */
+export function leerMinutosExpulsion(texto: string): number | null {
+  if (!/^\d+$/.test(texto.trim())) return null;
+  const n = Number(texto.trim());
+  return n >= EXPULSION_MIN && n <= EXPULSION_MAX ? n : null;
 }
 
 /** Hasta cuándo dura una expulsión que empieza `ahora` (ISO), o null si es sin límite. */

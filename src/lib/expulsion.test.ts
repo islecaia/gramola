@@ -5,19 +5,22 @@ import {
   finExpulsion,
   textoExpulsion,
   validarDuracionExpulsion,
+  leerMinutosExpulsion,
+  nombreDuracion,
 } from "./expulsion";
 
 const AHORA = Date.parse("2026-12-23T21:00:00Z");
 const enMin = (min: number) => new Date(AHORA + min * 60_000).toISOString();
 
 describe("validarDuracionExpulsion (FR-032)", () => {
-  it("15 min, 1 hora o sin límite", () => {
-    expect(validarDuracionExpulsion(15)).toEqual({ ok: true, minutos: 15 });
-    expect(validarDuracionExpulsion(60)).toEqual({ ok: true, minutos: 60 });
+  it("cualquier número entero de minutos de 1 a 1440, o sin límite", () => {
+    expect(validarDuracionExpulsion(1)).toEqual({ ok: true, minutos: 1 });
+    expect(validarDuracionExpulsion(37)).toEqual({ ok: true, minutos: 37 });
+    expect(validarDuracionExpulsion(1440)).toEqual({ ok: true, minutos: 1440 });
     expect(validarDuracionExpulsion(null)).toEqual({ ok: true, minutos: null });
   });
   it("cualquier otra cosa no vale", () => {
-    for (const v of [0, 30, -15, "15", undefined])
+    for (const v of [0, 1441, -15, 2.5, "15", undefined])
       expect(validarDuracionExpulsion(v).ok).toBe(false);
   });
 });
@@ -81,5 +84,18 @@ describe("estaFuera", () => {
     expect(estaFuera({ expulsadoEl: null, expulsadoHasta: null }, AHORA)).toBe(
       false,
     );
+  });
+});
+
+describe("leerMinutosExpulsion y nombreDuracion", () => {
+  it("lee lo escrito en el campo", () => {
+    expect(leerMinutosExpulsion(" 25 ")).toBe(25);
+    for (const t of ["", "0", "1441", "2.5", "-3", "diez"]) expect(leerMinutosExpulsion(t)).toBeNull();
+  });
+  it("nombra la duración", () => {
+    expect(nombreDuracion(25)).toBe("25 min");
+    expect(nombreDuracion(60)).toBe("1 h");
+    expect(nombreDuracion(90)).toBe("1 h 30 min");
+    expect(nombreDuracion(null)).toBe("Sin límite");
   });
 });

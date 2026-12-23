@@ -44,7 +44,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
 }
 
 /**
- * HU12 / FR-032: expulsar (`{ token, expulsar: { minutos: 15 | 60 | null } }`, null = sin límite) o readmitir
+ * HU12 / FR-032: expulsar (`{ token, expulsar: { minutos: 1–1440 | null } }`, null = sin límite) o readmitir
  * (`{ token, readmitir: true }`). Al expulsar, sus canciones que esperan salen de la cola (decisión de Ismael, 23/12).
  * El anfitrión saca a invitados y admins; un admin, solo a invitados (`motivoNoExpulsar`).
  */
@@ -68,7 +68,7 @@ async function expulsar({ db, sala, cuerpo, yo }: Exclude<Awaited<ReturnType<typ
 
   const pedido = cuerpo.expulsar && typeof cuerpo.expulsar === "object" ? (cuerpo.expulsar as Record<string, unknown>).minutos : undefined;
   const duracion = validarDuracionExpulsion(pedido);
-  if (!duracion.ok) return error("Elige 15 minutos, 1 hora o sin límite.", 400);
+  if (!duracion.ok) return error("Elige de 1 a 1440 minutos, o sin límite.", 400);
   const ahora = Date.now();
   const { error: fallo } = await db
     .from("participants")

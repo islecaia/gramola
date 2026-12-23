@@ -4,7 +4,7 @@ import { useState } from "react";
 import { claseInput } from "./estilos";
 import ModoEstilos from "./ModoEstilos";
 import type { Bloque, Estilo } from "@/lib/estilos";
-import { DURACIONES_EXPULSION, NOMBRE_DURACION, estaFuera } from "@/lib/expulsion";
+import { EXPULSION_MAX, EXPULSION_MIN, EXPULSION_POR_DEFECTO, estaFuera, leerMinutosExpulsion, nombreDuracion } from "@/lib/expulsion";
 import { motivoNoCambiarRol, motivoNoExpulsar, puede } from "@/lib/permisos";
 import { useAhora } from "@/lib/useAhora";
 import { MENSAJE_RANGO_BLOQUEO, validarMinutosBloqueo } from "@/lib/reglas-cola";
@@ -131,6 +131,10 @@ function ListaParticipantes({
   const [cambiando, setCambiando] = useState<string | null>(null);
   // HU12: a quién se le están enseñando las opciones de «Sacar de la sala».
   const [eligiendo, setEligiendo] = useState<string | null>(null);
+  const [minutosTexto, setMinutosTexto] = useState(String(EXPULSION_POR_DEFECTO));
+  const minutos = leerMinutosExpulsion(minutosTexto);
+  const sumar = (d: number) =>
+    setMinutosTexto(String(Math.min(EXPULSION_MAX, Math.max(EXPULSION_MIN, (minutos ?? EXPULSION_POR_DEFECTO) + d))));
   const ahora = useAhora(30_000);
 
   async function expulsar(p: ParticipanteSala, minutos: number | null | "readmitir") {
@@ -140,7 +144,7 @@ function ListaParticipantes({
       const cuerpo = minutos === "readmitir" ? { token, readmitir: true } : { token, expulsar: { minutos } };
       const { res, datos } = await pedir(`/api/salas/${codigo}/participantes/${p.id}`, "PATCH", cuerpo);
       if (!res.ok) onError(datos, minutos === "readmitir" ? "No se pudo readmitir." : "No se pudo sacar de la sala.");
-      else if (minutos !== "readmitir") onAviso(`${p.alias} está fuera de la sala${minutos === null ? "" : ` durante ${NOMBRE_DURACION(minutos)}`}. Sus canciones han salido de la cola.`);
+      else if (minutos !== "readmitir") onAviso(`${p.alias} está fuera de la sala${minutos === null ? "" : ` durante ${nombreDuracion(minutos)}`}. Sus canciones han salido de la cola.`);
     } catch {
       onAviso("No hay conexión: no ha cambiado nada.");
     } finally {
@@ -217,7 +221,10 @@ function ListaParticipantes({
                 <button
                   type="button"
                   disabled={cambiando === p.id}
-                  onClick={() => setEligiendo(p.id)}
+                  onClick={() => {
+                  setMinutosTexto(String(EXPULSION_POR_DEFECTO));
+                  setEligiendo(p.id);
+                }}
                   aria-label={`Sacar a ${p.alias} de la sala`}
                   className="min-h-11 shrink-0 rounded-xl border border-borde px-3.5 text-sm font-semibold text-suave disabled:opacity-60"
                 >
@@ -227,17 +234,54 @@ function ListaParticipantes({
               {puedeSacar && eligiendo === p.id && (
                 <div className="flex w-full flex-wrap items-center gap-2 pl-[52px]" role="group" aria-label={`¿Cuánto tiempo fuera ${p.alias}?`}>
                   <span className="text-[13px] text-tenue">Fuera durante:</span>
-                  {DURACIONES_EXPULSION.map((m) => (
+                  <div className="flex items-center gap-1.5">
                     <button
-                      key={String(m)}
                       type="button"
-                      disabled={cambiando === p.id}
-                      onClick={() => expulsar(p, m)}
-                      className="min-h-11 rounded-xl border border-acento px-3 text-sm font-semibold text-acento disabled:opacity-60"
+                      aria-label="Un minuto menos"
+                      onClick={() => sumar(-1)}
+                      disabled={minutos !== null && minutos <= EXPULSION_MIN}
+                      className="size-11 rounded-xl border border-borde text-lg font-semibold disabled:opacity-40"
                     >
-                      {NOMBRE_DURACION(m)}
+                      −
                     </button>
-                  ))}
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      aria-label="Minutos fuera de la sala"
+                      value={minutosTexto}
+                      onChange={(e) => setMinutosTexto(e.target.value)}
+                      className={`${claseInput} h-11 w-16 px-2 text-center`}
+                    />
+                    <button
+                      type="button"
+                      aria-label="Un minuto más"
+                      onClick={() => sumar(1)}
+                      disabled={minutos !== null && minutos >= EXPULSION_MAX}
+                      className="size-11 rounded-xl border border-borde text-lg font-semibold disabled:opacity-40"
+                    >
+                      +
+                    </button>
+                    <span className="text-sm text-suave">min</span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={cambiando === p.id || minutos === null}
+                    onClick={() => minutos !== null && expulsar(p, minutos)}
+                    className="min-h-11 rounded-xl bg-acento px-3.5 text-sm font-semibold text-acento-tinta disabled:opacity-60"
+                  >
+                    Expulsar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={cambiando === p.id}
+                    onClick={() => expulsar(p, null)}
+                    className="min-h-11 rounded-xl border border-acento px-3 text-sm font-semibold text-acento disabled:opacity-60"
+                  >
+                    Sin límite
+                  </button>
+                  {minutos === null && (
+                    <p className="w-full text-[13px] text-acento">Escribe de {EXPULSION_MIN} a {EXPULSION_MAX} minutos (24 h).</p>
+                  )}
                   <button type="button" onClick={() => setEligiendo(null)} className="min-h-11 px-2 text-sm font-medium text-suave">
                     Cancelar
                   </button>
