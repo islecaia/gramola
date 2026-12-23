@@ -91,9 +91,9 @@ export function useEstilos(salaId: string) {
 
   const leer = useCallback(async () => {
     if (!supabase) return;
-    const { data } = await supabase.from("styles").select("id, name, position").eq("room_id", salaId).order("position");
+    const { data } = await supabase.from("styles").select("id, name, position, excluded").eq("room_id", salaId).order("position");
     if (!data) return;
-    setEstilos(data.map((f) => ({ id: f.id, nombre: f.name, posicion: f.position })));
+    setEstilos(data.map((f) => ({ id: f.id, nombre: f.name, posicion: f.position, excluido: Boolean(f.excluded) })));
   }, [salaId]);
 
   useEffect(() => {

@@ -179,6 +179,21 @@ Como participante, quiero ver qué canciones han sonado ya en la sala, para reco
 2. **Dado** que una canción se saltó (a mano o porque no se podía reproducir), **Cuando** miro «Ya sonaron», **Entonces** aparece marcada como «saltada».
 3. **Dado** que todavía no ha sonado nada, **Cuando** miro la sala, **Entonces** no aparece la lista.
 
+### Historia de Usuario 11 - Estilos no admitidos (Prioridad: P3)
+
+Como anfitrión, quiero marcar estilos que no se admiten en mi fiesta (por ejemplo, reggaetón), para que esas canciones no entren en la cola.
+
+**Por qué esta prioridad**: lo pidió Ismael el 23/12, cuando el resto ya funcionaba. Depende de la detección de estilo (HU9), que a veces falla.
+
+**Test independiente**: marcar «Latino» como no admitido, intentar añadir una canción de Karol G y comprobar que no entra y que se ve «En esta sala no se admite Latino»; las latinas que ya esperaban han salido de la cola.
+
+**Escenarios de aceptación**:
+1. **Dado** que soy anfitrión o administrador, **Cuando** marco un estilo de la sala como «No admitido» y guardo, **Entonces** las canciones de ese estilo que esperan salen de la cola.
+2. **Dado** que un estilo no se admite, **Cuando** alguien añade una canción que se detecta de ese estilo, **Entonces** no entra y ve «En esta sala no se admite [estilo]». Funciona aunque «Agrupar por estilo» esté apagado.
+3. **Dado** que soy anfitrión o administrador y una canción se ha rechazado por un estilo mal detectado, **Cuando** pulso «Añadirla igualmente», **Entonces** entra como «Otros» y puedo ponerle su estilo desde la cola.
+4. **Dado** que una canción espera en la cola, **Cuando** abro su selector de estilo, **Entonces** los estilos no admitidos no aparecen.
+5. **Dado** que miro los estilos de la sala, **Cuando** intento marcar «Otros» como no admitido, **Entonces** no se puede (es donde van las canciones que no se reconocen).
+
 ### Casos límite
 
 - ¿Qué pasa si el anfitrión cierra el navegador? La sala sigue existiendo y la cola se conserva; al volver, recupera su rol.
@@ -225,6 +240,7 @@ Como participante, quiero ver qué canciones han sonado ya en la sala, para reco
 - **FR-028**: Con el modo activo, el sistema DEBE reproducir bloques de hasta N canciones del mismo estilo, en el orden de la cola dentro de cada estilo. El primer bloque es del estilo de la primera canción de la cola; tras cada bloque, suena el estilo de la siguiente canción de la cola que sea de otro estilo (si solo quedan del mismo, sigue con ellas). (Cambio del 23/12: antes seguía un orden de rotación fijo de la sala.)
 - **FR-029**: Anfitrión y administradores DEBEN poder cambiar el estilo de una canción de la cola.
 - **FR-030**: El sistema DEBE mostrar a todos los participantes la lista de canciones que ya sonaron o se saltaron en la sala, de la más reciente a la más antigua, con título, quién la puso, la hora y si se saltó.
+- **FR-031**: Anfitrión y administradores DEBEN poder marcar estilos de la sala como no admitidos (salvo «Otros»). El sistema DEBE rechazar las canciones que se detecten de un estilo no admitido, diciendo cuál, y sacar de la cola las que ya esperaban de ese estilo. Anfitrión y administradores DEBEN poder añadir igualmente una canción rechazada (entra como «Otros»).
 - **FR-023**: El anfitrión DEBE poder cerrar la sala; el sistema DEBE cerrarla automáticamente tras 5 días sin actividad.
 
 ### Entidades clave
@@ -233,7 +249,7 @@ Como participante, quiero ver qué canciones han sonado ya en la sala, para reco
 - **Participante**: persona en una sala. Alias, rol (anfitrión/administrador/invitado), conectado o no.
 - **Canción en cola**: vídeo de YouTube pedido en una sala. Identificador del vídeo, título, canal, duración, miniatura, estilo (si el modo está activo), quién la añadió, cuándo, posición, estado (en cola / sonando / sonada / saltada).
 - **Historial de reproducción**: canciones que ya sonaron en la sala y cuándo, usado para aplicar el bloqueo.
-- **Estilo**: categoría musical definida en la sala (nombre, posición en la lista de la sala, que da su color).
+- **Estilo**: categoría musical definida en la sala (nombre, posición en la lista de la sala, que da su color, y si se admite o no).
 - **Ajustes de sala**: tipo y tiempo de bloqueo tras sonar; modo por estilos activado o no; canciones por bloque; lista y orden de estilos.
 
 ## Criterios de éxito *(obligatorio)*

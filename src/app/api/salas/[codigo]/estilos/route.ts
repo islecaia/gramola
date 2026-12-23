@@ -6,7 +6,8 @@ import { puede } from "@/lib/permisos";
 
 /**
  * HU9: ajustes del modo por estilos. Solo anfitrión y administradores (FR-024, FR-026, FR-027).
- * Cuerpo: { token, activo?: boolean, tamanoBloque?: 1–20, estilos?: [{ id?, nombre }] en el orden de la lista }.
+ * Cuerpo: { token, activo?: boolean, tamanoBloque?: 1–20, estilos?: [{ id?, nombre, excluido? }] en el orden de la lista }.
+ * FR-031: al marcar un estilo como no admitido, sus canciones que esperan salen de la cola.
  * Lo que no venga no se toca.
  */
 export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[codigo]/estilos">) {
@@ -55,17 +56,24 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
       if (antes.nombre !== e.nombre) await db.from("styles").update({ name: `~${e.posicion}` }).eq("id", e.id!);
     }
     for (const e of existentes) {
-      const fallo = (await db.from("styles").update({ name: e.nombre, position: e.posicion }).eq("id", e.id!)).error;
+      const fallo = (await db.from("styles").update({ name: e.nombre, position: e.posicion, excluded: e.excluido }).eq("id", e.id!)).error;
       if (fallo) return error("No se pudo guardar la lista de estilos.", 500);
     }
     const nuevos = lista.estilos
       .map((e, posicion) => ({ ...e, posicion }))
       .filter((e) => !e.id || !quedan.has(e.id))
-      .map((e) => ({ room_id: sala.id, name: e.nombre, position: e.posicion }));
+      .map((e) => ({ room_id: sala.id, name: e.nombre, position: e.posicion, excluded: e.excluido }));
     if (nuevos.length) {
       const { error: fallo } = await db.from("styles").insert(nuevos);
       if (fallo) return error("No se pudo añadir el estilo.", 500);
     }
+  }
+
+  // FR-031: las canciones que esperan con un estilo no admitido salen de la cola.
+  if (lista?.ok) {
+    const noAdmitidos = (await leerEstilos(db, sala.id)).filter((e) => e.excluido).map((e) => e.id);
+    if (noAdmitidos.length)
+      await db.from("queue_items").update({ status: "removed" }).eq("room_id", sala.id).eq("status", "queued").in("style_id", noAdmitidos);
   }
 
   if (Object.keys(cambiosSala).length) {

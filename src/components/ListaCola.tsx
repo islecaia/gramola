@@ -388,7 +388,8 @@ function SelectorEstilo({
       onChange={(e) => onCambiar(e.target.value)}
       className="h-11 w-[104px] shrink-0 truncate rounded-xl border border-borde bg-fondo px-2 text-[13px] text-suave"
     >
-      {estilos.map((e) => (
+      {/* FR-031: los estilos no admitidos no se ofrecen (salvo el que ya tenga). */}
+      {estilos.filter((e) => !e.excluido || e.id === valor).map((e) => (
         <option key={e.id} value={e.id}>
           {e.nombre}
         </option>

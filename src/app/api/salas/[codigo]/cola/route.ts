@@ -2,6 +2,7 @@ import { bloqueosTrasSonar, mensajeBloqueo } from "@/lib/bloqueo";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DUPLICADO, abrirSalaConSesion, error, marcarActividad } from "@/lib/api";
 import { detectarEstilo } from "@/lib/deteccion-estilo";
+import { avisoEstiloNoAdmitido, estiloReserva } from "@/lib/estilos";
 import { leerModoEstilos, ordenEnCola } from "@/lib/modo-estilos";
 import { TEXTO_NO_ANADIBLE, motivoNoAnadible, posicionesReordenadas } from "@/lib/reglas-cola";
 import { puede } from "@/lib/permisos";
@@ -47,7 +48,17 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
   if (noAnadible) return error(TEXTO_NO_ANADIBLE[noAnadible].mensaje, 422);
 
   // FR-025: estilo automático. Si no se reconoce, «Otros»; si la detección falla, la canción entra igual.
-  const deteccion = modo.activo ? await detectarEstilo(video, modo.estilos) : null;
+  // FR-031: si la sala tiene estilos no admitidos, se detecta el estilo aunque el modo esté apagado, y si es uno de
+  // esos la canción no entra. Como la detección a veces falla, anfitrión y admins pueden añadirla igualmente
+  // (`admitir: true`): entra como «Otros» y luego se le pone el estilo que toque.
+  const hayNoAdmitidos = modo.estilos.some((e) => e.excluido);
+  let deteccion = modo.activo || hayNoAdmitidos ? await detectarEstilo(video, modo.estilos) : null;
+  const noAdmitido = avisoEstiloNoAdmitido(deteccion?.estilo);
+  if (noAdmitido) {
+    if (!(cuerpo.admitir === true && puede(yo.rol, "cambiarAjustes")))
+      return error(noAdmitido, 422, { estiloNoAdmitido: true, puedeAdmitir: puede(yo.rol, "cambiarAjustes") });
+    deteccion = { estilo: estiloReserva(modo.estilos), fuente: "otros" };
+  }
 
   const { data: cancion, error: fallo } = await db
     .from("queue_items")

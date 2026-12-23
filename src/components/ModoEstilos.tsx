@@ -40,13 +40,15 @@ interface Props {
 export default function ModoEstilos({ codigo, token, yo, ajustes, estilos, enCola, bloques, onAviso, onError }: Props) {
   const [guardando, setGuardando] = useState(false);
   // Borrador de la lista de estilos hasta pulsar «Guardar». Null = igual que en la sala.
-  const [borrador, setBorrador] = useState<{ id: string | null; nombre: string }[] | null>(null);
+  const [borrador, setBorrador] = useState<{ id: string | null; nombre: string; excluido: boolean }[] | null>(null);
   const [nuevo, setNuevo] = useState("");
   const puedeCambiar = puede(yo.rol, "cambiarAjustes");
 
   if (!ajustes || !estilos) return <p className="text-sm text-tenue">Cargando estilos…</p>;
 
-  const lista = borrador ?? estilos.map((e) => ({ id: e.id as string | null, nombre: e.nombre }));
+  const lista = borrador ?? estilos.map((e) => ({ id: e.id as string | null, nombre: e.nombre, excluido: Boolean(e.excluido) }));
+  // FR-031: estilos que pasan a no admitidos al guardar y que tienen canciones esperando (saldrán de la cola).
+  const salenDeLaCola = lista.filter((e) => e.excluido && e.id && !estiloDe(e.id)?.excluido && enColaPorEstilo(e.id) > 0);
   const enColaPorEstilo = (id: string | null) => (id ? enCola.filter((c) => c.estiloId === id).length : 0);
   const estiloDe = (id: string | null) => estilos.find((e) => e.id === id);
 
@@ -84,7 +86,7 @@ export default function ModoEstilos({ codigo, token, yo, ajustes, estilos, enCol
     // Los nuevos van antes de «Otros», que cierra la lista.
     const iOtros = lista.findIndex((x) => normalizarNombre(x.nombre) === normalizarNombre(ESTILO_OTROS));
     const copia = [...lista];
-    copia.splice(iOtros === -1 ? copia.length : iOtros, 0, { id: null, nombre });
+    copia.splice(iOtros === -1 ? copia.length : iOtros, 0, { id: null, nombre, excluido: false });
     setBorrador(copia);
     setNuevo("");
     onAviso("");
@@ -163,6 +165,7 @@ export default function ModoEstilos({ codigo, token, yo, ajustes, estilos, enCol
           <h3 className="font-display text-base font-bold">Estilos de la sala</h3>
           <span className="text-[13px] text-tenue">
             Tras cada bloque suena el estilo de la siguiente canción de la cola. Para cambiar el orden, arrastra los grupos en la cola.
+            Las canciones de un estilo «No admitido» no entran en la sala, aunque no agrupes por estilo.
           </span>
         </div>
         <ol className="flex flex-col gap-2">
@@ -179,10 +182,23 @@ export default function ModoEstilos({ codigo, token, yo, ajustes, estilos, enCol
                 />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-medium">{e.nombre}</span>
-                  <span className="text-[13px] text-tenue">{e.id ? `${n} en cola` : "nuevo"}</span>
+                  <span className={`text-[13px] ${e.excluido ? "text-acento" : "text-tenue"}`}>
+                    {e.excluido ? "No admitido" : e.id ? `${n} en cola` : "nuevo"}
+                  </span>
                 </span>
                 {puedeCambiar && (
                   <>
+                    {!esOtros && (
+                      <button
+                        type="button"
+                        aria-pressed={e.excluido}
+                        aria-label={`${e.nombre}: ${e.excluido ? "no admitido. Pulsa para admitirlo" : "admitido. Pulsa para no admitirlo"}`}
+                        onClick={() => setBorrador(lista.map((x, j) => (j === i ? { ...x, excluido: !x.excluido } : x)))}
+                        className={`min-h-11 shrink-0 rounded-xl border px-3 text-[13px] font-medium ${e.excluido ? "border-acento text-acento" : "border-borde text-suave"}`}
+                      >
+                        {e.excluido ? "Admitir" : "No admitir"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       aria-label={esOtros ? "«Otros» no se puede quitar" : `Quitar ${e.nombre}`}
@@ -238,6 +254,11 @@ export default function ModoEstilos({ codigo, token, yo, ajustes, estilos, enCol
               Deshacer
             </button>
           </div>
+        )}
+        {salenDeLaCola.length > 0 && (
+          <p className="text-[13px] text-acento">
+            Al guardar, las canciones de {salenDeLaCola.map((e) => `«${e.nombre}»`).join(", ")} que esperan saldrán de la cola.
+          </p>
         )}
         {borrador && lista.length < estilos.length && (
           <p className="text-[13px] text-tenue">Las canciones de un estilo que quites pasan a «{ESTILO_OTROS}».</p>
