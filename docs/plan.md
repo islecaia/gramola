@@ -139,6 +139,11 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - Sin variables obligatorias de Supabase, las rutas API responden 503 «La base de datos aún no está configurada…» y la sala muestra ese texto en vez de una pantalla en blanco. Comprobado con `next build` + `next start` sin `SUPABASE_SERVICE_ROLE_KEY` y sin `ANTHROPIC_API_KEY` (opcional: sin ella la detección de estilo usa solo iTunes).
 - Despliegue (23/12): proyecto `gramola` en Vercel conectado a `islecaia/gramola` (rama `main`), en https://gramola-nu.vercel.app. Variables en Vercel: las 4 obligatorias de `.env.example`; `ANTHROPIC_API_KEY` sin poner (es opcional). Cada fusión en `main` vuelve a desplegar sola.
 - Móvil (360 px): el campo del código en el inicio empujaba «Entrar» fuera de la pantalla; ahora el campo encoge (`min-w-0`) y el botón no.
+- Repaso con una sala de prueba a 375 px (cerrada al acabar):
+  - Cola: el título ocupa hasta 2 líneas en vez de cortarse en una. Con el modo por estilos el selector de estilo va debajo del título, junto a quién la puso, y en el móvil se quita la miniatura; si no, el título no cabía junto al selector, la X y el asa.
+  - Gestionar sala: la pestaña «Participantes» pasa a «Personas» (se cortaba). En «Estilos», el número de canciones va debajo del nombre (los nombres se cortaban) y el campo de estilo nuevo dice solo «Nuevo estilo».
+  - Buscador: el texto de ayuda pasa a «Canción o artista» (se cortaba; el título ya dice que se puede pegar un enlace).
+  - Pantalla grande: en una tele de 720p no cabía la tercera canción de «A continuación». El QR, los textos y los espacios de la columna derecha se ajustan ahora a la altura de la pantalla (`vh`, `clamp`); comprobado a 1280×720 y 1920×1080.
 
 ## Orden de construcción (≈1 h al día)
 

@@ -307,27 +307,33 @@ function FilaCancion({
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       {...(arrastrable ? { ...attributes, ...listeners, "aria-label": `Mover «${cancion.titulo}»` } : {})}
-      className={`flex items-center gap-3 border-b border-borde/60 py-2.5 ${
+      className={`flex items-center gap-2.5 border-b border-borde/60 py-2.5 ${
         arrastrable ? "cursor-grab select-none active:cursor-grabbing" : ""
       } ${isDragging ? "relative z-10 rounded-xl bg-superficie shadow-lg" : ""}`}
     >
       <span className="w-5 shrink-0 text-center text-sm text-tenue">{numero}</span>
-      <Miniatura cancion={cancion} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{cancion.titulo}</p>
-        <p className="truncate text-[13px] text-tenue">
-          {esMia ? "Tú" : (cancion.aliasAnadidaPor ?? "Alguien")}
-          {cancion.duracionS > 0 && ` · ${formatoDuracion(cancion.duracionS)}`}
-        </p>
+      {/* Con el modo por estilos, en el móvil se quita la miniatura para que quepan título y selector. */}
+      <div className={agrupada ? "hidden sm:block" : "contents"}>
+        <Miniatura cancion={cancion} />
       </div>
-      {agrupada && puedeCambiarEstilo(yo, cancion.anadidaPor) && (
-        <SelectorEstilo
-          estilos={estilos}
-          valor={estiloBloque}
-          etiqueta={`Estilo de ${cancion.titulo}`}
-          onCambiar={(id) => onCambiarEstilo(cancion, id)}
-        />
-      )}
+      <div className="min-w-0 flex-1">
+        <p className="line-clamp-2 break-words text-[15px] font-medium leading-snug">{cancion.titulo}</p>
+        {/* Con el modo por estilos, el selector va debajo del título: en el móvil no caben en la misma línea. */}
+        <div className={agrupada ? "flex items-center gap-2" : undefined}>
+          <p className="min-w-0 flex-1 truncate text-[13px] text-tenue">
+            {esMia ? "Tú" : (cancion.aliasAnadidaPor ?? "Alguien")}
+            {cancion.duracionS > 0 && ` · ${formatoDuracion(cancion.duracionS)}`}
+          </p>
+          {agrupada && puedeCambiarEstilo(yo, cancion.anadidaPor) && (
+            <SelectorEstilo
+              estilos={estilos}
+              valor={estiloBloque}
+              etiqueta={`Estilo de ${cancion.titulo}`}
+              onCambiar={(id) => onCambiarEstilo(cancion, id)}
+            />
+          )}
+        </div>
+      </div>
       {(esMia || puedeQuitarTodas) && (
         <button
           type="button"

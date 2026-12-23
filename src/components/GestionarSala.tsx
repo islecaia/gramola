@@ -35,7 +35,7 @@ async function pedir(url: string, metodo: string, cuerpo: Record<string, unknown
  * solo anfitrión y admins cambian roles y ajustes, y solo el anfitrión quita admins y cierra la sala.
  * Los permisos se comprueban también en el servidor.
  */
-const PESTANAS = { participantes: "Participantes", ajustes: "Ajustes", estilos: "Estilos" } as const;
+const PESTANAS = { participantes: "Personas", ajustes: "Ajustes", estilos: "Estilos" } as const;
 type Pestana = keyof typeof PESTANAS;
 
 export default function GestionarSala({ codigo, token, yo, participantes, ajustes, estilos, enCola, bloques, onSesionCaducada }: Props) {

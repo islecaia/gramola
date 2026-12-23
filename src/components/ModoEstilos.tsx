@@ -165,9 +165,9 @@ export default function ModoEstilos({ codigo, token, yo, ajustes, estilos, enCol
       </section>
 
       <section className="flex flex-col gap-2">
-        <div className="flex items-baseline justify-between gap-3">
+        <div className="flex flex-col gap-0.5">
           <h3 className="font-display text-base font-bold">Orden de rotación</h3>
-          {puedeCambiar && <span className="text-[13px] text-tenue">Usa las flechas para reordenar</span>}
+          {puedeCambiar && <span className="text-[13px] text-tenue">Usa las flechas para reordenar.</span>}
         </div>
         <ol className="flex flex-col gap-2">
           {lista.map((e, i) => {
@@ -181,8 +181,10 @@ export default function ModoEstilos({ codigo, token, yo, ajustes, estilos, enCol
                   style={{ backgroundColor: esOtros ? colorEstilo(undefined) : colorEstilo(estilo ?? { id: "", nombre: e.nombre, posicion: i }) }}
                   aria-hidden="true"
                 />
-                <span className="min-w-0 flex-1 truncate font-medium">{e.nombre}</span>
-                <span className="shrink-0 text-[13px] text-tenue">{e.id ? `${n} en cola` : "nuevo"}</span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-medium">{e.nombre}</span>
+                  <span className="text-[13px] text-tenue">{e.id ? `${n} en cola` : "nuevo"}</span>
+                </span>
                 {puedeCambiar && (
                   <>
                     <button
@@ -235,7 +237,7 @@ export default function ModoEstilos({ codigo, token, yo, ajustes, estilos, enCol
               value={nuevo}
               maxLength={MAX_NOMBRE_ESTILO}
               onChange={(e) => setNuevo(e.target.value)}
-              placeholder="Nuevo estilo, p. ej. Reguetón"
+              placeholder="Nuevo estilo"
               className={`${claseInput} min-w-0 flex-1`}
             />
             <button

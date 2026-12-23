@@ -139,7 +139,7 @@ export default function BuscarSeccion({ codigo, token, sonando, enCola, onSesion
               enterKeyHint="search"
               value={consulta}
               onChange={(e) => setConsulta(e.target.value)}
-              placeholder="Artista, canción o enlace"
+              placeholder="Canción o artista"
               className="min-w-0 flex-1 bg-transparent text-base text-texto placeholder:text-tenue focus:outline-none"
             />
           </label>
