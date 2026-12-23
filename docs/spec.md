@@ -207,8 +207,8 @@ Como anfitrión, quiero sacar de la sala a quien la esté liando, un rato o del 
 2. **Dado** que soy administrador, **Cuando** miro «Personas», **Entonces** puedo expulsar a invitados, pero no al anfitrión ni a otros administradores.
 3. **Dado** que me han expulsado, **Cuando** estoy en la sala, **Entonces** mi pantalla cambia al momento a «Un administrador te ha sacado de esta sala» y, si es temporal, cuánto falta para poder volver. No puedo buscar, añadir ni ver la cola.
 4. **Dado** que me han expulsado, **Cuando** recargo o vuelvo a abrir el enlace desde el mismo navegador, aunque intente entrar con otro alias, **Entonces** veo el mismo aviso mientras dure la expulsión.
-5. **Dado** que la expulsión era temporal y ha pasado el tiempo, **Cuando** pulso «Volver a entrar», **Entonces** entro con mi alias de antes.
-6. **Dado** que soy anfitrión (o administrador, si el expulsado era invitado), **Cuando** pulso «Readmitir» en «Sacados de la sala», **Entonces** puede volver a entrar sin esperar.
+5. **Dado** que la expulsión era temporal, **Cuando** pasa el tiempo, **Entonces** vuelvo a entrar solo, con mi alias de antes, sin recargar.
+6. **Dado** que soy anfitrión (o administrador, si el expulsado era invitado), **Cuando** pulso «Readmitir» en «Sacados de la sala», **Entonces** su pantalla vuelve a la sala sola, sin recargar.
 
 ### Casos límite
 

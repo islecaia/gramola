@@ -183,6 +183,7 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - `PATCH /api/salas/[codigo]/participantes/[id]` con `{ token, expulsar: { minutos } }` o `{ token, readmitir: true }`. Al expulsar, sus canciones `queued` pasan a `removed` (decisión de Ismael).
 - Todas las rutas con sesión pasan por `abrirSalaConSesion`, que devuelve 403 `{ expulsado, hasta }` si la expulsión sigue; `/unirse` igual al volver con el token, y borra una expulsión ya acabada.
 - En directo: `useParticipantes` ya escucha `participants` por Realtime; si mi fila pasa a expulsada, la sala cambia a la pantalla «Un administrador te ha sacado de esta sala». El dispositivo guarda la expulsión en `localStorage` (`gramola:expulsion:CODIGO`) para no dejar entrar con otro alias desde el mismo navegador mientras dure.
+- La pantalla del expulsado escucha su fila de `participants` (Realtime, y además la lee cada 20 s por si Realtime falla): al readmitirle, o al acabar el tiempo, vuelve a entrar sola con su token, sin recargar. Si el navegador no tiene sesión (intentó entrar con otro alias), al acabar el tiempo recarga y pide alias.
 - «Personas» separa «Sacados de la sala» (con «Readmitir»); el contador «N en la sala» no los cuenta.
 
 ## Orden de construcción (≈1 h al día)

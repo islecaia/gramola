@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import BuscarSeccion from "@/components/BuscarSeccion";
 import dynamic from "next/dynamic";
 import { claseBotonPrincipal, claseInput } from "@/components/estilos";
@@ -11,7 +11,7 @@ import Miniatura from "@/components/Miniatura";
 import { BLOQUE_POR_DEFECTO, ordenarPorBloques, turnoActual } from "@/lib/estilos";
 import { puede } from "@/lib/permisos";
 import { borrarExpulsion, borrarSesion, guardarExpulsion, guardarSesion, leerAliasRecordado, leerExpulsion, leerSesion } from "@/lib/sesion";
-import { estaFuera, textoExpulsion } from "@/lib/expulsion";
+import { estaFuera, expulsionVigente, textoExpulsion, type DatosExpulsion } from "@/lib/expulsion";
 import { supabase } from "@/lib/supabase";
 import { useAhora } from "@/lib/useAhora";
 import { useCola } from "@/lib/useCola";
@@ -33,7 +33,7 @@ type Estado =
   | { tipo: "pedir-alias"; sala: SalaPublica; aviso?: string }
   | { tipo: "dentro"; sala: SalaPublica; yo: Participante; token: string }
   /** HU12: a este dispositivo lo han sacado de la sala (hasta null = sin límite). */
-  | { tipo: "expulsado"; hasta: string | null; token: string | null };
+  | { tipo: "expulsado"; hasta: string | null; token: string | null; participanteId: string | null };
 
 async function pedirEntrada(codigo: string, cuerpo: { token?: string; alias?: string }) {
   const res = await fetch(`/api/salas/${codigo}/unirse`, {
@@ -57,7 +57,12 @@ export default function SalaCliente({ codigo }: { codigo: string }) {
         setEstado({ tipo: "dentro", sala: r.sala, yo: r.participante, token: r.token });
       } else if (datos.expulsado) {
         guardarExpulsion(codigo, datos.hasta ?? null);
-        setEstado({ tipo: "expulsado", hasta: datos.hasta ?? null, token: cuerpo.token ?? null });
+        setEstado({
+          tipo: "expulsado",
+          hasta: datos.hasta ?? null,
+          token: cuerpo.token ?? null,
+          participanteId: cuerpo.token ? (leerSesion(codigo)?.participante.id ?? null) : null,
+        });
       } else if (res.status === 404) {
         borrarSesion(codigo);
         setEstado({ tipo: "no-existe" });
@@ -93,7 +98,7 @@ export default function SalaCliente({ codigo }: { codigo: string }) {
         }
         // HU12: si este navegador fue sacado de la sala, no se deja entrar con otro alias mientras dure.
         const expulsion = leerExpulsion(codigo);
-        if (expulsion) return setEstado({ tipo: "expulsado", hasta: expulsion.hasta, token: null });
+        if (expulsion) return setEstado({ tipo: "expulsado", hasta: expulsion.hasta, token: null, participanteId: null });
         const res = await fetch(`/api/salas/${codigo}`);
         const datos = await res.json();
         if (res.status === 404) setEstado({ tipo: "no-existe" });
@@ -112,6 +117,7 @@ export default function SalaCliente({ codigo }: { codigo: string }) {
     return (
       <Expulsado
         hasta={estado.hasta}
+        participanteId={estado.participanteId}
         onReintentar={() => {
           borrarExpulsion(codigo);
           if (estado.token) entrar({ token: estado.token });
@@ -128,7 +134,7 @@ export default function SalaCliente({ codigo }: { codigo: string }) {
       token={estado.token}
       onExpulsado={(hasta) => {
         guardarExpulsion(codigo, hasta);
-        setEstado({ tipo: "expulsado", hasta, token: estado.token });
+        setEstado({ tipo: "expulsado", hasta, token: estado.token, participanteId: estado.yo.id });
       }}
       onSesionCaducada={() => {
         borrarSesion(codigo);
@@ -139,24 +145,71 @@ export default function SalaCliente({ codigo }: { codigo: string }) {
 }
 
 /** HU12: pantalla de quien ha sido sacado de la sala. */
-function Expulsado({ hasta, onReintentar }: { hasta: string | null; onReintentar: () => void }) {
-  const ahora = useAhora(15_000);
+function Expulsado({
+  hasta,
+  participanteId,
+  onReintentar,
+}: {
+  hasta: string | null;
+  participanteId: string | null;
+  onReintentar: () => void;
+}) {
+  const ahora = useAhora(5_000);
   const acabada = hasta !== null && new Date(hasta).getTime() <= ahora;
+  // Vuelve a entrar solo, una vez: al acabar el tiempo o en cuanto le readmiten.
+  const volviendo = useRef(false);
+  const volver = useRef(onReintentar);
+  useEffect(() => {
+    volver.current = onReintentar;
+  }, [onReintentar]);
+  const entrarDeNuevo = useCallback(() => {
+    if (volviendo.current) return;
+    volviendo.current = true;
+    volver.current();
+    // Si el servidor aún no le deja (relojes que no coinciden), se puede volver a intentar.
+    setTimeout(() => (volviendo.current = false), 10_000);
+  }, []);
+
+  useEffect(() => {
+    if (acabada) entrarDeNuevo();
+  }, [acabada, ahora, entrarDeNuevo]);
+
+  // HU12: «Readmitir» llega por Realtime (su fila de participants); por si Realtime falla, se mira también cada 20 s.
+  useEffect(() => {
+    if (!supabase || !participanteId) return;
+    const db = supabase;
+    const mirar = (fila: DatosExpulsion | null) => {
+      if (fila && !expulsionVigente(fila, Date.now())) entrarDeNuevo();
+    };
+    const leer = async () => {
+      const { data } = await db.from("participants").select("expelled_at, expelled_until").eq("id", participanteId).maybeSingle();
+      mirar(data);
+    };
+    const canal = db
+      .channel(`expulsion-${participanteId}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "participants", filter: `id=eq.${participanteId}` }, (c) =>
+        mirar(c.new as DatosExpulsion),
+      )
+      .subscribe((e) => {
+        if (e === "SUBSCRIBED") leer();
+      });
+    const id = setInterval(leer, 20_000);
+    return () => {
+      clearInterval(id);
+      db.removeChannel(canal);
+    };
+  }, [participanteId, entrarDeNuevo]);
+
   return (
     <Centrado>
-      <h1 className="font-display text-2xl font-bold">{acabada ? "Ya puedes volver" : "Un administrador te ha sacado de esta sala"}</h1>
+      <h1 className="font-display text-2xl font-bold">{acabada ? "Volviendo a la sala…" : "Un administrador te ha sacado de esta sala"}</h1>
       <p className="text-suave">
         {acabada
-          ? "Ha pasado el tiempo: vuelve a entrar con tu alias."
+          ? "Ha pasado el tiempo: entras otra vez con tu alias."
           : hasta === null
             ? "No puedes volver a entrar en esta sala."
             : textoExpulsion(hasta, ahora).replace("Un administrador te ha sacado de esta sala. ", "")}
       </p>
-      {acabada && (
-        <button type="button" onClick={onReintentar} className={`${claseBotonPrincipal} w-full`}>
-          Volver a entrar
-        </button>
-      )}
       <Link href="/" className="text-suave underline underline-offset-4">
         Ir al inicio
       </Link>
