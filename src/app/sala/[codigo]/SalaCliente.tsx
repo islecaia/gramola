@@ -8,7 +8,7 @@ import { claseBotonPrincipal, claseInput } from "@/components/estilos";
 import { formatoDuracion, formatoMinutos } from "@/lib/formato";
 import ListaCola from "@/components/ListaCola";
 import Miniatura from "@/components/Miniatura";
-import { BLOQUE_POR_DEFECTO, ordenarPorBloques, rotacionTrasMoverGrupos, turnoActual } from "@/lib/estilos";
+import { BLOQUE_POR_DEFECTO, ordenarPorBloques, turnoActual } from "@/lib/estilos";
 import { puede } from "@/lib/permisos";
 import { borrarSesion, guardarSesion, leerAliasRecordado, leerSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
@@ -250,16 +250,17 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
     }
   }
 
-  /** Arrastrar grupos de estilo: cambia el orden de rotación (FR-026), como en «Gestionar sala → Estilos». */
-  async function moverGrupos(ordenVisible: string[]) {
-    if (!estilos) return;
-    const nueva = rotacionTrasMoverGrupos(estilos, ordenVisible, turno?.estiloId ?? null);
+  /**
+   * Arrastrar grupos de estilo (FR-026): se guarda la cola entera en el orden nuevo. Como tras un bloque suena
+   * el estilo de la siguiente canción de la cola (FR-028), mover sus canciones es mover el grupo.
+   */
+  async function moverGrupos(orden: string[]) {
     setAviso("");
     try {
-      const res = await fetch(`/api/salas/${sala.codigo}/estilos`, {
+      const res = await fetch(`/api/salas/${sala.codigo}/cola`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, estilos: nueva.map((e) => ({ id: e.id, nombre: e.nombre })) }),
+        body: JSON.stringify({ token, orden }),
       });
       if (res.ok) return;
       const datos = await res.json().catch(() => ({}));
@@ -267,6 +268,8 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
       else setAviso(datos.error ?? "No se pudo mover el grupo.");
     } catch {
       setAviso("No hay conexión: el orden de los grupos no ha cambiado.");
+    } finally {
+      recargar();
     }
   }
 
@@ -414,6 +417,7 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
                 agrupada={bloques !== null}
                 estilos={estilos ?? []}
                 turno={turno}
+                tamanoBloque={tamanoBloque}
                 yo={yo}
                 puedeQuitarTodas={puedeQuitarTodas}
                 reordenando={reordenando}

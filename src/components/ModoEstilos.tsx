@@ -35,7 +35,7 @@ interface Props {
 
 /**
  * HU9: «Modo por estilos» (pantalla 6 del diseño). Activar el modo (FR-024), canciones por bloque (FR-027)
- * y lista y orden de rotación de los estilos (FR-026). Un invitado lo ve pero no lo cambia.
+ * y lista de estilos de la sala (FR-026). Un invitado lo ve pero no lo cambia.
  */
 export default function ModoEstilos({ codigo, token, yo, ajustes, estilos, enCola, bloques, onAviso, onError }: Props) {
   const [guardando, setGuardando] = useState(false);
@@ -73,12 +73,6 @@ export default function ModoEstilos({ codigo, token, yo, ajustes, estilos, enCol
     }
   }
 
-  function mover(i: number, paso: -1 | 1) {
-    const copia = [...lista];
-    [copia[i], copia[i + paso]] = [copia[i + paso], copia[i]];
-    setBorrador(copia);
-  }
-
   function anadir(e: React.FormEvent) {
     e.preventDefault();
     const nombre = nuevo.replace(/\s+/g, " ").trim();
@@ -87,7 +81,7 @@ export default function ModoEstilos({ codigo, token, yo, ajustes, estilos, enCol
       onAviso(`«${nombre}» ya está en la lista.`);
       return;
     }
-    // Los nuevos van antes de «Otros», que suele cerrar la rotación.
+    // Los nuevos van antes de «Otros», que cierra la lista.
     const iOtros = lista.findIndex((x) => normalizarNombre(x.nombre) === normalizarNombre(ESTILO_OTROS));
     const copia = [...lista];
     copia.splice(iOtros === -1 ? copia.length : iOtros, 0, { id: null, nombre });
@@ -111,7 +105,7 @@ export default function ModoEstilos({ codigo, token, yo, ajustes, estilos, enCol
         <div className="flex items-center justify-between gap-3 border-b border-borde/60 py-3">
           <div>
             <p className="font-semibold">Agrupar por estilo</p>
-            <p className="text-[13px] text-tenue">Suenan en bloques que van rotando</p>
+            <p className="text-[13px] text-tenue">Suenan en bloques, por orden de llegada</p>
           </div>
           {puedeCambiar ? (
             <button
@@ -166,8 +160,10 @@ export default function ModoEstilos({ codigo, token, yo, ajustes, estilos, enCol
 
       <section className="flex flex-col gap-2">
         <div className="flex flex-col gap-0.5">
-          <h3 className="font-display text-base font-bold">Orden de rotación</h3>
-          {puedeCambiar && <span className="text-[13px] text-tenue">Usa las flechas para reordenar.</span>}
+          <h3 className="font-display text-base font-bold">Estilos de la sala</h3>
+          <span className="text-[13px] text-tenue">
+            Tras cada bloque suena el estilo de la siguiente canción de la cola. Para cambiar el orden, arrastra los grupos en la cola.
+          </span>
         </div>
         <ol className="flex flex-col gap-2">
           {lista.map((e, i) => {
@@ -187,28 +183,6 @@ export default function ModoEstilos({ codigo, token, yo, ajustes, estilos, enCol
                 </span>
                 {puedeCambiar && (
                   <>
-                    <button
-                      type="button"
-                      aria-label={`Subir ${e.nombre}`}
-                      disabled={i === 0}
-                      onClick={() => mover(i, -1)}
-                      className="flex size-11 shrink-0 items-center justify-center rounded-xl text-suave disabled:opacity-30"
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                        <path d="m6 15 6-6 6 6" />
-                      </svg>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Bajar ${e.nombre}`}
-                      disabled={i === lista.length - 1}
-                      onClick={() => mover(i, 1)}
-                      className="flex size-11 shrink-0 items-center justify-center rounded-xl text-suave disabled:opacity-30"
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                        <path d="m6 9 6 6 6-6" />
-                      </svg>
-                    </button>
                     <button
                       type="button"
                       aria-label={esOtros ? "«Otros» no se puede quitar" : `Quitar ${e.nombre}`}
@@ -276,26 +250,19 @@ export default function ModoEstilos({ codigo, token, yo, ajustes, estilos, enCol
   );
 }
 
-/** «Así sonará»: la primera vuelta de bloques que va a sonar y los estilos que se saltan por estar vacíos. */
+/** «Así sonará»: los próximos bloques, en el orden en que van a sonar (el mismo cálculo que la cola). */
 function AsiSonara({ bloques, estilos }: { bloques: Bloque<unknown>[]; estilos: Estilo[] }) {
-  const vuelta: Bloque<unknown>[] = [];
-  const vistos = new Set<string>();
-  for (const b of bloques) {
-    if (vistos.has(b.estiloId)) break;
-    vistos.add(b.estiloId);
-    vuelta.push(b);
-  }
-  const vuelveA = bloques.length > vuelta.length ? estilos.find((e) => e.id === bloques[vuelta.length].estiloId) : undefined;
-  const vacios = estilos.filter((e) => !bloques.some((b) => b.estiloId === e.id));
+  const MAX = 6;
+  const proximos = bloques.slice(0, MAX);
 
   return (
     <section className="flex flex-col gap-3 rounded-[20px] bg-superficie p-4">
       <h3 className="text-[13px] font-semibold uppercase tracking-wider text-suave">Así sonará</h3>
-      {vuelta.length === 0 ? (
+      {proximos.length === 0 ? (
         <p className="text-sm text-tenue">La cola está vacía.</p>
       ) : (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-2 text-sm">
-          {vuelta.map((b, i) => {
+          {proximos.map((b, i) => {
             const estilo = estilos.find((e) => e.id === b.estiloId);
             const color = colorEstilo(estilo);
             return (
@@ -307,12 +274,7 @@ function AsiSonara({ bloques, estilos }: { bloques: Bloque<unknown>[]; estilos: 
               </span>
             );
           })}
-          {vuelveA && <span className="text-suave">→ vuelve a {vuelveA.nombre}</span>}
-        </p>
-      )}
-      {vacios.length > 0 && (
-        <p className="text-[13px] text-tenue">
-          {vacios.map((e) => `«${e.nombre}»`).join(", ")} {vacios.length === 1 ? "no tiene canciones y se salta" : "no tienen canciones y se saltan"}.
+          {bloques.length > MAX && <span className="text-suave">→ …</span>}
         </p>
       )}
     </section>

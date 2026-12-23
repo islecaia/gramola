@@ -146,22 +146,22 @@ Como anfitrión o administrador, quiero configurar las reglas de la sala, para a
 3. **Dado** que soy invitado, **Cuando** abro la sala, **Entonces** puedo ver las reglas pero no cambiarlas.
 4. **Dado** que introduzco un valor fuera de rango, **Cuando** guardo, **Entonces** se me indica el rango permitido.
 
-### Historia de Usuario 9 - Modo por estilos: bloques que van rotando (Prioridad: P2)
+### Historia de Usuario 9 - Modo por estilos: bloques por orden de llegada (Prioridad: P2)
 
-Como anfitrión, quiero agrupar las canciones por estilo musical y que suenen en bloques de N canciones por estilo, rotando entre estilos, para que la fiesta tenga variedad y no se quede atascada en un solo género.
+Como anfitrión, quiero agrupar las canciones por estilo musical y que suenen en bloques de N canciones por estilo, pasando de un estilo a otro según el orden de la cola, para que la fiesta tenga variedad y no se quede atascada en un solo género.
 
 **Por qué esta prioridad**: diferencia mucho la app y aporta valor en fiestas con gustos variados, pero la cola en orden de llegada (P1) funciona sin ella.
 
-**Test independiente**: con el modo activado y 5 canciones por bloque, añadir 15 canciones de 3 estilos mezcladas y comprobar que suenan 5 de pop, 5 de rock y 5 de latino, y que después vuelve a empezar por pop.
+**Test independiente**: con el modo activado y 5 canciones por bloque, añadir 15 canciones de 3 estilos mezcladas (la primera de latino, luego una de pop, luego una de rock…) y comprobar que suenan 5 de latino, 5 de pop y 5 de rock: cada bloque es del estilo de la siguiente canción de la cola.
 
 **Escenarios de aceptación**:
 1. **Dado** que el modo por estilos está activado, **Cuando** añado una canción, **Entonces** el sistema le asigna automáticamente uno de los estilos de la sala y me muestra cuál.
 1b. **Dado** que añadí una canción y el estilo asignado no corresponde, **Cuando** lo cambio por otro de la lista desde la cola, **Entonces** la canción pasa al bloque del estilo que elegí. Al añadir no se pregunta ni se muestra nada más: la canción entra directamente con el estilo detectado.
 1c. **Dado** que el sistema no logra identificar el estilo, **Cuando** añado la canción, **Entonces** se le asigna «Otros» y puedo cambiarlo.
-2. **Dado** que hay 15 canciones (pop, rock, latino) y el bloque es de 5, **Cuando** se reproduce la cola, **Entonces** suenan 5 de pop, luego 5 de rock, luego 5 de latino, en orden de llegada dentro de cada estilo.
-3. **Dado** que han sonado los bloques de todos los estilos, **Cuando** termina el último bloque, **Entonces** se vuelve a empezar por el primer estilo con las canciones que queden.
-4. **Dado** que a un estilo le quedan menos canciones que el tamaño del bloque, **Cuando** le toca su turno, **Entonces** suenan las que tenga y se pasa al siguiente estilo sin esperar.
-5. **Dado** que a un estilo no le quedan canciones, **Cuando** le tocaría su turno, **Entonces** se salta.
+2. **Dado** que hay 15 canciones (pop, rock, latino) y el bloque es de 5, **Cuando** se reproduce la cola, **Entonces** el primer bloque es del estilo de la primera canción de la cola, y dentro de cada bloque suenan en el orden de la cola.
+3. **Dado** que termina un bloque, **Cuando** toca la siguiente canción, **Entonces** suena el estilo de la siguiente canción de la cola que sea de otro estilo (si solo quedan canciones del mismo estilo, sigue con ellas).
+4. **Dado** que a un estilo le quedan menos canciones que el tamaño del bloque, **Cuando** le toca su turno, **Entonces** suenan las que tenga y se pasa a otro estilo sin esperar.
+5. **Dado** que un estilo de la sala no tiene canciones en la cola, **Cuando** se reproduce la cola, **Entonces** no aparece ni hace esperar.
 6. **Dado** que soy anfitrión o administrador, **Cuando** cambio el estilo de una canción de la cola, **Entonces** se recoloca en el bloque correspondiente.
 7. **Dado** que el modo por estilos está desactivado, **Cuando** se reproduce la cola, **Entonces** suena en orden de llegada sin agrupar (comportamiento por defecto).
 8. **Dado** que estoy en la sala, **Cuando** miro la cola con el modo activo, **Entonces** la veo agrupada por bloques con el nombre del estilo.
@@ -210,7 +210,7 @@ Como participante, quiero ver qué canciones han sonado ya en la sala, para reco
 - **FR-014**: El sistema DEBE permitir compartir el enlace de la sala (copiar y compartir nativo del dispositivo).
 - **FR-015**: El sistema DEBE distinguir tres roles: anfitrión, administrador e invitado.
 - **FR-016**: El anfitrión y los administradores DEBEN poder promover invitados a administradores; solo el anfitrión DEBE poder quitar permisos de administrador.
-- **FR-017**: Anfitrión y administradores DEBEN poder saltar la canción actual, quitar canciones, reordenar la cola, pausar/reanudar y cambiar ajustes. Reordenar es arrastrar: en el ordenador, mantener pulsado y mover; en el móvil, arrastrar desde el asa de cada fila; también con teclado. Con el modo por estilos, cada canción se mueve dentro de su estilo y los grupos de estilo se arrastran desde la propia cola (cambia el orden de rotación, FR-026).
+- **FR-017**: Anfitrión y administradores DEBEN poder saltar la canción actual, quitar canciones, reordenar la cola, pausar/reanudar y cambiar ajustes. Reordenar es arrastrar: en el ordenador, mantener pulsado y mover; en el móvil, arrastrar desde el asa de cada fila; también con teclado. Con el modo por estilos, cada canción se mueve dentro de su estilo y los grupos de estilo se arrastran desde la propia cola (mueve sus canciones en la cola, FR-026).
 - **FR-018**: Un invitado DEBE poder quitar de la cola solo las canciones que añadió él.
 - **FR-019**: El sistema DEBE mostrar la lista de participantes conectados con su rol.
 - **FR-020**: El sistema NO DEBE pedir ni guardar datos personales reales (solo alias).
@@ -220,9 +220,9 @@ Como participante, quiero ver qué canciones han sonado ya en la sala, para reco
 - **FR-025**: Con el modo activo, el sistema DEBE asignar automáticamente a cada canción uno de los estilos de la sala al añadirla, sin que el usuario tenga que elegirlo.
 - **FR-025b**: La canción DEBE entrar en la cola directamente con el estilo asignado, sin pedir confirmación; quien la añadió DEBE poder corregirlo después desde la cola, mientras espera. Si no se puede identificar, el sistema DEBE asignar «Otros».
 - **FR-025c**: El sistema DEBE acertar el estilo en al menos el 80% de las canciones (ver SC-006).
-- **FR-026**: Anfitrión y administradores DEBEN poder definir la lista de estilos de la sala y su orden de rotación (por defecto: Pop, Rock, Latino, Electrónica, Otros), en los ajustes o moviendo los grupos directamente en la cola.
+- **FR-026**: Anfitrión y administradores DEBEN poder definir la lista de estilos de la sala (por defecto: Pop, Rock, Latino, Electrónica, Otros) en los ajustes, y cambiar el orden en que suenan los grupos arrastrándolos en la cola (se mueven sus canciones).
 - **FR-027**: Anfitrión y administradores DEBEN poder fijar el número de canciones por bloque, entre 1 y 20 (5 por defecto).
-- **FR-028**: Con el modo activo, el sistema DEBE reproducir bloques de N canciones de cada estilo en el orden de rotación, en orden de llegada dentro de cada estilo, saltando estilos vacíos y volviendo al primero tras el último.
+- **FR-028**: Con el modo activo, el sistema DEBE reproducir bloques de hasta N canciones del mismo estilo, en el orden de la cola dentro de cada estilo. El primer bloque es del estilo de la primera canción de la cola; tras cada bloque, suena el estilo de la siguiente canción de la cola que sea de otro estilo (si solo quedan del mismo, sigue con ellas). (Cambio del 23/12: antes seguía un orden de rotación fijo de la sala.)
 - **FR-029**: Anfitrión y administradores DEBEN poder cambiar el estilo de una canción de la cola.
 - **FR-030**: El sistema DEBE mostrar a todos los participantes la lista de canciones que ya sonaron o se saltaron en la sala, de la más reciente a la más antigua, con título, quién la puso, la hora y si se saltó.
 - **FR-023**: El anfitrión DEBE poder cerrar la sala; el sistema DEBE cerrarla automáticamente tras 5 días sin actividad.
@@ -233,7 +233,7 @@ Como participante, quiero ver qué canciones han sonado ya en la sala, para reco
 - **Participante**: persona en una sala. Alias, rol (anfitrión/administrador/invitado), conectado o no.
 - **Canción en cola**: vídeo de YouTube pedido en una sala. Identificador del vídeo, título, canal, duración, miniatura, estilo (si el modo está activo), quién la añadió, cuándo, posición, estado (en cola / sonando / sonada / saltada).
 - **Historial de reproducción**: canciones que ya sonaron en la sala y cuándo, usado para aplicar el bloqueo.
-- **Estilo**: categoría musical definida en la sala (nombre, posición en la rotación).
+- **Estilo**: categoría musical definida en la sala (nombre, posición en la lista de la sala, que da su color).
 - **Ajustes de sala**: tipo y tiempo de bloqueo tras sonar; modo por estilos activado o no; canciones por bloque; lista y orden de estilos.
 
 ## Criterios de éxito *(obligatorio)*

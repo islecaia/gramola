@@ -22,7 +22,7 @@ interface FilaCola {
   participants: { alias: string } | null;
 }
 
-// El mismo número de canciones que mira el servidor para saber por dónde va la rotación de estilos.
+// El mismo número de canciones que mira el servidor para saber cómo va el bloque de estilo en curso.
 const LIMITE_HISTORIAL = RECIENTES_PARA_TURNO;
 
 interface FilaSonada {

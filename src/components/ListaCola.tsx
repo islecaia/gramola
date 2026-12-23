@@ -16,7 +16,7 @@ import {
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import Miniatura from "./Miniatura";
-import { colorEstilo, type Bloque, type Estilo, type Turno } from "@/lib/estilos";
+import { colaTrasMoverGrupos, colorEstilo, ordenarPorBloques, type Bloque, type Estilo, type Turno } from "@/lib/estilos";
 import { formatoDuracion } from "@/lib/formato";
 import { puedeCambiarEstilo } from "@/lib/permisos";
 import { vecinasAlSoltar } from "@/lib/reglas-cola";
@@ -60,8 +60,10 @@ interface Props {
   /** Con el modo por estilos (HU9 escenario 8): agrupada por bloques con el nombre del estilo. */
   agrupada: boolean;
   estilos: Estilo[];
-  /** Por dónde va la rotación: el grupo del estilo del turno no se arrastra (suena o acaba de sonar). */
+  /** Cómo va el bloque en curso: si está a medias, su grupo va primero y no se arrastra (sigue al que suena). */
   turno: Turno | null;
+  /** Canciones por bloque (FR-027), para enseñar al momento cómo quedan los grupos al soltar. */
+  tamanoBloque: number;
   yo: Participante;
   puedeQuitarTodas: boolean;
   /** FR-017: anfitrión y admins pueden arrastrar siempre (con 2 canciones o más). */
@@ -69,17 +71,17 @@ interface Props {
   onQuitar: (c: CancionCola) => void;
   onCambiarEstilo: (c: CancionCola, estiloId: string) => void;
   onColocar: (c: CancionCola, vecinas: { despuesDe: string | null; antesDe: string | null }) => void;
-  /** Nuevo orden de los grupos que se pueden mover (ids de estilo), tal como han quedado. */
-  onMoverGrupos: (ordenVisible: string[]) => void;
+  /** Toda la cola (ids) en el orden nuevo tras mover un grupo. */
+  onMoverGrupos: (orden: string[]) => void;
 }
 
 /**
  * «A continuación»: la cola en el orden en que va a sonar. Con el modo por estilos, agrupada por bloques y con
  * un selector para cambiar el estilo (FR-025b, FR-029). Anfitrión y admins arrastran siempre las canciones (dentro de su
- * bloque) y los grupos de estilo por su cabecera (cambia el orden de rotación, FR-026). También con teclado.
+ * bloque) y los grupos de estilo por su cabecera (mueve sus canciones en la cola, FR-026). También con teclado.
  */
 export default function ListaCola(props: Props) {
-  const { bloques: bloquesProps, agrupada, estilos, turno, reordenando, onColocar, onMoverGrupos } = props;
+  const { bloques: bloquesProps, agrupada, estilos, turno, tamanoBloque, reordenando, onColocar, onMoverGrupos } = props;
   // Lo soltado se enseña al momento, hasta que llega la cola nueva por Realtime (entonces cambia la clave).
   const clave = bloquesProps.map((b) => `${b.estiloId}:${b.canciones.map((c) => c.id).join(",")}`).join("|");
   const [optimista, setOptimista] = useState<{ base: string; bloques: Bloque<CancionCola>[] } | null>(null);
@@ -93,14 +95,16 @@ export default function ListaCola(props: Props) {
     useSensor(TecladoArrastre, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  // Los grupos que se pueden arrastrar: la primera aparición de cada estilo, salvo el del turno.
+  // Los grupos que se pueden arrastrar: la primera aparición de cada estilo, salvo el bloque a medias del turno,
+  // que va primero porque sigue a la canción que suena.
+  const fijoDelante = Boolean(turno?.enBloque && bloques[0]?.estiloId === turno.estiloId);
   const grupos: { indice: number; estiloId: string }[] = [];
   if (agrupada) {
     const vistos = new Set<string>();
     bloques.forEach((b, indice) => {
       if (vistos.has(b.estiloId)) return;
       vistos.add(b.estiloId);
-      if (b.estiloId !== turno?.estiloId) grupos.push({ indice, estiloId: b.estiloId });
+      if (!(fijoDelante && indice === 0)) grupos.push({ indice, estiloId: b.estiloId });
     });
   }
   const esGrupo = new Map(grupos.map((g) => [g.indice, g.estiloId]));
@@ -131,13 +135,12 @@ export default function ListaCola(props: Props) {
 
     if (a.startsWith(GRUPO) && o.startsWith(GRUPO)) {
       const ids = grupos.map((g) => g.estiloId);
-      const nuevo = arrayMove(ids, ids.indexOf(a.slice(2)), ids.indexOf(o.slice(2)));
-      // Se reordenan los bloques a la vista; el orden real lo calcula la rotación nueva al llegar.
-      const porEstilo = new Map(grupos.map((g) => [g.estiloId, bloques[g.indice]]));
-      const fijos = bloques.filter((_, i) => !esGrupo.has(i));
-      const inicio = turno?.enBloque && fijos[0]?.estiloId === turno.estiloId ? [fijos.shift()!] : [];
-      setOptimista({ base: clave, bloques: [...inicio, ...nuevo.map((id) => porEstilo.get(id)!), ...fijos] });
-      onMoverGrupos(nuevo);
+      const indices = grupos.map((g) => g.indice);
+      const nuevo = arrayMove(indices, ids.indexOf(a.slice(2)), ids.indexOf(o.slice(2)));
+      // Se mueven las canciones de esos grupos en la cola; se enseña al momento cómo quedará.
+      const cola = colaTrasMoverGrupos(bloques, nuevo, fijoDelante);
+      setOptimista({ base: clave, bloques: ordenarPorBloques(cola, estilos, tamanoBloque, turno) });
+      onMoverGrupos(cola.map((c) => c.id));
       return;
     }
 

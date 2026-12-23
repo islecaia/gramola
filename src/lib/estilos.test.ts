@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   MENSAJE_RANGO_BLOQUE,
   estiloReserva,
-  rotacionTrasMoverGrupos,
+  colaTrasMoverGrupos,
   ordenDeReproduccion,
   ordenarPorBloques,
   turnoActual,
   validarListaEstilos,
   validarTamanoBloque,
   type Estilo,
+  type Turno,
 } from "./estilos";
 
 const ESTILOS: Estilo[] = [
@@ -27,29 +28,29 @@ function cola(...ids: string[]) {
 const ids = (lista: { id: string }[]) => lista.map((c) => c.id);
 
 describe("ordenarPorBloques (FR-028)", () => {
-  it("test independiente de HU9: 15 canciones mezcladas, bloques de 5 → 5 pop, 5 rock, 5 latino", () => {
+  it("test independiente de HU9: 15 canciones mezcladas, bloques de 5 → un bloque por estilo, en el orden en que llegaron", () => {
     const mezcla = cola("l1", "p1", "r1", "p2", "l2", "r2", "p3", "r3", "l3", "p4", "r4", "l4", "p5", "l5", "r5");
     const bloques = ordenarPorBloques(mezcla, ESTILOS, 5, null);
     expect(bloques.map((b) => [b.estiloId, ids(b.canciones)])).toEqual([
+      ["lat", ["l1", "l2", "l3", "l4", "l5"]],
       ["pop", ["p1", "p2", "p3", "p4", "p5"]],
       ["rock", ["r1", "r2", "r3", "r4", "r5"]],
-      ["lat", ["l1", "l2", "l3", "l4", "l5"]],
     ]);
   });
 
-  it("escenario 3: tras el último estilo vuelve a empezar por el primero con las que quedan", () => {
+  it("escenario 3: tras un bloque pasa al estilo de la siguiente canción de la cola que sea de otro estilo", () => {
     const orden = ordenDeReproduccion(cola("p1", "p2", "p3", "r1", "l1", "l2"), ESTILOS, 2, null);
-    expect(ids(orden)).toEqual(["p1", "p2", "r1", "l1", "l2", "p3"]);
+    expect(ids(orden)).toEqual(["p1", "p2", "r1", "p3", "l1", "l2"]);
   });
 
-  it("escenario 4: si a un estilo le quedan menos que el bloque, suenan las que tenga y se pasa al siguiente", () => {
+  it("escenario 4: si a un estilo le quedan menos que el bloque, suenan las que tenga y se pasa a otro", () => {
     const bloques = ordenarPorBloques(cola("p1", "r1", "r2", "r3"), ESTILOS, 3, null);
     expect(bloques.map((b) => ids(b.canciones))).toEqual([["p1"], ["r1", "r2", "r3"]]);
   });
 
-  it("escenario 5: los estilos sin canciones se saltan", () => {
+  it("escenario 5: los estilos sin canciones no aparecen", () => {
     const bloques = ordenarPorBloques(cola("e1", "p1"), ESTILOS, 5, null);
-    expect(bloques.map((b) => b.estiloId)).toEqual(["pop", "elec"]);
+    expect(bloques.map((b) => b.estiloId)).toEqual(["elec", "pop"]);
   });
 
   it("si solo queda un estilo, sus bloques van seguidos", () => {
@@ -60,37 +61,41 @@ describe("ordenarPorBloques (FR-028)", () => {
     ]);
   });
 
-  it("las canciones sin estilo o con un estilo borrado van a «Otros»", () => {
+  it("las canciones sin estilo o con un estilo borrado cuentan como «Otros»", () => {
     const sueltas = [{ id: "x", estiloId: null }, { id: "y", estiloId: "borrado" }, ...cola("p1")];
     const bloques = ordenarPorBloques(sueltas, ESTILOS, 5, null);
     expect(bloques.map((b) => [b.estiloId, ids(b.canciones)])).toEqual([
-      ["pop", ["p1"]],
       ["otros", ["x", "y"]],
+      ["pop", ["p1"]],
     ]);
   });
 
-  it("respeta el orden de rotación de la sala, no el de la lista", () => {
+  it("el orden de la lista de estilos de la sala no cambia lo que suena", () => {
     const alReves = ESTILOS.map((e, i) => ({ ...e, posicion: ESTILOS.length - 1 - i }));
-    expect(ids(ordenDeReproduccion(cola("p1", "r1", "o1"), alReves, 5, null))).toEqual(["o1", "r1", "p1"]);
+    expect(ids(ordenDeReproduccion(cola("p1", "r1", "o1"), alReves, 5, null))).toEqual(["p1", "r1", "o1"]);
   });
 
-  it("con un bloque a medias, primero lo completa y sigue por el estilo siguiente", () => {
+  it("con un bloque a medias, primero lo completa y sigue por la siguiente de otro estilo", () => {
     const orden = ordenDeReproduccion(cola("p1", "p2", "p3", "r1", "l1"), ESTILOS, 3, { estiloId: "pop", enBloque: 2 });
-    expect(ids(orden)).toEqual(["p1", "r1", "l1", "p2", "p3"]);
+    expect(ids(orden)).toEqual(["p1", "r1", "p2", "p3", "l1"]);
   });
 
-  it("con el bloque completo, empieza por el estilo siguiente", () => {
-    const orden = ordenDeReproduccion(cola("p1", "r1", "l1"), ESTILOS, 3, { estiloId: "rock", enBloque: 0 });
-    expect(ids(orden)).toEqual(["l1", "p1", "r1"]);
+  it("con el bloque completo, empieza por la primera de otro estilo", () => {
+    const orden = ordenDeReproduccion(cola("r1", "p1", "l1"), ESTILOS, 3, { estiloId: "rock", enBloque: 0 });
+    expect(ids(orden)).toEqual(["p1", "r1", "l1"]);
   });
 
-  it("si el bloque a medias ya no tiene canciones, pasa al siguiente", () => {
+  it("con el bloque completo y solo canciones de ese estilo, sigue con ellas", () => {
+    expect(ids(ordenDeReproduccion(cola("r1", "r2"), ESTILOS, 3, { estiloId: "rock", enBloque: 0 }))).toEqual(["r1", "r2"]);
+  });
+
+  it("si el bloque a medias ya no tiene canciones, pasa a la siguiente de otro estilo", () => {
     const orden = ordenDeReproduccion(cola("r1", "l1"), ESTILOS, 3, { estiloId: "pop", enBloque: 1 });
     expect(ids(orden)).toEqual(["r1", "l1"]);
   });
 
-  it("si el estilo del turno ya no existe, empieza por el primero", () => {
-    expect(ids(ordenDeReproduccion(cola("r1", "p1"), ESTILOS, 3, { estiloId: "borrado", enBloque: 1 }))).toEqual(["p1", "r1"]);
+  it("si el estilo del turno ya no existe, empieza por la primera de la cola", () => {
+    expect(ids(ordenDeReproduccion(cola("r1", "p1"), ESTILOS, 3, { estiloId: "borrado", enBloque: 1 }))).toEqual(["r1", "p1"]);
   });
 
   it("cola vacía, sin bloques", () => expect(ordenarPorBloques([], ESTILOS, 5, null)).toEqual([]));
@@ -114,7 +119,7 @@ describe("turnoActual", () => {
     expect(turnoActual([...cola("p2"), { estiloId: null }, ...cola("p1")], ESTILOS, 5)).toEqual({ estiloId: "pop", enBloque: 1 });
   });
 
-  it("simulación: con 15 canciones y bloques de 5 suena pop, rock, latino y vuelve a pop", () => {
+  it("simulación: con 16 canciones y bloques de 5 suena latino, pop, rock (por orden de llegada) y vuelve a pop", () => {
     let pendientes = cola("l1", "p1", "r1", "p2", "l2", "r2", "p3", "r3", "l3", "p4", "r4", "l4", "p5", "l5", "r5", "p6");
     const sonadas: { id: string; estiloId: string | null }[] = [];
     while (pendientes.length) {
@@ -124,7 +129,7 @@ describe("turnoActual", () => {
       pendientes = pendientes.filter((c) => c !== siguiente);
     }
     expect(ids([...sonadas].reverse())).toEqual([
-      "p1", "p2", "p3", "p4", "p5", "r1", "r2", "r3", "r4", "r5", "l1", "l2", "l3", "l4", "l5", "p6",
+      "l1", "l2", "l3", "l4", "l5", "p1", "p2", "p3", "p4", "p5", "r1", "r2", "r3", "r4", "r5", "p6",
     ]);
   });
 });
@@ -166,27 +171,25 @@ describe("estiloReserva", () => {
   it("o el último si no hay «Otros»", () => expect(estiloReserva(ESTILOS.slice(0, 3))?.id).toBe("lat"));
 });
 
-describe("rotacionTrasMoverGrupos (arrastrar grupos en la cola)", () => {
-  const ids = (l: Estilo[]) => l.map((e) => e.id);
-  it("sin turno, la rotación es el orden visible y después los vacíos", () => {
-    expect(ids(rotacionTrasMoverGrupos(ESTILOS, ["rock", "pop", "elec"], null))).toEqual(["rock", "pop", "elec", "lat", "otros"]);
+describe("colaTrasMoverGrupos (arrastrar grupos en la cola)", () => {
+  const c = cola("p1", "r1", "l1", "p2", "e1", "r2", "p3");
+  const estilosDe = (lista: { estiloId: string | null }[], turno: Turno | null) =>
+    ordenarPorBloques(lista, ESTILOS, 2, turno).map((b) => b.estiloId);
+
+  it("guardando la cola nueva, los grupos salen en el orden soltado", () => {
+    const bloques = ordenarPorBloques(c, ESTILOS, 2, null);
+    expect(bloques.map((b) => b.estiloId)).toEqual(["pop", "rock", "lat", "elec", "pop"]);
+    // Se arrastra Electrónica (índice 3) al principio.
+    const nueva = colaTrasMoverGrupos(bloques, [3, 0, 1, 2], false);
+    expect(ids(nueva)).toEqual(["e1", "p1", "p2", "r1", "r2", "l1", "p3"]);
+    expect(estilosDe(nueva, null)).toEqual(["elec", "pop", "rock", "lat", "pop"]);
   });
-  it("con turno, su estilo va detrás de los movidos para que la cola empiece por el primero", () => {
-    expect(ids(rotacionTrasMoverGrupos(ESTILOS, ["elec", "pop"], "rock"))).toEqual(["elec", "pop", "rock", "lat", "otros"]);
+
+  it("el bloque a medias del turno se queda delante", () => {
+    const turno = { estiloId: "rock", enBloque: 1 };
+    const bloques = ordenarPorBloques(c, ESTILOS, 2, turno);
+    expect(bloques.map((b) => b.estiloId)).toEqual(["rock", "pop", "lat", "elec", "rock", "pop"]);
+    const nueva = colaTrasMoverGrupos(bloques, [2, 1, 3], true);
+    expect(estilosDe(nueva, turno).slice(0, 4)).toEqual(["rock", "lat", "pop", "elec"]);
   });
-  it("lo que se ve en la cola es lo que se soltó", () => {
-    const c = cola("p1", "r1", "l1", "e1", "r2");
-    for (const [visible, turno] of [
-      [["lat", "elec", "pop"], { estiloId: "rock", enBloque: 1 }],
-      [["elec", "lat", "pop", "rock"], { estiloId: "rock", enBloque: 0 }],
-      [["rock", "elec", "pop", "lat"], null],
-    ] as const) {
-      const rotacion = rotacionTrasMoverGrupos(ESTILOS, visible, turno?.estiloId ?? null);
-      const bloques = ordenarPorBloques(c, rotacion, 1, turno).map((b) => b.estiloId);
-      const sinTurno = turno?.enBloque ? bloques.slice(1) : bloques;
-      expect(sinTurno.slice(0, visible.length)).toEqual(visible);
-    }
-  });
-  it("renumera las posiciones", () =>
-    expect(rotacionTrasMoverGrupos(ESTILOS, ["rock"], null).map((e) => e.posicion)).toEqual([0, 1, 2, 3, 4]));
 });

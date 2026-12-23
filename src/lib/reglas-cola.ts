@@ -60,3 +60,17 @@ export function posicionEntre(despuesDe: number | null, antesDe: number | null):
   if (antesDe !== null) return antesDe - 1;
   return null;
 }
+
+/**
+ * Reordenar toda la cola (arrastrar un grupo de estilo, FR-026). `orden`: los ids en el orden nuevo; `actuales`: las
+ * que esperan ahora, con su position. Si no son exactamente las mismas canciones (alguien añadió, quitó o empezó
+ * a sonar una), null: la cola ha cambiado. Si coinciden, las position nuevas reutilizan las de ahora, de menor a mayor,
+ * así las canciones que se añadan después siguen yendo al final.
+ */
+export function posicionesReordenadas(orden: unknown, actuales: readonly { id: string; position: number }[]): Map<string, number> | null {
+  if (!Array.isArray(orden) || orden.length !== actuales.length) return null;
+  const ids = new Set(actuales.map((c) => c.id));
+  if (new Set(orden).size !== orden.length || !orden.every((id) => typeof id === "string" && ids.has(id))) return null;
+  const posiciones = actuales.map((c) => c.position).sort((a, b) => a - b);
+  return new Map((orden as string[]).map((id, i) => [id, posiciones[i]]));
+}

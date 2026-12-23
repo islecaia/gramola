@@ -32,17 +32,19 @@ export async function leerModoEstilos(db: SupabaseClient, salaId: string): Promi
  * o, con el modo por estilos, la primera del siguiente bloque (FR-028). null si la cola está vacía.
  */
 export async function primeraEnCola(db: SupabaseClient, salaId: string): Promise<string | null> {
-  const modo = await leerModoEstilos(db, salaId);
-  const { data: cola } = await db
-    .from("queue_items")
-    .select("id, style_id")
-    .eq("room_id", salaId)
-    .eq("status", "queued")
-    .order("position");
-  if (!cola?.length) return null;
-  if (!modo.activo || modo.estilos.length === 0) return cola[0].id;
+  return (await ordenEnCola(db, salaId))[0] ?? null;
+}
 
-  // Por dónde va la rotación: la que suena (si hay) y luego las terminadas, de la más reciente a la más antigua.
+/** Los ids de las canciones que esperan, en el orden en que van a sonar (el mismo que ve la interfaz). */
+export async function ordenEnCola(db: SupabaseClient, salaId: string): Promise<string[]> {
+  const [modo, { data: cola }] = await Promise.all([
+    leerModoEstilos(db, salaId),
+    db.from("queue_items").select("id, style_id").eq("room_id", salaId).eq("status", "queued").order("position"),
+  ]);
+  if (!cola?.length) return [];
+  if (!modo.activo || modo.estilos.length === 0) return cola.map((f) => f.id as string);
+
+  // Cómo va el bloque en curso: la que suena (si hay) y luego las terminadas, de la más reciente a la más antigua.
   // Es el mismo dato que ve la interfaz (useCola), así la cola agrupada que se ve es la que suena.
   const [{ data: sonando }, { data: terminadas }] = await Promise.all([
     db.from("queue_items").select("style_id").eq("room_id", salaId).eq("status", "playing"),
@@ -63,7 +65,7 @@ export async function primeraEnCola(db: SupabaseClient, salaId: string): Promise
     modo.tamanoBloque,
     turno,
   );
-  return orden[0]?.id ?? null;
+  return orden.map((c) => c.id);
 }
 
 /** Como mucho, cuántas canciones sin estilo se clasifican al activar el modo (iTunes admite ~20 por minuto). */

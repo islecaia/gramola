@@ -12,7 +12,7 @@ export const BLOQUE_MIN = 1;
 export const BLOQUE_MAX = 20;
 export const BLOQUE_POR_DEFECTO = 5;
 
-/** Cuántas canciones recientes se miran para saber por dónde va la rotación (las mismas que «Ya sonaron»). */
+/** Cuántas canciones recientes se miran para saber cómo va el bloque en curso (las mismas que «Ya sonaron»). */
 export const RECIENTES_PARA_TURNO = 50;
 
 /** Límites de la lista de estilos de una sala (FR-026). */
@@ -22,7 +22,7 @@ export const MAX_NOMBRE_ESTILO = 30;
 export interface Estilo {
   id: string;
   nombre: string;
-  /** Posición en la rotación (0 = el primero). */
+  /** Posición en la lista de estilos de la sala (0 = el primero). Solo ordena la lista y da el color. */
   posicion: number;
 }
 
@@ -31,10 +31,10 @@ export interface ConEstilo {
   estiloId: string | null;
 }
 
-/** En qué punto de la rotación está la sala: el estilo del bloque actual y cuántas de ese bloque ya sonaron. */
+/** Cómo va el bloque en curso: su estilo y cuántas de ese bloque ya sonaron. */
 export interface Turno {
   estiloId: string;
-  /** 0 = el bloque de ese estilo ya está completo y toca el siguiente estilo. */
+  /** 0 = el bloque de ese estilo ya está completo y toca otro estilo. */
   enBloque: number;
 }
 
@@ -57,7 +57,7 @@ export function ordenarEstilos(estilos: readonly Estilo[]): Estilo[] {
   return [...estilos].sort((a, b) => a.posicion - b.posicion);
 }
 
-/** El estilo «Otros» de la sala (o el último de la rotación si no estuviera). */
+/** El estilo «Otros» de la sala (o el último de la lista si no estuviera). */
 export function estiloReserva(estilos: readonly Estilo[]): Estilo | null {
   const orden = ordenarEstilos(estilos);
   return orden.find((e) => normalizarNombre(e.nombre) === normalizarNombre(ESTILO_OTROS)) ?? orden.at(-1) ?? null;
@@ -73,7 +73,7 @@ export function validarTamanoBloque(valor: unknown): number | null {
 export const MENSAJE_RANGO_BLOQUE = `Las canciones por bloque tienen que estar entre ${BLOQUE_MIN} y ${BLOQUE_MAX}.`;
 
 /**
- * FR-026: valida la lista de estilos que manda la interfaz (en el orden de rotación).
+ * FR-026: valida la lista de estilos que manda la interfaz (en su orden).
  * Cada estilo trae su id si ya existía. Devuelve la lista limpia o el motivo del error.
  */
 export function validarListaEstilos(
@@ -99,7 +99,7 @@ export function validarListaEstilos(
 }
 
 /**
- * Dónde está la rotación, mirando lo último que sonó (FR-028).
+ * Cómo va el bloque en curso, mirando lo último que sonó (FR-028).
  * `recientes`: la que suena (si hay) y luego las sonadas o saltadas, de la más reciente a la más antigua.
  * Las seguidas del mismo estilo forman el bloque en curso; una sin estilo (de antes de activar el modo) corta.
  */
@@ -115,10 +115,12 @@ export function turnoActual(recientes: readonly ConEstilo[], estilos: readonly E
 }
 
 /**
- * FR-028: ordena la cola en bloques de `tamanoBloque` canciones por estilo, en el orden de rotación,
- * en orden de llegada dentro de cada estilo, saltando estilos vacíos y volviendo al primero tras el último.
- * `cola` va en orden de llegada. Si hay `turno`, primero se completa el bloque en curso y se sigue por el estilo siguiente.
- * Las canciones sin estilo o con un estilo que ya no existe van a «Otros».
+ * FR-028: ordena la cola en bloques de `tamanoBloque` canciones del mismo estilo. `cola` va en el orden de la cola
+ * (de llegada, o como la hayan reordenado). El primer bloque es del estilo de la primera canción; al acabar un bloque
+ * (o si a su estilo no le quedan canciones) se pasa al estilo de la siguiente canción de la cola que sea de otro estilo.
+ * Si solo quedan canciones del mismo estilo, sigue con ellas. Dentro de cada bloque, en el orden de la cola.
+ * Si hay `turno`, primero se completa el bloque en curso. Las canciones sin estilo o con un estilo que ya no existe
+ * cuentan como «Otros».
  */
 export function ordenarPorBloques<T extends ConEstilo>(
   cola: readonly T[],
@@ -126,41 +128,33 @@ export function ordenarPorBloques<T extends ConEstilo>(
   tamanoBloque: number,
   turno: Turno | null,
 ): Bloque<T>[] {
-  const orden = ordenarEstilos(estilos);
-  if (orden.length === 0) return cola.length ? [{ estiloId: "", canciones: [...cola] }] : [];
+  if (estilos.length === 0) return cola.length ? [{ estiloId: "", canciones: [...cola] }] : [];
   const n = Math.max(1, Math.floor(tamanoBloque));
-  const reserva = estiloReserva(orden)!.id;
-
-  const pendientes = new Map<string, T[]>(orden.map((e) => [e.id, []]));
-  for (const c of cola) {
-    const lista = (c.estiloId && pendientes.get(c.estiloId)) || pendientes.get(reserva)!;
-    lista.push(c);
-  }
+  const reserva = estiloReserva(estilos)!.id;
+  const existe = new Set(estilos.map((e) => e.id));
+  const pendientes = cola.map((c) => ({ c, estilo: c.estiloId && existe.has(c.estiloId) ? c.estiloId : reserva }));
 
   const bloques: Bloque<T>[] = [];
-  let quedan = cola.length;
-  let i = 0;
-  const iTurno = turno ? orden.findIndex((e) => e.id === turno.estiloId) : -1;
-  if (turno && iTurno !== -1) {
-    const lista = pendientes.get(turno.estiloId)!;
-    if (turno.enBloque > 0 && lista.length > 0) {
-      // Escenario 4: si le quedan menos que el resto del bloque, suenan las que tenga y se pasa al siguiente.
-      const canciones = lista.splice(0, n - turno.enBloque);
-      bloques.push({ estiloId: turno.estiloId, canciones });
-      quedan -= canciones.length;
+  /** Saca de `pendientes` hasta `cuantas` canciones de un estilo, en orden, como un bloque. */
+  const sacar = (estilo: string, cuantas: number) => {
+    const canciones: T[] = [];
+    for (let i = 0; i < pendientes.length && canciones.length < cuantas; ) {
+      if (pendientes[i].estilo === estilo) canciones.push(pendientes.splice(i, 1)[0].c);
+      else i++;
     }
-    i = iTurno + 1;
-  }
+    if (canciones.length) bloques.push({ estiloId: estilo, canciones });
+  };
 
-  while (quedan > 0) {
-    const estilo = orden[i % orden.length];
-    const lista = pendientes.get(estilo.id)!;
-    if (lista.length > 0) {
-      const canciones = lista.splice(0, n);
-      bloques.push({ estiloId: estilo.id, canciones });
-      quedan -= canciones.length;
-    }
-    i++;
+  let ultimo: string | null = null;
+  if (turno && existe.has(turno.estiloId)) {
+    // Escenario 4: si le quedan menos que el resto del bloque, suenan las que tenga y se pasa a otro estilo.
+    if (turno.enBloque > 0) sacar(turno.estiloId, n - turno.enBloque);
+    ultimo = turno.estiloId;
+  }
+  while (pendientes.length > 0) {
+    const siguiente = pendientes.find((p) => p.estilo !== ultimo) ?? pendientes[0];
+    sacar(siguiente.estilo, n);
+    ultimo = siguiente.estilo;
   }
   return bloques;
 }
@@ -175,7 +169,7 @@ export function ordenDeReproduccion<T extends ConEstilo>(
   return ordenarPorBloques(cola, estilos, tamanoBloque, turno).flatMap((b) => b.canciones);
 }
 
-/** Colores de los estilos (pantalla 6 del diseño), por posición en la rotación. */
+/** Colores de los estilos (pantalla 6 del diseño), por posición en la lista de la sala. */
 const COLORES = ["#FF6B93", "#6B9BFF", "#FFB066", "#5FD39A", "#B48CFF", "#FFD166", "#5CD6E8", "#FF8A65"];
 const COLOR_OTROS = "#9A95A6";
 
@@ -186,20 +180,14 @@ export function colorEstilo(estilo: Estilo | undefined): string {
 }
 
 /**
- * Arrastrar un grupo de estilo en la cola (FR-026). `ordenVisible`: los estilos de los grupos que se pueden mover,
- * en el orden en que han quedado tras soltar. Devuelve la nueva rotación (con posiciones 0, 1, 2…) para que la cola
- * se vea en ese orden: como la cola empieza justo después del estilo del turno (FR-028), ese estilo va detrás de
- * los movidos, y después los estilos sin canciones, en su orden de antes.
+ * Arrastrar un grupo de estilo en la cola (FR-026). `bloques`: la cola tal como se ve; `grupos`: los índices de los
+ * bloques que se pueden mover, en el orden en que han quedado tras soltar. Devuelve la cola entera en el orden nuevo:
+ * un bloque a medias del turno (si lo hay) delante, luego los grupos movidos y después el resto, en su orden.
+ * Guardando ese orden en la cola, `ordenarPorBloques` vuelve a dar esos mismos grupos en ese orden.
  */
-export function rotacionTrasMoverGrupos(
-  estilos: readonly Estilo[],
-  ordenVisible: readonly string[],
-  estiloTurno: string | null,
-): Estilo[] {
-  const orden = ordenarEstilos(estilos);
-  const porId = new Map(orden.map((e) => [e.id, e]));
-  const ids = ordenVisible.filter((id) => porId.has(id) && id !== estiloTurno);
-  if (estiloTurno && porId.has(estiloTurno)) ids.push(estiloTurno);
-  for (const e of orden) if (!ids.includes(e.id)) ids.push(e.id);
-  return ids.map((id, posicion) => ({ ...porId.get(id)!, posicion }));
+export function colaTrasMoverGrupos<T>(bloques: readonly Bloque<T>[], grupos: readonly number[], fijoDelante: boolean): T[] {
+  const movidos = new Set(grupos);
+  const delante = fijoDelante && bloques.length > 0 && !movidos.has(0) ? [bloques[0]] : [];
+  const resto = bloques.filter((b, i) => !movidos.has(i) && !(delante.length && i === 0));
+  return [...delante, ...grupos.map((i) => bloques[i]), ...resto].flatMap((b) => b.canciones);
 }
