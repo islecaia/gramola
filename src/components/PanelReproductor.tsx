@@ -21,6 +21,9 @@ interface Props {
   proximas: CancionCola[];
   onCambio: () => void;
   onSesionCaducada: () => void;
+  /** FR-017: pasar a la siguiente canción (lo mismo que «Saltar canción»), junto al vídeo y en la pantalla grande. */
+  onSaltar?: () => void;
+  saltando?: boolean;
 }
 
 async function llamar(codigo: string, cuerpo: Record<string, unknown>) {
@@ -117,7 +120,18 @@ export default function PanelReproductor(props: Props) {
 }
 
 /** El vídeo de YouTube que reproduce la cola en orden (FR-008) y salta los que fallan (FR-009). */
-function Reproductor({ codigo, token, sonando, hayCola, proximas, onCambio, onSesionCaducada, dispositivo }: Props & { dispositivo: string }) {
+function Reproductor({
+  codigo,
+  token,
+  sonando,
+  hayCola,
+  proximas,
+  onCambio,
+  onSesionCaducada,
+  onSaltar,
+  saltando,
+  dispositivo,
+}: Props & { dispositivo: string }) {
   const contenedor = useRef<HTMLDivElement>(null);
   const escenario = useRef<HTMLDivElement>(null);
   const [grande, setGrande] = useState(false);
@@ -319,17 +333,33 @@ function Reproductor({ codigo, token, sonando, hayCola, proximas, onCambio, onSe
         <div ref={contenedor} className="size-full" />
         {grande && (
           <>
-            <button
-              type="button"
-              onClick={salirPantallaGrande}
-              aria-label="Salir de la pantalla grande"
-              className="absolute left-6 top-6 z-10 flex h-12 items-center gap-2 rounded-xl bg-black/70 px-4 text-base font-semibold"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+            <div className="absolute left-6 top-6 z-10 flex gap-2">
+              <button
+                type="button"
+                onClick={salirPantallaGrande}
+                aria-label="Salir de la pantalla grande"
+                className="flex h-12 items-center gap-2 rounded-xl bg-black/70 px-4 text-base font-semibold"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+                </svg>
+                Salir
+              </button>
+              {onSaltar && sonando && (
+                <button
+                  type="button"
+                  onClick={onSaltar}
+                  disabled={saltando}
+                  aria-label="Pasar a la siguiente canción"
+                  className="flex h-12 items-center gap-2 rounded-xl bg-black/70 px-4 text-base font-semibold disabled:opacity-60"
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M5 5.5v13a1 1 0 0 0 1.5.86L16 13.7V18a1 1 0 0 0 2 0V6a1 1 0 0 0-2 0v4.3L6.5 4.64A1 1 0 0 0 5 5.5Z" />
               </svg>
-              Salir
-            </button>
+                  {saltando ? "Pasando…" : "Siguiente"}
+                </button>
+              )}
+            </div>
             {sonando && <InfoSonando cancion={sonando} />}
           </>
         )}
@@ -368,16 +398,32 @@ function Reproductor({ codigo, token, sonando, hayCola, proximas, onCambio, onSe
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[13px] text-tenue">Este dispositivo es el reproductor de la sala.</p>
-        <button
-          type="button"
-          onClick={entrarPantallaGrande}
-          className="flex min-h-11 items-center gap-2 rounded-xl border border-borde px-4 text-base font-medium"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-          </svg>
-          Pantalla grande
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {onSaltar && sonando && (
+            <button
+              type="button"
+              onClick={onSaltar}
+              disabled={saltando}
+              aria-label="Pasar a la siguiente canción"
+              className="flex min-h-11 items-center gap-2 rounded-xl border border-borde px-4 text-base font-medium disabled:opacity-60"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M5 5.5v13a1 1 0 0 0 1.5.86L16 13.7V18a1 1 0 0 0 2 0V6a1 1 0 0 0-2 0v4.3L6.5 4.64A1 1 0 0 0 5 5.5Z" />
+                </svg>
+              {saltando ? "Pasando…" : "Siguiente"}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={entrarPantallaGrande}
+            className="flex min-h-11 items-center gap-2 rounded-xl border border-borde px-4 text-base font-medium"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            </svg>
+            Pantalla grande
+          </button>
+        </div>
       </div>
       {fallo && (
         <p role="alert" className="text-sm text-acento">

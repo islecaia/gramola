@@ -192,6 +192,10 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - La regla de bloqueo tras sonar se separa en una función pura, `calcularBloqueos` (`lib/bloqueo.ts`), que usan el servidor y la lista para apagar el botón con el motivo (`etiquetaBloqueo`), con lo que ya se tiene en el navegador (ajustes de la sala e historial).
 - Nueva acción `saltarBloqueo` (anfitrión y admins): con `saltarBloqueo: true`, el `POST /cola` deja pasar una canción bloqueada; a los invitados se les sigue respondiendo 409.
 
+## «Siguiente» junto al vídeo y en la pantalla grande (FR-017, 23/12)
+
+- `PanelReproductor` recibe `onSaltar` y `saltando` de la sala (la misma función que «Saltar canción»: `POST /reproductor` con `accion: "saltar"`, solo anfitrión y admins). Pinta «Siguiente» ⏭ al lado de «Pantalla grande» y, en la pantalla grande, al lado de «Salir».
+
 ## Orden de construcción (≈1 h al día)
 
 | # | Tarea | Historias | Días aprox. |

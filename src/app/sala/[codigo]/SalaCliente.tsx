@@ -490,6 +490,8 @@ function VistaSala({
               proximas={colaOrdenada.slice(0, 3)}
               onCambio={alCambiarReproductor}
               onSesionCaducada={onSesionCaducada}
+              onSaltar={puede(yo.rol, "saltar") ? saltar : undefined}
+              saltando={saltando}
             />
           )}
 
