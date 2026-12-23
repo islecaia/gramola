@@ -7,6 +7,7 @@ import {
   ordenarPorBloques,
   turnoActual,
   avisoEstiloNoAdmitido,
+  estilosQueSalenDeLaCola,
   validarListaEstilos,
   validarTamanoBloque,
   type Estilo,
@@ -207,5 +208,15 @@ describe("avisoEstiloNoAdmitido (FR-031)", () => {
   it("si se admite o no hay estilo, nada", () => {
     expect(avisoEstiloNoAdmitido({ id: "p", nombre: "Pop", posicion: 0 })).toBeNull();
     expect(avisoEstiloNoAdmitido(null)).toBeNull();
+  });
+});
+
+describe("estilosQueSalenDeLaCola (aviso antes de guardar, FR-031)", () => {
+  const lista = ESTILOS.map((e) => ({ id: e.id as string | null, nombre: e.nombre, excluido: e.id === "elec" || e.id === "rock" }));
+  it("avisa de los que se acaban de marcar y tienen canciones esperando", () =>
+    expect(estilosQueSalenDeLaCola(lista, ESTILOS, cola("e1", "p1"))).toEqual([{ id: "elec", nombre: "Electrónica" }]));
+  it("no avisa de los que ya estaban marcados", () => {
+    const yaMarcado = ESTILOS.map((e) => (e.id === "elec" ? { ...e, excluido: true } : e));
+    expect(estilosQueSalenDeLaCola(lista, yaMarcado, cola("e1"))).toEqual([]);
   });
 });

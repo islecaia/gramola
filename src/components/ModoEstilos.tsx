@@ -9,6 +9,7 @@ import {
   MAX_ESTILOS,
   MAX_NOMBRE_ESTILO,
   colorEstilo,
+  estilosQueSalenDeLaCola,
   normalizarNombre,
   validarListaEstilos,
   type Bloque,
@@ -47,10 +48,10 @@ export default function ModoEstilos({ codigo, token, yo, ajustes, estilos, enCol
   if (!ajustes || !estilos) return <p className="text-sm text-tenue">Cargando estilos…</p>;
 
   const lista = borrador ?? estilos.map((e) => ({ id: e.id as string | null, nombre: e.nombre, excluido: Boolean(e.excluido) }));
-  // FR-031: estilos que pasan a no admitidos al guardar y que tienen canciones esperando (saldrán de la cola).
-  const salenDeLaCola = lista.filter((e) => e.excluido && e.id && !estiloDe(e.id)?.excluido && enColaPorEstilo(e.id) > 0);
   const enColaPorEstilo = (id: string | null) => (id ? enCola.filter((c) => c.estiloId === id).length : 0);
   const estiloDe = (id: string | null) => estilos.find((e) => e.id === id);
+  // FR-031: estilos que pasan a no admitidos al guardar y que tienen canciones esperando (saldrán de la cola).
+  const salenDeLaCola = estilosQueSalenDeLaCola(lista, estilos, enCola);
 
   async function guardar(cambios: Record<string, unknown>, porDefecto: string) {
     setGuardando(true);

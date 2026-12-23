@@ -169,6 +169,22 @@ export function avisoEstiloNoAdmitido(estilo: Estilo | null | undefined): string
   return estilo?.excluido ? `En esta sala no se admite ${estilo.nombre}.` : null;
 }
 
+/**
+ * FR-031: de la lista que se va a guardar, los estilos que pasan a no admitidos y tienen canciones esperando
+ * (saldrán de la cola al guardar), para avisar antes.
+ */
+export function estilosQueSalenDeLaCola(
+  lista: readonly { id: string | null; nombre: string; excluido: boolean }[],
+  estilos: readonly Estilo[],
+  cola: readonly ConEstilo[],
+): { id: string; nombre: string }[] {
+  return lista.flatMap((e) =>
+    e.excluido && e.id && !estilos.find((x) => x.id === e.id)?.excluido && cola.some((c) => c.estiloId === e.id)
+      ? [{ id: e.id, nombre: e.nombre }]
+      : [],
+  );
+}
+
 /** La cola en el orden en que va a sonar, como lista plana. */
 export function ordenDeReproduccion<T extends ConEstilo>(
   cola: readonly T[],
