@@ -85,7 +85,7 @@ export function useParticipantes(salaId: string) {
   return { participantes, recargar: leer };
 }
 
-/** Estilos de la sala en su orden de rotación (HU9, FR-026), en directo. */
+/** Estilos de la sala en el orden de su lista (HU9, FR-026), en directo. */
 export function useEstilos(salaId: string) {
   const [estilos, setEstilos] = useState<Estilo[] | null>(null);
 

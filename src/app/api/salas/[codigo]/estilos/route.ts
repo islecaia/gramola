@@ -6,7 +6,7 @@ import { puede } from "@/lib/permisos";
 
 /**
  * HU9: ajustes del modo por estilos. Solo anfitrión y administradores (FR-024, FR-026, FR-027).
- * Cuerpo: { token, activo?: boolean, tamanoBloque?: 1–20, estilos?: [{ id?, nombre }] en el orden de rotación }.
+ * Cuerpo: { token, activo?: boolean, tamanoBloque?: 1–20, estilos?: [{ id?, nombre }] en el orden de la lista }.
  * Lo que no venga no se toca.
  */
 export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[codigo]/estilos">) {

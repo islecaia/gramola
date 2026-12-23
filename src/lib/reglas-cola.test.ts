@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { MENSAJE_RANGO_BLOQUEO, TEXTO_NO_ANADIBLE, motivoNoAnadible, posicionEntre, validarMinutosBloqueo, vecinasAlSoltar } from "./reglas-cola";
+import {
+  MENSAJE_RANGO_BLOQUEO,
+  TEXTO_NO_ANADIBLE,
+  motivoNoAnadible,
+  posicionEntre,
+  posicionesReordenadas,
+  validarMinutosBloqueo,
+  vecinasAlSoltar,
+} from "./reglas-cola";
 import { BLOQUEO_MIN_MAX, DURACION_MAXIMA_S } from "./tipos";
 
 describe("motivoNoAnadible (FR-021)", () => {
@@ -50,4 +58,25 @@ describe("posicionEntre", () => {
     expect(posicionEntre(null, 10)).toBe(9);
   });
   it("sin vecinas, nada", () => expect(posicionEntre(null, null)).toBeNull());
+});
+
+describe("posicionesReordenadas (arrastrar grupos)", () => {
+  const actuales = [
+    { id: "a", position: 10 },
+    { id: "b", position: 20 },
+    { id: "c", position: 35 },
+  ];
+  it("reparte las position de ahora en el orden nuevo", () => {
+    expect([...posicionesReordenadas(["c", "a", "b"], actuales)!]).toEqual([
+      ["c", 10],
+      ["a", 20],
+      ["b", 35],
+    ]);
+  });
+  it("si falta, sobra o se repite alguna, la cola ha cambiado", () => {
+    expect(posicionesReordenadas(["a", "b"], actuales)).toBeNull();
+    expect(posicionesReordenadas(["a", "b", "x"], actuales)).toBeNull();
+    expect(posicionesReordenadas(["a", "a", "b"], actuales)).toBeNull();
+    expect(posicionesReordenadas("a,b,c", actuales)).toBeNull();
+  });
 });

@@ -2,8 +2,9 @@ import { bloqueosTrasSonar, mensajeBloqueo } from "@/lib/bloqueo";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DUPLICADO, abrirSalaConSesion, error, marcarActividad } from "@/lib/api";
 import { detectarEstilo } from "@/lib/deteccion-estilo";
-import { leerModoEstilos } from "@/lib/modo-estilos";
-import { TEXTO_NO_ANADIBLE, motivoNoAnadible } from "@/lib/reglas-cola";
+import { leerModoEstilos, ordenEnCola } from "@/lib/modo-estilos";
+import { TEXTO_NO_ANADIBLE, motivoNoAnadible, posicionesReordenadas } from "@/lib/reglas-cola";
+import { puede } from "@/lib/permisos";
 import { ErrorYoutube, extraerIdYoutube, obtenerVideo } from "@/lib/youtube";
 
 /**
@@ -75,14 +76,34 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
   return Response.json({ id: cancion.id, titulo: video.titulo, estilo }, { status: 201 });
 }
 
-/** Posición (1, 2, 3…) de una canción entre las que esperan; null si está sonando. */
+/** Posición (1, 2, 3…) de una canción entre las que esperan, en el orden en que van a sonar; null si está sonando. */
 async function posicionEnCola(db: SupabaseClient, salaId: string, youtubeId: string) {
-  const { data } = await db
-    .from("queue_items")
-    .select("youtube_id")
-    .eq("room_id", salaId)
-    .eq("status", "queued")
-    .order("position");
-  const i = (data ?? []).findIndex((f) => f.youtube_id === youtubeId);
+  const [orden, { data }] = await Promise.all([
+    ordenEnCola(db, salaId),
+    db.from("queue_items").select("id").eq("room_id", salaId).eq("status", "queued").eq("youtube_id", youtubeId).maybeSingle(),
+  ]);
+  const i = data ? orden.indexOf(data.id as string) : -1;
   return i === -1 ? null : i + 1;
+}
+
+/**
+ * PATCH /cola: reordenar toda la cola (`{ token, orden: [ids] }`). Lo usa arrastrar un grupo de estilo (FR-026):
+ * con el modo por estilos, tras un bloque suena el estilo de la siguiente canción de la cola (FR-028), así que
+ * mover un grupo es mover sus canciones. Solo anfitrión y admins (FR-017).
+ */
+export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[codigo]/cola">) {
+  const abierta = await abrirSalaConSesion(request, (await ctx.params).codigo);
+  if (abierta instanceof Response) return abierta;
+  const { db, sala, cuerpo, yo } = abierta;
+  if (!puede(yo.rol, "reordenar")) return error("Solo el anfitrión o un admin pueden reordenar la cola.", 403);
+
+  const { data } = await db.from("queue_items").select("id, position").eq("room_id", sala.id).eq("status", "queued");
+  const nuevas = posicionesReordenadas(cuerpo.orden, (data ?? []) as { id: string; position: number }[]);
+  if (!nuevas) return error("La cola ha cambiado. Vuelve a intentarlo.", 409);
+
+  await Promise.all(
+    [...nuevas].map(([id, position]) => db.from("queue_items").update({ position }).eq("id", id).eq("status", "queued")),
+  );
+  marcarActividad(db, sala.id, yo.id);
+  return Response.json({ ok: true });
 }
