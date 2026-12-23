@@ -18,6 +18,7 @@ import { useAhora } from "@/lib/useAhora";
 import { useCola } from "@/lib/useCola";
 import { useEstadoReproductor } from "@/lib/useEstadoReproductor";
 import { useAjustesSala, useEstilos, useParticipantes } from "@/lib/useSala";
+import { useSinRed } from "@/lib/useConexion";
 import { NOMBRE_ROL, segundoActual, type CancionCola, type CancionSonada, type Participante, type RespuestaEntrada, type SalaPublica } from "@/lib/tipos";
 
 type Estado =
@@ -155,6 +156,7 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
   const rolVivo = participantes?.find((p) => p.id === yoAlEntrar.id)?.rol ?? yoAlEntrar.rol;
   const yo: Participante = { ...yoAlEntrar, rol: rolVivo };
   const { cargando, sonando, enCola, saltada, historial, desconectado, recargar } = useCola(sala.id);
+  const sinRed = useSinRed();
   const [saltando, setSaltando] = useState(false);
   const { estilos } = useEstilos(sala.id);
 
@@ -326,9 +328,9 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
             </button>
           </header>
 
-          {desconectado && (
+          {(sinRed || desconectado) && (
             <p role="status" className="rounded-xl border border-borde px-4 py-2.5 text-sm text-suave">
-              Reconectando…
+              {sinRed ? "Sin conexión. Cuando vuelva, la cola se pondrá al día sola." : "Reconectando…"}
             </p>
           )}
 

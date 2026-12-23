@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import { usePonerseAlDia } from "./useConexion";
 import type { EstadoReproductor } from "./tipos";
 
 /** Quién es el reproductor de la sala (FR-022), en directo. */
@@ -35,6 +36,7 @@ export function useEstadoReproductor(salaId: string) {
     };
   }, [salaId, leer]);
 
+  usePonerseAlDia(leer);
   return { estado, alias, recargar: leer };
 }
 

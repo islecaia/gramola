@@ -23,7 +23,7 @@ export default function UnirseForm() {
     <form onSubmit={entrar} className="flex flex-col gap-3.5 rounded-[20px] bg-superficie p-5">
       <span className="text-[13px] font-semibold uppercase tracking-wider text-suave">Me han invitado</span>
       <div className="flex items-end gap-2.5">
-        <label className="flex flex-1 flex-col gap-1.5 text-sm text-texto/85">
+        <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm text-texto/85">
           Código de sala
           <input
             type="text"
@@ -37,10 +37,10 @@ export default function UnirseForm() {
               setCodigo(e.target.value.replace(/[^a-zA-Z]/g, "").toUpperCase());
               setAviso("");
             }}
-            className={`${claseInput} font-display uppercase tracking-[3px]`}
+            className={`${claseInput} w-full min-w-0 font-display uppercase tracking-[3px]`}
           />
         </label>
-        <button type="submit" className={`h-12 ${claseBotonSecundario}`}>
+        <button type="submit" className={`h-12 shrink-0 ${claseBotonSecundario}`}>
           Entrar
         </button>
       </div>

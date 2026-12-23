@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import type { Estilo } from "./estilos";
+import { usePonerseAlDia } from "./useConexion";
 import type { AjustesSala, ModoBloqueo, ParticipanteSala, Rol } from "./tipos";
 
 /** Ajustes y estado de la sala (HU8, FR-023), en directo: si alguien los cambia o se cierra, se ve al momento. */
@@ -41,6 +42,7 @@ export function useAjustesSala(salaId: string) {
     };
   }, [salaId, leer]);
 
+  usePonerseAlDia(leer);
   return { ajustes, recargar: leer };
 }
 
@@ -79,6 +81,7 @@ export function useParticipantes(salaId: string) {
     };
   }, [salaId, leer]);
 
+  usePonerseAlDia(leer);
   return { participantes, recargar: leer };
 }
 
@@ -107,5 +110,6 @@ export function useEstilos(salaId: string) {
     };
   }, [salaId, leer]);
 
+  usePonerseAlDia(leer);
   return { estilos };
 }

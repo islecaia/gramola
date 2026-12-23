@@ -132,6 +132,13 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - Grupos de estilo: se arrastra la cabecera de cada grupo en su primera aparición (no el del estilo que está sonando, que se completa primero, FR-028). `rotacionTrasMoverGrupos` (`lib/estilos.ts`, con tests) convierte el orden soltado en la rotación nueva —el estilo del turno pasa detrás de los movidos para que la cola empiece por el primero— y se guarda con la misma ruta que «Gestionar sala → Estilos» (`PATCH /api/salas/[codigo]/estilos`).
 - Lo soltado se ve al momento (estado optimista) hasta que llega la cola nueva por Realtime (cambios en `queue_items` y `styles`), que es lo que ven los demás.
 
+## Pulido y estados de error (tarea 9, 23/12)
+
+- Páginas propias en español: `app/not-found.tsx` (cualquier dirección que no existe, con «Ir al inicio»), `app/error.tsx` (error inesperado en una pantalla, con «Reintentar» —la prop `retry` de Next 16, que vuelve a pedir el segmento— e «Ir al inicio») y `app/global-error.tsx` (error en el propio layout; lleva sus estilos en línea porque sustituye al documento entero).
+- Conexión (`lib/useConexion.ts`): `useSinRed` lee `navigator.onLine` con `useSyncExternalStore` y la sala muestra «Sin conexión. Cuando vuelva, la cola se pondrá al día sola.»; si hay red pero se cae el tiempo real, «Reconectando…» como antes. `usePonerseAlDia` vuelve a leer cola, sala, participantes, estilos y reproductor al recuperar la red y al volver a mostrar la pantalla (con el móvil bloqueado el navegador corta el tiempo real y se pierden cambios).
+- Sin variables obligatorias de Supabase, las rutas API responden 503 «La base de datos aún no está configurada…» y la sala muestra ese texto en vez de una pantalla en blanco. Comprobado con `next build` + `next start` sin `SUPABASE_SERVICE_ROLE_KEY` y sin `ANTHROPIC_API_KEY` (opcional: sin ella la detección de estilo usa solo iTunes).
+- Móvil (360 px): el campo del código en el inicio empujaba «Entrar» fuera de la pantalla; ahora el campo encoge (`min-w-0`) y el botón no.
+
 ## Orden de construcción (≈1 h al día)
 
 | # | Tarea | Historias | Días aprox. |
