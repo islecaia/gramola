@@ -28,3 +28,35 @@ export function validarMinutosBloqueo(valor: unknown): number | null {
 }
 
 export const MENSAJE_RANGO_BLOQUEO = `El bloqueo tras sonar tiene que estar entre 0 y ${BLOQUEO_MIN_MAX} minutos.`;
+
+/**
+ * FR-017: al soltar una canción arrastrada, entre qué dos canciones queda. `relevante`: la lista que cuenta,
+ * en orden de llegada (toda la cola o, con el modo por estilos, solo las de su estilo). `bloque`: lo que se ve
+ * en la cola (la misma lista o un bloque suyo) ya en el orden en que ha quedado tras soltar.
+ * Si queda en un extremo del bloque, su vecina es la de la lista que va justo antes o después del bloque.
+ */
+export function vecinasAlSoltar(
+  relevante: readonly string[],
+  bloque: readonly string[],
+  id: string,
+): { despuesDe: string | null; antesDe: string | null } {
+  const resto = relevante.filter((x) => x !== id);
+  const k = bloque.indexOf(id);
+  const anterior = k > 0 ? bloque[k - 1] : null;
+  const siguiente = k !== -1 && k < bloque.length - 1 ? bloque[k + 1] : null;
+  if (anterior && siguiente) return { despuesDe: anterior, antesDe: siguiente };
+  if (anterior) return { despuesDe: anterior, antesDe: resto[resto.indexOf(anterior) + 1] ?? null };
+  if (siguiente) {
+    const j = resto.indexOf(siguiente);
+    return { despuesDe: j > 0 ? resto[j - 1] : null, antesDe: siguiente };
+  }
+  return { despuesDe: null, antesDe: null };
+}
+
+/** La nueva position de una canción que va entre dos posiciones (null = no hay canción a ese lado). */
+export function posicionEntre(despuesDe: number | null, antesDe: number | null): number | null {
+  if (despuesDe !== null && antesDe !== null) return (despuesDe + antesDe) / 2;
+  if (despuesDe !== null) return despuesDe + 1;
+  if (antesDe !== null) return antesDe - 1;
+  return null;
+}

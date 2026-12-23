@@ -8,8 +8,10 @@ import InvitarPanel from "@/components/InvitarPanel";
 import PanelReproductor from "@/components/PanelReproductor";
 import { claseBotonPrincipal, claseInput } from "@/components/estilos";
 import { formatoDuracion, formatoMinutos } from "@/lib/formato";
-import { BLOQUE_POR_DEFECTO, colorEstilo, ordenarPorBloques, turnoActual, type Bloque, type Estilo } from "@/lib/estilos";
-import { puede, puedeCambiarEstilo } from "@/lib/permisos";
+import ListaCola from "@/components/ListaCola";
+import Miniatura from "@/components/Miniatura";
+import { BLOQUE_POR_DEFECTO, ordenarPorBloques, rotacionTrasMoverGrupos, turnoActual } from "@/lib/estilos";
+import { puede } from "@/lib/permisos";
 import { borrarSesion, guardarSesion, leerAliasRecordado, leerSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
 import { useAhora } from "@/lib/useAhora";
@@ -159,10 +161,9 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
   // HU9 (FR-028): con el modo por estilos, la cola se ve en el orden en que va a sonar, agrupada por bloques.
   // Es el mismo cálculo que hace el servidor al pasar de canción (lib/estilos.ts).
   const tamanoBloque = ajustes?.tamanoBloque ?? BLOQUE_POR_DEFECTO;
-  const bloques =
-    ajustes?.modoEstilos && estilos?.length
-      ? ordenarPorBloques(enCola, estilos, tamanoBloque, turnoActual([...(sonando ? [sonando] : []), ...historial], estilos, tamanoBloque))
-      : null;
+  const modoEstilos = Boolean(ajustes?.modoEstilos && estilos?.length);
+  const turno = modoEstilos ? turnoActual([...(sonando ? [sonando] : []), ...historial], estilos!, tamanoBloque) : null;
+  const bloques = modoEstilos ? ordenarPorBloques(enCola, estilos!, tamanoBloque, turno) : null;
   const colaOrdenada = bloques ? bloques.flatMap((b) => b.canciones) : enCola;
 
   /** FR-017: anfitrión o admin saltan la canción actual desde cualquier dispositivo. */
@@ -193,6 +194,8 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
     recargarReproductor();
   }, [recargar, recargarReproductor]);
   const puedeQuitarTodas = puede(yo.rol, "quitarCualquiera");
+  // FR-017: anfitrión y admins pueden arrastrar siempre canciones y, con el modo por estilos, grupos.
+  const reordenando = puede(yo.rol, "reordenar") && enCola.length > 1;
 
   async function quitar(cancion: CancionCola) {
     setAviso("");
@@ -208,6 +211,46 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
       else setAviso(datos.error ?? "No se pudo quitar la canción.");
     } catch {
       setAviso("No hay conexión: la canción sigue en la cola.");
+    }
+  }
+
+  /** FR-017: colocar una canción arrastrada entre dos (con el modo por estilos, dentro de su estilo). */
+  async function colocar(cancion: CancionCola, vecinas: { despuesDe: string | null; antesDe: string | null }) {
+    setAviso("");
+    try {
+      const res = await fetch(`/api/salas/${sala.codigo}/cola/${cancion.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, colocar: vecinas }),
+      });
+      if (res.ok) return;
+      const datos = await res.json().catch(() => ({}));
+      if (datos.tokenInvalido) onSesionCaducada();
+      else setAviso(datos.error ?? "No se pudo mover la canción.");
+    } catch {
+      setAviso("No hay conexión: la canción no se ha movido.");
+    } finally {
+      recargar();
+    }
+  }
+
+  /** Arrastrar grupos de estilo: cambia el orden de rotación (FR-026), como en «Gestionar sala → Estilos». */
+  async function moverGrupos(ordenVisible: string[]) {
+    if (!estilos) return;
+    const nueva = rotacionTrasMoverGrupos(estilos, ordenVisible, turno?.estiloId ?? null);
+    setAviso("");
+    try {
+      const res = await fetch(`/api/salas/${sala.codigo}/estilos`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, estilos: nueva.map((e) => ({ id: e.id, nombre: e.nombre })) }),
+      });
+      if (res.ok) return;
+      const datos = await res.json().catch(() => ({}));
+      if (datos.tokenInvalido) onSesionCaducada();
+      else setAviso(datos.error ?? "No se pudo mover el grupo.");
+    } catch {
+      setAviso("No hay conexión: el orden de los grupos no ha cambiado.");
     }
   }
 
@@ -328,12 +371,14 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
           <section className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="font-display text-lg font-bold">A continuación</h2>
-              {enCola.length > 0 && (
-                <span className="text-[13px] text-tenue">
-                  {enCola.length} {enCola.length === 1 ? "canción" : "canciones"}
-                  {totalS > 0 && ` · ${formatoMinutos(totalS)}`}
-                </span>
-              )}
+              <div className="flex items-center gap-3">
+                {enCola.length > 0 && (
+                  <span className="text-[13px] text-tenue">
+                    {enCola.length} {enCola.length === 1 ? "canción" : "canciones"}
+                    {totalS > 0 && ` · ${formatoMinutos(totalS)}`}
+                  </span>
+                )}
+              </div>
             </div>
             {aviso && <p role="alert" className="text-sm text-acento">{aviso}</p>}
             {saltada && (
@@ -352,10 +397,14 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
                 bloques={bloques ?? [{ estiloId: "", canciones: enCola }]}
                 agrupada={bloques !== null}
                 estilos={estilos ?? []}
+                turno={turno}
                 yo={yo}
                 puedeQuitarTodas={puedeQuitarTodas}
+                reordenando={reordenando}
                 onQuitar={quitar}
                 onCambiarEstilo={cambiarEstilo}
+                onColocar={colocar}
+                onMoverGrupos={moverGrupos}
               />
             )}
           </section>
@@ -446,117 +495,6 @@ function SonandoAhora({
   );
 }
 
-/**
- * «A continuación»: la cola en el orden en que va a sonar. Con el modo por estilos (HU9 escenario 8),
- * agrupada por bloques con el nombre del estilo, y con un selector para cambiar el estilo (FR-025b, FR-029).
- */
-function ListaCola({
-  bloques,
-  agrupada,
-  estilos,
-  yo,
-  puedeQuitarTodas,
-  onQuitar,
-  onCambiarEstilo,
-}: {
-  bloques: Bloque<CancionCola>[];
-  agrupada: boolean;
-  estilos: Estilo[];
-  yo: Participante;
-  puedeQuitarTodas: boolean;
-  onQuitar: (c: CancionCola) => void;
-  onCambiarEstilo: (c: CancionCola, estiloId: string) => void;
-}) {
-  let posicion = 0;
-  return (
-    <div className="flex flex-col gap-3">
-      {bloques.map((bloque, b) => {
-        const estilo = estilos.find((e) => e.id === bloque.estiloId);
-        return (
-          <section key={b} aria-label={agrupada ? `Bloque de ${estilo?.nombre ?? "Otros"}` : undefined}>
-            {agrupada && (
-              <h3 className="flex items-center gap-2 pb-1 text-[13px] font-semibold uppercase tracking-wider text-suave">
-                <span className="size-2.5 rounded-full" style={{ backgroundColor: colorEstilo(estilo) }} aria-hidden="true" />
-                {estilo?.nombre ?? "Otros"}
-                <span className="font-normal normal-case tracking-normal text-tenue">
-                  · {bloque.canciones.length} {bloque.canciones.length === 1 ? "canción" : "canciones"}
-                </span>
-              </h3>
-            )}
-            <ol className="flex flex-col">
-              {bloque.canciones.map((cancion) => {
-                posicion++;
-                const esMia = cancion.anadidaPor === yo.id;
-                return (
-                  <li key={cancion.id} className="flex items-center gap-3 border-b border-borde/60 py-2.5">
-                    <span className="w-5 shrink-0 text-center text-sm text-tenue">{posicion}</span>
-                    <Miniatura cancion={cancion} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{cancion.titulo}</p>
-                      <p className="truncate text-[13px] text-tenue">
-                        {esMia ? "Tú" : (cancion.aliasAnadidaPor ?? "Alguien")}
-                        {cancion.duracionS > 0 && ` · ${formatoDuracion(cancion.duracionS)}`}
-                      </p>
-                    </div>
-                    {agrupada && puedeCambiarEstilo(yo, cancion.anadidaPor) && (
-                      <SelectorEstilo
-                        estilos={estilos}
-                        valor={bloque.estiloId}
-                        etiqueta={`Estilo de ${cancion.titulo}`}
-                        onCambiar={(id) => onCambiarEstilo(cancion, id)}
-                      />
-                    )}
-                    {(esMia || puedeQuitarTodas) && (
-                      <button
-                        type="button"
-                        onClick={() => onQuitar(cancion)}
-                        aria-label={`Quitar ${cancion.titulo} de la cola`}
-                        className="flex size-11 shrink-0 items-center justify-center rounded-xl text-suave"
-                      >
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                          <path d="M6 6l12 12M18 6 6 18" />
-                        </svg>
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Selector compacto del estilo de una canción (un select nativo: accesible y cómodo en el móvil). */
-function SelectorEstilo({
-  estilos,
-  valor,
-  etiqueta,
-  onCambiar,
-}: {
-  estilos: Estilo[];
-  valor: string;
-  etiqueta: string;
-  onCambiar: (estiloId: string) => void;
-}) {
-  return (
-    <select
-      aria-label={etiqueta}
-      value={valor}
-      onChange={(e) => onCambiar(e.target.value)}
-      className="h-11 w-[104px] shrink-0 truncate rounded-xl border border-borde bg-fondo px-2 text-[13px] text-suave"
-    >
-      {estilos.map((e) => (
-        <option key={e.id} value={e.id}>
-          {e.nombre}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 /** FR-030: lista plegable de lo que ya sonó (y lo que se saltó), de lo más reciente a lo más antiguo. */
 function YaSonaron({ historial, yo }: { historial: CancionSonada[]; yo: Participante }) {
   if (historial.length === 0) return null;
@@ -590,13 +528,3 @@ function YaSonaron({ historial, yo }: { historial: CancionSonada[]; yo: Particip
   );
 }
 
-function Miniatura({ cancion, grande = false }: { cancion: { miniatura: string }; grande?: boolean }) {
-  return (
-    <div className={`shrink-0 overflow-hidden rounded-lg bg-borde ${grande ? "h-[54px] w-24" : "h-9 w-16"}`}>
-      {cancion.miniatura && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={cancion.miniatura} alt="" loading="lazy" className="size-full object-cover" />
-      )}
-    </div>
-  );
-}

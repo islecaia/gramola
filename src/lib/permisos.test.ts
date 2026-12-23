@@ -11,6 +11,7 @@ const TABLA: Record<Accion, Record<Rol, boolean>> = {
   saltar: { host: true, admin: true, guest: false },
   quitarCualquiera: { host: true, admin: true, guest: false },
   cambiarEstilo: { host: true, admin: true, guest: false },
+  reordenar: { host: true, admin: true, guest: false },
   hacerAdmin: { host: true, admin: true, guest: false },
   quitarAdmin: { host: true, admin: false, guest: false },
   cambiarAjustes: { host: true, admin: true, guest: false },

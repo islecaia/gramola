@@ -82,7 +82,7 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
   - Ajustes: «Por tiempo» / «Definitivo», minutos con campo numérico (0 a 240) y deslizador (de 5 en 5), texto de la regla y «Guardar». Un invitado ve la regla sin poder cambiarla (HU8 escenario 3). Al final, solo para el anfitrión, «Cerrar sala» con confirmación.
   - Para un invitado se titula «Participantes y reglas».
 - Dónde: en el ordenador, en la columna izquierda debajo del reproductor; en el móvil, al final de la sala, después de «Ya sonaron».
-- Pendiente de FR-017 (no entra en esta tarea): reordenar la cola y pausar/reanudar.
+- Pendiente de FR-017 (no entra en esta tarea): reordenar la cola y pausar/reanudar. Reordenar se hizo el 17/12 (ver «Reordenar la cola»).
 
 ## Sala en el ordenador (16/12)
 
@@ -123,6 +123,14 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
   - El servidor elige la siguiente con eso (`primeraEnCola` en `lib/modo-estilos.ts`, usada por `pasarALaSiguiente`) y la interfaz enseña la cola con el mismo cálculo, agrupada por bloques (escenario 8), así lo que se ve es lo que suena. Las «próximas 3» de la pantalla grande y las posiciones del buscador usan ese orden.
   - Canciones sin estilo o con un estilo borrado → «Otros». Al activar el modo, las que ya esperaban se clasifican después de responder (`after` de Next.js, como mucho 15; el resto a «Otros»).
 - **Ajustes** (FR-024, FR-026, FR-027): pestaña «Estilos» en «Gestionar sala» (pantalla 6): interruptor, canciones por bloque (1–20, botones − y +), orden de rotación con flechas (en vez de arrastrar: más fácil en el móvil y accesible), añadir y quitar estilos (máx. 12; «Otros» no se puede quitar) y «Así sonará». Ruta `PATCH /api/salas/[codigo]/estilos` con `{ token, activo?, tamanoBloque?, estilos? }`. Al quitar un estilo, sus canciones pasan a «Otros».
+
+## Reordenar la cola (FR-017, 17/12)
+
+- Siempre activo, sin botón ni modo aparte: anfitrión y admins (permiso `reordenar`) pueden arrastrar cualquier fila o cabecera de grupo cuando hay 2 canciones o más. Los invitados no ven el asa ni pueden arrastrar. La X y el selector de estilo siguen ahí y funcionan con un clic o una tecla normal: el arrastre no empieza sobre botones ni selects, con el ratón hace falta mover 4 px, y con teclado solo se coge con espacio o Intro sobre la propia fila.
+- Arrastre con `@dnd-kit/core` + `@dnd-kit/sortable` (`components/ListaCola.tsx`). Un sensor de puntero propio decide cómo empieza: con el ratón, pulsar en cualquier parte de la fila o de la cabecera y mover 4 px; en el móvil, solo desde el asa ≡ (44 px, `touch-action: none`), para que deslizar el dedo por la lista siga desplazando la página. Teclado: Tab hasta la fila, espacio para coger, flechas, espacio para soltar, Escape cancela; con avisos en español para lector de pantalla. Las flechas de subir/bajar de la primera versión se quitaron.
+- Canciones: solo se sueltan dentro de su bloque. Al soltar, `vecinasAlSoltar` (`lib/reglas-cola.ts`, con tests) dice entre qué dos canciones queda —con el modo por estilos, entre dos de su mismo estilo, que es el orden que cuenta dentro de los bloques—, y `PATCH /api/salas/[codigo]/cola/[id]` con `{ token, colocar: { despuesDe, antesDe } }` le da una `position` entre las de esas dos (`posicionEntre`; `position` es numérica, así que no hay que renumerar). Si una vecina ya no está en la cola, 409 «La cola ha cambiado».
+- Grupos de estilo: se arrastra la cabecera de cada grupo en su primera aparición (no el del estilo que está sonando, que se completa primero, FR-028). `rotacionTrasMoverGrupos` (`lib/estilos.ts`, con tests) convierte el orden soltado en la rotación nueva —el estilo del turno pasa detrás de los movidos para que la cola empiece por el primero— y se guarda con la misma ruta que «Gestionar sala → Estilos» (`PATCH /api/salas/[codigo]/estilos`).
+- Lo soltado se ve al momento (estado optimista) hasta que llega la cola nueva por Realtime (cambios en `queue_items` y `styles`), que es lo que ven los demás.
 
 ## Orden de construcción (≈1 h al día)
 

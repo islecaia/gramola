@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MENSAJE_RANGO_BLOQUEO, TEXTO_NO_ANADIBLE, motivoNoAnadible, validarMinutosBloqueo } from "./reglas-cola";
+import { MENSAJE_RANGO_BLOQUEO, TEXTO_NO_ANADIBLE, motivoNoAnadible, posicionEntre, validarMinutosBloqueo, vecinasAlSoltar } from "./reglas-cola";
 import { BLOQUEO_MIN_MAX, DURACION_MAXIMA_S } from "./tipos";
 
 describe("motivoNoAnadible (FR-021)", () => {
@@ -26,4 +26,28 @@ describe("validarMinutosBloqueo (FR-012)", () => {
     for (const v of [-1, BLOQUEO_MIN_MAX + 1, 1.5, "", "  ", "abc", undefined, NaN]) expect(validarMinutosBloqueo(v)).toBeNull();
   });
   it("el mensaje dice el rango", () => expect(MENSAJE_RANGO_BLOQUEO).toBe("El bloqueo tras sonar tiene que estar entre 0 y 240 minutos."));
+});
+
+describe("vecinasAlSoltar (FR-017)", () => {
+  it("en medio, entre las dos de al lado", () =>
+    expect(vecinasAlSoltar(["a", "b", "c", "d"], ["a", "d", "b", "c"], "d")).toEqual({ despuesDe: "a", antesDe: "b" }));
+  it("al principio y al final de toda la cola", () => {
+    expect(vecinasAlSoltar(["a", "b", "c"], ["c", "a", "b"], "c")).toEqual({ despuesDe: null, antesDe: "a" });
+    expect(vecinasAlSoltar(["a", "b", "c"], ["b", "c", "a"], "a")).toEqual({ despuesDe: "c", antesDe: null });
+  });
+  it("en un bloque de su estilo: en los bordes mira las de su estilo de antes y después del bloque", () => {
+    // Pop: p1 p2 | p3 p4 | p5 (bloques de 2). Se arrastra p4 al principio de su bloque.
+    const pop = ["p1", "p2", "p3", "p4", "p5"];
+    expect(vecinasAlSoltar(pop, ["p4", "p3"], "p4")).toEqual({ despuesDe: "p2", antesDe: "p3" });
+    expect(vecinasAlSoltar(pop, ["p4", "p3"], "p3")).toEqual({ despuesDe: "p4", antesDe: "p5" });
+  });
+});
+
+describe("posicionEntre", () => {
+  it("a mitad entre las dos", () => expect(posicionEntre(10, 20)).toBe(15));
+  it("en los extremos, un punto más allá", () => {
+    expect(posicionEntre(10, null)).toBe(11);
+    expect(posicionEntre(null, 10)).toBe(9);
+  });
+  it("sin vecinas, nada", () => expect(posicionEntre(null, null)).toBeNull());
 });

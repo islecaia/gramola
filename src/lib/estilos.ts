@@ -184,3 +184,22 @@ export function colorEstilo(estilo: Estilo | undefined): string {
   if (normalizarNombre(estilo.nombre) === normalizarNombre(ESTILO_OTROS)) return COLOR_OTROS;
   return COLORES[estilo.posicion % COLORES.length];
 }
+
+/**
+ * Arrastrar un grupo de estilo en la cola (FR-026). `ordenVisible`: los estilos de los grupos que se pueden mover,
+ * en el orden en que han quedado tras soltar. Devuelve la nueva rotación (con posiciones 0, 1, 2…) para que la cola
+ * se vea en ese orden: como la cola empieza justo después del estilo del turno (FR-028), ese estilo va detrás de
+ * los movidos, y después los estilos sin canciones, en su orden de antes.
+ */
+export function rotacionTrasMoverGrupos(
+  estilos: readonly Estilo[],
+  ordenVisible: readonly string[],
+  estiloTurno: string | null,
+): Estilo[] {
+  const orden = ordenarEstilos(estilos);
+  const porId = new Map(orden.map((e) => [e.id, e]));
+  const ids = ordenVisible.filter((id) => porId.has(id) && id !== estiloTurno);
+  if (estiloTurno && porId.has(estiloTurno)) ids.push(estiloTurno);
+  for (const e of orden) if (!ids.includes(e.id)) ids.push(e.id);
+  return ids.map((id, posicion) => ({ ...porId.get(id)!, posicion }));
+}

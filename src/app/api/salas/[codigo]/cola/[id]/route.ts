@@ -1,5 +1,8 @@
 import { abrirSalaConSesion, error, marcarActividad } from "@/lib/api";
-import { puedeCambiarEstilo, puedeQuitarCancion } from "@/lib/permisos";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { puede, puedeCambiarEstilo, puedeQuitarCancion } from "@/lib/permisos";
+import { posicionEntre } from "@/lib/reglas-cola";
+import type { Participante, SalaPublica } from "@/lib/tipos";
 
 /**
  * Quitar una canción que espera en la cola.
@@ -26,6 +29,9 @@ export async function DELETE(request: Request, ctx: RouteContext<"/api/salas/[co
 }
 
 /**
+ * PATCH /cola/[id]: o colocar la canción arrastrada (`{ token, colocar: { despuesDe, antesDe } }`, FR-017)
+ * o cambiar su estilo (`{ token, estiloId }`, HU9).
+ *
  * Cambiar el estilo de una canción que espera (HU9): quien la añadió corrige el detectado (FR-025b);
  * anfitrión y administradores, el de cualquiera (FR-029). Cuerpo: { token, estiloId }.
  * Al cambiarlo, la canción pasa al bloque de su nuevo estilo (escenario 6): el orden se calcula al vuelo.
@@ -35,6 +41,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
   const abierta = await abrirSalaConSesion(request, codigo);
   if (abierta instanceof Response) return abierta;
   const { db, sala, cuerpo, yo } = abierta;
+  if (cuerpo.colocar !== undefined) return colocar(db, sala, yo, id, cuerpo.colocar);
 
   const { data: cancion } = await db
     .from("queue_items")
@@ -53,4 +60,30 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
   await db.from("queue_items").update({ style_id: estilo.id }).eq("id", id).eq("status", "queued");
   await marcarActividad(db, sala.id, yo.id);
   return Response.json({ estilo: { id: estilo.id, nombre: estilo.name } });
+}
+
+/**
+ * FR-017: anfitrión y admins colocan una canción arrastrada entre dos de la cola (`despuesDe` y `antesDe`,
+ * ids o null en un extremo). Su position pasa a estar entre las de esas dos. La interfaz las elige con
+ * `vecinasAlSoltar`: con el modo por estilos son las vecinas de su mismo estilo (el orden dentro de los bloques).
+ */
+async function colocar(db: SupabaseClient, sala: SalaPublica, yo: Participante, id: string, destino: unknown) {
+  if (!puede(yo.rol, "reordenar")) return error("Solo el anfitrión o un admin pueden reordenar la cola.", 403);
+  const d = destino && typeof destino === "object" ? (destino as Record<string, unknown>) : {};
+  const ids = [id, d.despuesDe, d.antesDe].filter((x): x is string => typeof x === "string" && x !== "");
+
+  const { data } = await db.from("queue_items").select("id, position").eq("room_id", sala.id).eq("status", "queued").in("id", ids);
+  const posicion = new Map((data ?? []).map((f) => [f.id as string, f.position as number]));
+  if (!posicion.has(id)) return error("Esa canción ya no está en la cola.", 404);
+  const de = (x: unknown) => (typeof x === "string" && x && x !== id ? (posicion.get(x) ?? undefined) : null);
+  const despues = de(d.despuesDe);
+  const antes = de(d.antesDe);
+  // Una vecina que ya no está en la cola (alguien la quitó o empezó a sonar): se pide recargar.
+  if (despues === undefined || antes === undefined) return error("La cola ha cambiado. Vuelve a intentarlo.", 409);
+
+  const nueva = posicionEntre(despues, antes);
+  if (nueva === null) return Response.json({ ok: true });
+  await db.from("queue_items").update({ position: nueva }).eq("id", id).eq("status", "queued");
+  await marcarActividad(db, sala.id, yo.id);
+  return Response.json({ ok: true });
 }

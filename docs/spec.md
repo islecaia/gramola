@@ -210,7 +210,7 @@ Como participante, quiero ver qué canciones han sonado ya en la sala, para reco
 - **FR-014**: El sistema DEBE permitir compartir el enlace de la sala (copiar y compartir nativo del dispositivo).
 - **FR-015**: El sistema DEBE distinguir tres roles: anfitrión, administrador e invitado.
 - **FR-016**: El anfitrión y los administradores DEBEN poder promover invitados a administradores; solo el anfitrión DEBE poder quitar permisos de administrador.
-- **FR-017**: Anfitrión y administradores DEBEN poder saltar la canción actual, quitar canciones, reordenar la cola, pausar/reanudar y cambiar ajustes.
+- **FR-017**: Anfitrión y administradores DEBEN poder saltar la canción actual, quitar canciones, reordenar la cola, pausar/reanudar y cambiar ajustes. Reordenar es arrastrar: en el ordenador, mantener pulsado y mover; en el móvil, arrastrar desde el asa de cada fila; también con teclado. Con el modo por estilos, cada canción se mueve dentro de su estilo y los grupos de estilo se arrastran desde la propia cola (cambia el orden de rotación, FR-026).
 - **FR-018**: Un invitado DEBE poder quitar de la cola solo las canciones que añadió él.
 - **FR-019**: El sistema DEBE mostrar la lista de participantes conectados con su rol.
 - **FR-020**: El sistema NO DEBE pedir ni guardar datos personales reales (solo alias).
@@ -220,7 +220,7 @@ Como participante, quiero ver qué canciones han sonado ya en la sala, para reco
 - **FR-025**: Con el modo activo, el sistema DEBE asignar automáticamente a cada canción uno de los estilos de la sala al añadirla, sin que el usuario tenga que elegirlo.
 - **FR-025b**: La canción DEBE entrar en la cola directamente con el estilo asignado, sin pedir confirmación; quien la añadió DEBE poder corregirlo después desde la cola, mientras espera. Si no se puede identificar, el sistema DEBE asignar «Otros».
 - **FR-025c**: El sistema DEBE acertar el estilo en al menos el 80% de las canciones (ver SC-006).
-- **FR-026**: Anfitrión y administradores DEBEN poder definir la lista de estilos de la sala y su orden de rotación (por defecto: Pop, Rock, Latino, Electrónica, Otros).
+- **FR-026**: Anfitrión y administradores DEBEN poder definir la lista de estilos de la sala y su orden de rotación (por defecto: Pop, Rock, Latino, Electrónica, Otros), en los ajustes o moviendo los grupos directamente en la cola.
 - **FR-027**: Anfitrión y administradores DEBEN poder fijar el número de canciones por bloque, entre 1 y 20 (5 por defecto).
 - **FR-028**: Con el modo activo, el sistema DEBE reproducir bloques de N canciones de cada estilo en el orden de rotación, en orden de llegada dentro de cada estilo, saltando estilos vacíos y volviendo al primero tras el último.
 - **FR-029**: Anfitrión y administradores DEBEN poder cambiar el estilo de una canción de la cola.
