@@ -194,7 +194,7 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 
 ## «Siguiente» junto al vídeo y en la pantalla grande (FR-017, 23/12)
 
-- `PanelReproductor` recibe `onSaltar` y `saltando` de la sala (la misma función que «Saltar canción»: `POST /reproductor` con `accion: "saltar"`, solo anfitrión y admins). Pinta «Siguiente» ⏭ al lado de «Pantalla grande» y, en la pantalla grande, al lado de «Salir».
+- `PanelReproductor` recibe `onSaltar` y `saltando` de la sala (la misma función que «Saltar canción»: `POST /reproductor` con `accion: "saltar"`, solo anfitrión y admins). Pinta «Siguiente» ⏭ al lado de «Pantalla grande» y, en la pantalla grande, abajo de la franja del QR junto a «Salir» (así no tapan el vídeo; la lista «A continuación» cede sitio en pantallas bajas).
 
 ## Orden de construcción (≈1 h al día)
 

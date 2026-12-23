@@ -331,38 +331,7 @@ function Reproductor({
       >
       <div className={grande ? "relative min-w-0 flex-1 bg-black" : "relative aspect-video w-full overflow-hidden rounded-[20px] bg-black"}>
         <div ref={contenedor} className="size-full" />
-        {grande && (
-          <>
-            <div className="absolute left-6 top-6 z-10 flex gap-2">
-              <button
-                type="button"
-                onClick={salirPantallaGrande}
-                aria-label="Salir de la pantalla grande"
-                className="flex h-12 items-center gap-2 rounded-xl bg-black/70 px-4 text-base font-semibold"
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                  <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
-                </svg>
-                Salir
-              </button>
-              {onSaltar && sonando && (
-                <button
-                  type="button"
-                  onClick={onSaltar}
-                  disabled={saltando}
-                  aria-label="Pasar a la siguiente canción"
-                  className="flex h-12 items-center gap-2 rounded-xl bg-black/70 px-4 text-base font-semibold disabled:opacity-60"
-                >
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M5 5.5v13a1 1 0 0 0 1.5.86L16 13.7V18a1 1 0 0 0 2 0V6a1 1 0 0 0-2 0v4.3L6.5 4.64A1 1 0 0 0 5 5.5Z" />
-              </svg>
-                  {saltando ? "Pasando…" : "Siguiente"}
-                </button>
-              )}
-            </div>
-            {sonando && <InfoSonando cancion={sonando} />}
-          </>
-        )}
+        {grande && sonando && <InfoSonando cancion={sonando} />}
         {!sonando && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-superficie px-6 text-center">
             <p className={`font-display font-bold ${grande ? "text-6xl" : "text-xl"}`}>Añade una canción</p>
@@ -394,7 +363,15 @@ function Reproductor({
           </button>
         )}
       </div>
-      {grande && <LateralPantallaGrande codigo={codigo} proximas={proximas} />}
+      {grande && (
+        <LateralPantallaGrande
+          codigo={codigo}
+          proximas={proximas}
+          onSalir={salirPantallaGrande}
+          onSaltar={onSaltar && sonando ? onSaltar : undefined}
+          saltando={saltando}
+        />
+      )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[13px] text-tenue">Este dispositivo es el reproductor de la sala.</p>
@@ -461,7 +438,20 @@ function InfoSonando({ cancion }: { cancion: CancionCola }) {
 }
 
 /** Pantalla grande: QR para unirse, código y las 3 siguientes (FR-013), en directo. */
-function LateralPantallaGrande({ codigo, proximas }: { codigo: string; proximas: CancionCola[] }) {
+function LateralPantallaGrande({
+  codigo,
+  proximas,
+  onSalir,
+  onSaltar,
+  saltando,
+}: {
+  codigo: string;
+  proximas: CancionCola[];
+  onSalir: () => void;
+  /** Solo anfitrión y admins, y solo mientras suena algo. */
+  onSaltar?: () => void;
+  saltando?: boolean;
+}) {
   const [qr, setQr] = useState("");
   useEffect(() => {
     // La librería del QR se descarga solo al abrir la pantalla grande.
@@ -480,15 +470,16 @@ function LateralPantallaGrande({ codigo, proximas }: { codigo: string; proximas:
         <h2 className="font-display text-[clamp(1.5rem,4.5vh,2.25rem)] font-bold leading-tight">Escanea y pon tu canción</h2>
         {qr ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={qr} alt={`QR para entrar en la sala ${codigo}`} className="aspect-square w-full max-w-[min(320px,32vh)] rounded-3xl bg-white p-3" />
+          <img src={qr} alt={`QR para entrar en la sala ${codigo}`} className="aspect-square w-full max-w-[min(320px,28vh)] rounded-3xl bg-white p-3" />
         ) : (
-          <div className="aspect-square w-full max-w-[min(320px,32vh)] rounded-3xl bg-borde" />
+          <div className="aspect-square w-full max-w-[min(320px,28vh)] rounded-3xl bg-borde" />
         )}
         <p className="text-[clamp(1rem,2.8vh,1.25rem)] text-suave">
           o entra con el código <span className="font-display font-bold tracking-[4px] text-texto">{codigo}</span>
         </p>
       </div>
-      <div className="flex flex-col gap-[1.5vh]">
+      {/* La lista cede sitio si la pantalla es baja: los botones de abajo siempre caben. */}
+      <div className="flex min-h-0 flex-1 flex-col gap-[1.5vh] overflow-hidden">
         <h3 className="text-[clamp(0.8rem,2.2vh,1rem)] font-semibold uppercase tracking-[3px] text-suave">A continuación</h3>
         {proximas.length === 0 ? (
           <p className="text-xl text-tenue">La cola está vacía.</p>
@@ -505,6 +496,34 @@ function LateralPantallaGrande({ codigo, proximas }: { codigo: string; proximas:
             ))}
           </ol>
         )}
+      </div>
+      {/* Abajo del todo, en la franja: no tapan el vídeo. */}
+      <div className="flex shrink-0 gap-3">
+        {onSaltar && (
+          <button
+            type="button"
+            onClick={onSaltar}
+            disabled={saltando}
+            aria-label="Pasar a la siguiente canción"
+            className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-borde text-base font-semibold disabled:opacity-60"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M5 5.5v13a1 1 0 0 0 1.5.86L16 13.7V18a1 1 0 0 0 2 0V6a1 1 0 0 0-2 0v4.3L6.5 4.64A1 1 0 0 0 5 5.5Z" />
+            </svg>
+            {saltando ? "Pasando…" : "Siguiente"}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onSalir}
+          aria-label="Salir de la pantalla grande"
+          className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-borde text-base font-semibold"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+          </svg>
+          Salir
+        </button>
       </div>
     </aside>
   );
