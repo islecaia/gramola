@@ -119,6 +119,9 @@ export interface AjustesSala {
 /** Participante de la lista de «Gestionar sala» (FR-019). */
 export interface ParticipanteSala extends Participante {
   creado: string;
+  /** HU12: cuándo se le sacó de la sala y hasta cuándo (null = sin límite). Sin expulsar, los dos null. */
+  expulsadoEl: string | null;
+  expulsadoHasta: string | null;
 }
 
 /** skip_reason de una canción saltada a mano (FR-017): no se avisa como error ni bloquea. */

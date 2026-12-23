@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
+import { expulsionVigente, textoExpulsion } from "./expulsion";
 import { esCodigoValido, hashToken, normalizarCodigo } from "./sala";
 import { supabaseServidor } from "./supabase-servidor";
 import { CADUCIDAD_SALA_MS, type Participante, type Rol, type SalaPublica } from "./tipos";
@@ -52,6 +53,10 @@ export async function autenticar(db: SupabaseClient, salaId: string, token: unkn
   return fila ? aParticipante(fila) : null;
 }
 
+/** HU12 / FR-032: quien está expulsado no puede hacer nada en la sala hasta que acabe la expulsión. */
+export const EXPULSADO = (hasta: string | null) =>
+  error(textoExpulsion(hasta, Date.now()), 403, { expulsado: true, hasta });
+
 export const SIN_SESION = () =>
   error("Tu sesión en esta sala ya no es válida. Recarga la página.", 401, { tokenInvalido: true });
 
@@ -103,10 +108,14 @@ export async function participanteDelToken(db: SupabaseClient, token: unknown) {
   if (typeof token !== "string" || !token) return null;
   const { data } = await db
     .from("participant_tokens")
-    .select("participants!inner(id, alias, role, room_id)")
+    .select("participants!inner(id, alias, role, room_id, expelled_at, expelled_until)")
     .eq("token_hash", hashToken(token))
     .maybeSingle();
-  return (data?.participants as unknown as { id: string; alias: string; role: Rol; room_id: string } | undefined) ?? null;
+  return (
+    (data?.participants as unknown as
+      | { id: string; alias: string; role: Rol; room_id: string; expelled_at: string | null; expelled_until: string | null }
+      | undefined) ?? null
+  );
 }
 
 /**
@@ -119,5 +128,7 @@ export async function abrirSalaConSesion(request: Request, codigoCrudo: string):
   const db = supabaseServidor();
   const [abierta, fila] = await Promise.all([abrirSala(codigoCrudo), db ? participanteDelToken(db, cuerpo.token) : null]);
   if (abierta instanceof Response) return abierta;
-  return fila && fila.room_id === abierta.sala.id ? { ...abierta, cuerpo, yo: aParticipante(fila) } : SIN_SESION();
+  if (!fila || fila.room_id !== abierta.sala.id) return SIN_SESION();
+  const expulsion = expulsionVigente(fila, Date.now());
+  return expulsion ? EXPULSADO(expulsion.hasta) : { ...abierta, cuerpo, yo: aParticipante(fila) };
 }

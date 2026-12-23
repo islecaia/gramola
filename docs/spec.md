@@ -194,6 +194,22 @@ Como anfitrión, quiero marcar estilos que no se admiten en mi fiesta (por ejemp
 4. **Dado** que una canción espera en la cola, **Cuando** abro su selector de estilo, **Entonces** los estilos no admitidos no aparecen.
 5. **Dado** que miro los estilos de la sala, **Cuando** intento marcar «Otros» como no admitido, **Entonces** no se puede (es donde van las canciones que no se reconocen).
 
+### Historia de Usuario 12 - Expulsar a alguien de la sala (Prioridad: P3)
+
+Como anfitrión, quiero sacar de la sala a quien la esté liando, un rato o del todo, para que la fiesta siga bien.
+
+**Por qué esta prioridad**: lo pidió Ismael el 23/12, cuando el resto ya funcionaba. En una fiesta casi nunca hace falta, pero cuando hace falta no hay otra forma de pararlo.
+
+**Test independiente**: con dos dispositivos, el anfitrión saca al invitado durante 15 minutos; la pantalla del invitado cambia al momento a «Un administrador te ha sacado de esta sala», sus canciones que esperaban salen de la cola y no puede volver a entrar hasta que pase el tiempo o el anfitrión le readmita.
+
+**Escenarios de aceptación**:
+1. **Dado** que soy anfitrión, **Cuando** en «Personas» pulso «Expulsar» en un invitado o un administrador y escribo los minutos (de 1 a 1440; por defecto 15) o elijo «Sin límite», **Entonces** sale de la sala y sus canciones que esperan salen de la cola.
+2. **Dado** que soy administrador, **Cuando** miro «Personas», **Entonces** puedo expulsar a invitados, pero no al anfitrión ni a otros administradores.
+3. **Dado** que me han expulsado, **Cuando** estoy en la sala, **Entonces** mi pantalla cambia al momento a «Un administrador te ha sacado de esta sala» y, si es temporal, cuánto falta para poder volver. No puedo buscar, añadir ni ver la cola.
+4. **Dado** que me han expulsado, **Cuando** recargo o vuelvo a abrir el enlace desde el mismo navegador, aunque intente entrar con otro alias, **Entonces** veo el mismo aviso mientras dure la expulsión.
+5. **Dado** que la expulsión era temporal, **Cuando** pasa el tiempo, **Entonces** vuelvo a entrar solo, con mi alias de antes, sin recargar.
+6. **Dado** que soy anfitrión (o administrador, si el expulsado era invitado), **Cuando** pulso «Readmitir» en «Sacados de la sala», **Entonces** su pantalla vuelve a la sala sola, sin recargar.
+
 ### Casos límite
 
 - ¿Qué pasa si el anfitrión cierra el navegador? La sala sigue existiendo y la cola se conserva; al volver, recupera su rol.
@@ -240,13 +256,14 @@ Como anfitrión, quiero marcar estilos que no se admiten en mi fiesta (por ejemp
 - **FR-028**: Con el modo activo, el sistema DEBE reproducir bloques de hasta N canciones del mismo estilo, en el orden de la cola dentro de cada estilo. El primer bloque es del estilo de la primera canción de la cola; tras cada bloque, suena el estilo de la siguiente canción de la cola que sea de otro estilo (si solo quedan del mismo, sigue con ellas). (Cambio del 23/12: antes seguía un orden de rotación fijo de la sala.)
 - **FR-029**: Anfitrión y administradores DEBEN poder cambiar el estilo de una canción de la cola.
 - **FR-030**: El sistema DEBE mostrar a todos los participantes la lista de canciones que ya sonaron o se saltaron en la sala, de la más reciente a la más antigua, con título, quién la puso, la hora y si se saltó.
+- **FR-032**: El anfitrión DEBE poder expulsar a invitados y administradores, y los administradores a invitados, durante los minutos que elija quien expulsa (de 1 a 1440) o sin límite. Al anfitrión no se le puede expulsar. El expulsado DEBE perder al momento el acceso a la sala (no puede buscar, añadir ni ver la cola), con un aviso de cuánto falta si es temporal, y sus canciones en espera DEBEN salir de la cola. Quien puede expulsar DEBE poder readmitir antes de tiempo. Limitación asumida: sin cuentas de usuario, alguien expulsado puede volver con otro alias desde otro navegador.
 - **FR-031**: Anfitrión y administradores DEBEN poder marcar estilos de la sala como no admitidos (salvo «Otros»). El sistema DEBE rechazar las canciones que se detecten de un estilo no admitido, diciendo cuál, y sacar de la cola las que ya esperaban de ese estilo. Anfitrión y administradores DEBEN poder añadir igualmente una canción rechazada (entra como «Otros»).
 - **FR-023**: El anfitrión DEBE poder cerrar la sala; el sistema DEBE cerrarla automáticamente tras 5 días sin actividad.
 
 ### Entidades clave
 
 - **Sala**: espacio de una fiesta. Nombre, código corto, anfitrión, ajustes, estado (activa/cerrada), fecha de creación.
-- **Participante**: persona en una sala. Alias, rol (anfitrión/administrador/invitado), conectado o no.
+- **Participante**: persona en una sala. Alias, rol (anfitrión/administrador/invitado), conectado o no, y si está expulsado (desde cuándo y hasta cuándo, o sin límite).
 - **Canción en cola**: vídeo de YouTube pedido en una sala. Identificador del vídeo, título, canal, duración, miniatura, estilo (si el modo está activo), quién la añadió, cuándo, posición, estado (en cola / sonando / sonada / saltada).
 - **Historial de reproducción**: canciones que ya sonaron en la sala y cuándo, usado para aplicar el bloqueo.
 - **Estilo**: categoría musical definida en la sala (nombre, posición en la lista de la sala, que da su color, y si se admite o no).

@@ -56,13 +56,20 @@ export function useParticipantes(salaId: string) {
     if (!supabase) return;
     const { data } = await supabase
       .from("participants")
-      .select("id, alias, role, created_at")
+      .select("id, alias, role, created_at, expelled_at, expelled_until")
       .eq("room_id", salaId)
       .order("created_at");
     if (!data) return;
     setParticipantes(
       data
-        .map((f) => ({ id: f.id, alias: f.alias, rol: f.role as Rol, creado: f.created_at }))
+        .map((f) => ({
+          id: f.id,
+          alias: f.alias,
+          rol: f.role as Rol,
+          creado: f.created_at,
+          expulsadoEl: f.expelled_at ?? null,
+          expulsadoHasta: f.expelled_until ?? null,
+        }))
         .sort((a, b) => ORDEN_ROL[a.rol] - ORDEN_ROL[b.rol]),
     );
   }, [salaId]);

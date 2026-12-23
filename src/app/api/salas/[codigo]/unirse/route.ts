@@ -1,5 +1,6 @@
 import { after } from "next/server";
-import { DUPLICADO, abrirSala, aParticipante, error, leerCuerpo, marcarActividad, participanteDelToken } from "@/lib/api";
+import { DUPLICADO, EXPULSADO, abrirSala, aParticipante, error, leerCuerpo, marcarActividad, participanteDelToken } from "@/lib/api";
+import { expulsionVigente } from "@/lib/expulsion";
 import { supabaseServidor } from "@/lib/supabase-servidor";
 import { generarToken, hashToken, limpiarTexto } from "@/lib/sala";
 import type { RespuestaEntrada } from "@/lib/tipos";
@@ -22,6 +23,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
 
   if (typeof cuerpo.token === "string" && cuerpo.token) {
     const yo = delToken && delToken.room_id === sala.id ? aParticipante(delToken) : null;
+    // HU12: quien está expulsado ve el aviso, también al recargar o volver con su sesión.
+    const expulsion = delToken && yo ? expulsionVigente(delToken, Date.now()) : null;
+    if (expulsion) return EXPULSADO(expulsion.hasta);
+    // Una expulsión que ya acabó se borra al volver, para que deje de salir en «Sacados de la sala».
+    if (yo && delToken?.expelled_at)
+      after(() => db.from("participants").update({ expelled_at: null, expelled_until: null }).eq("id", yo.id));
     if (yo) {
       marcarActividad(db, sala.id, yo.id);
       const respuesta: RespuestaEntrada = { sala, token: cuerpo.token, participante: yo };
