@@ -24,6 +24,8 @@ export interface Estilo {
   nombre: string;
   /** Posición en la lista de estilos de la sala (0 = el primero). Solo ordena la lista y da el color. */
   posicion: number;
+  /** FR-031: estilo no admitido en la sala; sus canciones no entran en la cola. */
+  excluido?: boolean;
 }
 
 /** Lo mínimo que hace falta de una canción para ordenarla. Las de la cola, en orden de llegada. */
@@ -78,10 +80,10 @@ export const MENSAJE_RANGO_BLOQUE = `Las canciones por bloque tienen que estar e
  */
 export function validarListaEstilos(
   valor: unknown,
-): { ok: true; estilos: { id: string | null; nombre: string }[] } | { ok: false; mensaje: string } {
+): { ok: true; estilos: { id: string | null; nombre: string; excluido: boolean }[] } | { ok: false; mensaje: string } {
   if (!Array.isArray(valor) || valor.length === 0) return { ok: false, mensaje: "La sala necesita al menos un estilo." };
   if (valor.length > MAX_ESTILOS) return { ok: false, mensaje: `Como mucho ${MAX_ESTILOS} estilos.` };
-  const estilos: { id: string | null; nombre: string }[] = [];
+  const estilos: { id: string | null; nombre: string; excluido: boolean }[] = [];
   const vistos = new Set<string>();
   for (const item of valor) {
     const crudo = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
@@ -91,7 +93,10 @@ export function validarListaEstilos(
     const clave = normalizarNombre(nombre);
     if (vistos.has(clave)) return { ok: false, mensaje: `«${nombre}» está repetido.` };
     vistos.add(clave);
-    estilos.push({ id: typeof crudo.id === "string" && crudo.id ? crudo.id : null, nombre });
+    const excluido = crudo.excluido === true;
+    if (excluido && clave === normalizarNombre(ESTILO_OTROS))
+      return { ok: false, mensaje: `«${ESTILO_OTROS}» no se puede marcar como no admitido: es donde van las canciones que no se reconocen.` };
+    estilos.push({ id: typeof crudo.id === "string" && crudo.id ? crudo.id : null, nombre, excluido });
   }
   if (!vistos.has(normalizarNombre(ESTILO_OTROS)))
     return { ok: false, mensaje: `«${ESTILO_OTROS}» no se puede quitar: es donde van las canciones que no se reconocen.` };
@@ -157,6 +162,27 @@ export function ordenarPorBloques<T extends ConEstilo>(
     ultimo = siguiente.estilo;
   }
   return bloques;
+}
+
+/** FR-031: si el estilo detectado no se admite en la sala, el aviso para quien quería añadirla; si no, null. */
+export function avisoEstiloNoAdmitido(estilo: Estilo | null | undefined): string | null {
+  return estilo?.excluido ? `En esta sala no se admite ${estilo.nombre}.` : null;
+}
+
+/**
+ * FR-031: de la lista que se va a guardar, los estilos que pasan a no admitidos y tienen canciones esperando
+ * (saldrán de la cola al guardar), para avisar antes.
+ */
+export function estilosQueSalenDeLaCola(
+  lista: readonly { id: string | null; nombre: string; excluido: boolean }[],
+  estilos: readonly Estilo[],
+  cola: readonly ConEstilo[],
+): { id: string; nombre: string }[] {
+  return lista.flatMap((e) =>
+    e.excluido && e.id && !estilos.find((x) => x.id === e.id)?.excluido && cola.some((c) => c.estiloId === e.id)
+      ? [{ id: e.id, nombre: e.nombre }]
+      : [],
+  );
 }
 
 /** La cola en el orden en que va a sonar, como lista plana. */

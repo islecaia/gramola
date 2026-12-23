@@ -15,8 +15,8 @@ export interface ModoEstilos {
 }
 
 export async function leerEstilos(db: SupabaseClient, salaId: string): Promise<Estilo[]> {
-  const { data } = await db.from("styles").select("id, name, position").eq("room_id", salaId).order("position");
-  return (data ?? []).map((f) => ({ id: f.id, nombre: f.name, posicion: f.position }));
+  const { data } = await db.from("styles").select("id, name, position, excluded").eq("room_id", salaId).order("position");
+  return (data ?? []).map((f) => ({ id: f.id, nombre: f.name, posicion: f.position, excluido: Boolean(f.excluded) }));
 }
 
 export async function leerModoEstilos(db: SupabaseClient, salaId: string): Promise<ModoEstilos> {

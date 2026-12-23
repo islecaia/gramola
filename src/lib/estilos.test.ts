@@ -6,6 +6,8 @@ import {
   ordenDeReproduccion,
   ordenarPorBloques,
   turnoActual,
+  avisoEstiloNoAdmitido,
+  estilosQueSalenDeLaCola,
   validarListaEstilos,
   validarTamanoBloque,
   type Estilo,
@@ -150,13 +152,19 @@ describe("validarListaEstilos (FR-026)", () => {
     expect(validarListaEstilos([{ id: "a", nombre: "  Pop  " }, { nombre: "Indie  rock" }, { nombre: "Otros" }])).toEqual({
       ok: true,
       estilos: [
-        { id: "a", nombre: "Pop" },
-        { id: null, nombre: "Indie rock" },
-        { id: null, nombre: "Otros" },
+        { id: "a", nombre: "Pop", excluido: false },
+        { id: null, nombre: "Indie rock", excluido: false },
+        { id: null, nombre: "Otros", excluido: false },
       ],
     });
   });
   it("«Otros» es obligatorio", () => expect(validarListaEstilos([{ nombre: "Pop" }]).ok).toBe(false));
+  it("guarda qué estilos no se admiten (FR-031)", () => {
+    const r = validarListaEstilos([{ nombre: "Reggaetón", excluido: true }, { nombre: "Otros", excluido: "sí" }]);
+    expect(r.ok && r.estilos.map((e) => e.excluido)).toEqual([true, false]);
+  });
+  it("«Otros» no se puede marcar como no admitido", () =>
+    expect(validarListaEstilos([{ nombre: "Pop" }, { nombre: "Otros", excluido: true }]).ok).toBe(false));
   it("sin repetidos (sin mirar tildes ni mayúsculas)", () =>
     expect(validarListaEstilos([{ nombre: "Electrónica" }, { nombre: "electronica" }, { nombre: "Otros" }]).ok).toBe(false));
   it("sin nombres vacíos ni lista vacía", () => {
@@ -191,5 +199,24 @@ describe("colaTrasMoverGrupos (arrastrar grupos en la cola)", () => {
     expect(bloques.map((b) => b.estiloId)).toEqual(["rock", "pop", "lat", "elec", "rock", "pop"]);
     const nueva = colaTrasMoverGrupos(bloques, [2, 1, 3], true);
     expect(estilosDe(nueva, turno).slice(0, 4)).toEqual(["rock", "lat", "pop", "elec"]);
+  });
+});
+
+describe("avisoEstiloNoAdmitido (FR-031)", () => {
+  it("si el estilo no se admite, dice cuál", () =>
+    expect(avisoEstiloNoAdmitido({ id: "r", nombre: "Reggaetón", posicion: 0, excluido: true })).toBe("En esta sala no se admite Reggaetón."));
+  it("si se admite o no hay estilo, nada", () => {
+    expect(avisoEstiloNoAdmitido({ id: "p", nombre: "Pop", posicion: 0 })).toBeNull();
+    expect(avisoEstiloNoAdmitido(null)).toBeNull();
+  });
+});
+
+describe("estilosQueSalenDeLaCola (aviso antes de guardar, FR-031)", () => {
+  const lista = ESTILOS.map((e) => ({ id: e.id as string | null, nombre: e.nombre, excluido: e.id === "elec" || e.id === "rock" }));
+  it("avisa de los que se acaban de marcar y tienen canciones esperando", () =>
+    expect(estilosQueSalenDeLaCola(lista, ESTILOS, cola("e1", "p1"))).toEqual([{ id: "elec", nombre: "Electrónica" }]));
+  it("no avisa de los que ya estaban marcados", () => {
+    const yaMarcado = ESTILOS.map((e) => (e.id === "elec" ? { ...e, excluido: true } : e));
+    expect(estilosQueSalenDeLaCola(lista, yaMarcado, cola("e1"))).toEqual([]);
   });
 });

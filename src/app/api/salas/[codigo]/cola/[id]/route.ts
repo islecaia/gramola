@@ -54,8 +54,9 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
     return error("Solo quien la añadió, el anfitrión o un admin pueden cambiar su estilo.", 403);
 
   const estiloId = typeof cuerpo.estiloId === "string" ? cuerpo.estiloId : "";
-  const { data: estilo } = await db.from("styles").select("id, name").eq("id", estiloId).eq("room_id", sala.id).maybeSingle();
+  const { data: estilo } = await db.from("styles").select("id, name, excluded").eq("id", estiloId).eq("room_id", sala.id).maybeSingle();
   if (!estilo) return error("Ese estilo no existe en esta sala.", 400);
+  if (estilo.excluded) return error(`En esta sala no se admite ${estilo.name}.`, 422);
 
   await db.from("queue_items").update({ style_id: estilo.id }).eq("id", id).eq("status", "queued");
   marcarActividad(db, sala.id, yo.id);

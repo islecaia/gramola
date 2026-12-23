@@ -29,6 +29,8 @@ export default function BuscarSeccion({ codigo, token, sonando, enCola, onSesion
   const [estado, setEstado] = useState<EstadoBusqueda>({ tipo: "inicio" });
   const [anadiendo, setAnadiendo] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  // FR-031: canción rechazada por un estilo no admitido que el anfitrión o un admin pueden añadir igualmente.
+  const [rechazada, setRechazada] = useState<{ video: ResultadoBusqueda; texto: string } | null>(null);
   const entrada = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -67,19 +69,23 @@ export default function BuscarSeccion({ codigo, token, sonando, enCola, onSesion
 
   const hayBusqueda = estado.tipo === "resultados" || estado.tipo === "error";
 
-  async function anadir(video: ResultadoBusqueda) {
+  async function anadir(video: ResultadoBusqueda, admitir = false) {
     setAnadiendo(video.youtubeId);
+    setRechazada(null);
     try {
       const res = await fetch(`/api/salas/${codigo}/cola`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, youtubeId: video.youtubeId }),
+        body: JSON.stringify({ token, youtubeId: video.youtubeId, admitir }),
       });
       const datos = await res.json();
       // HU9: con el modo por estilos, la canción entra con el estilo detectado; se cambia desde la cola si hace falta.
       if (res.ok) setAviso({ ok: true, texto: `«${datos.titulo}» añadida` });
       else if (datos.tokenInvalido) onSesionCaducada();
-      else setAviso({ ok: false, texto: datos.error ?? "No se pudo añadir." });
+      else if (datos.estiloNoAdmitido && datos.puedeAdmitir) {
+        setAviso(null);
+        setRechazada({ video, texto: datos.error });
+      } else setAviso({ ok: false, texto: datos.error ?? "No se pudo añadir." });
     } catch {
       setAviso({ ok: false, texto: "No hay conexión: la canción no se ha añadido." });
     } finally {
@@ -157,6 +163,28 @@ export default function BuscarSeccion({ codigo, token, sonando, enCola, onSesion
             <span aria-hidden="true">{aviso.ok ? "✓" : "!"}</span>
             {aviso.texto}
           </p>
+        )}
+
+        {rechazada && (
+          <div role="alert" className="flex flex-col gap-2 rounded-xl border border-acento/50 p-4">
+            <p className="text-sm font-medium text-acento">{rechazada.texto}</p>
+            <p className="text-sm text-suave">
+              Si el estilo detectado no es el suyo, puedes añadirla igualmente: entra como «Otros» y luego le pones su estilo en la cola.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={anadiendo !== null}
+                onClick={() => anadir(rechazada.video, true)}
+                className="min-h-11 rounded-xl bg-acento px-4 text-base font-semibold text-acento-tinta disabled:opacity-50"
+              >
+                Añadirla igualmente
+              </button>
+              <button type="button" onClick={() => setRechazada(null)} className="min-h-11 px-3 text-base font-medium text-suave">
+                Dejarlo
+              </button>
+            </div>
+          </div>
         )}
 
         {hayBusqueda && botonCerrar}

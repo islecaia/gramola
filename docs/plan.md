@@ -169,6 +169,13 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Arrastrar un grupo en la cola ya no cambia la rotación: guarda la cola entera en el orden nuevo (`colaTrasMoverGrupos` + `PATCH /api/salas/[codigo]/cola` con `{ token, orden }`, que reparte las `position` de ahora con `posicionesReordenadas`; 409 si la cola cambió entretanto). Con ese orden, `ordenarPorBloques` da los grupos tal como se soltaron. El bloque a medias del turno se queda primero y no se arrastra.
 - «Ya está en la cola (posición N)» al añadir usa el orden en que va a sonar (`ordenEnCola` en el servidor).
 
+## Estilos no admitidos (HU11, FR-031, 23/12)
+
+- Migración `supabase/migrations/0003_estilos_no_admitidos.sql`: `styles.excluded boolean not null default false`. Compatible hacia atrás (la versión anterior no la lee). Hay que ejecutarla en el SQL Editor de Supabase antes de desplegar este cambio.
+- Ajustes: en «Gestionar sala → Estilos», cada estilo (menos «Otros») tiene un botón «No admitir» / «Admitir». Se guarda con la lista (`PATCH /api/salas/[codigo]/estilos`, `estilos: [{ id, nombre, excluido }]`; `validarListaEstilos` no deja excluir «Otros»). Al guardar, las canciones que esperan con un estilo no admitido pasan a `removed`; antes de guardar se avisa de cuáles saldrán.
+- Al añadir (`POST /cola`): si la sala tiene algún estilo no admitido, se detecta el estilo aunque el modo por estilos esté apagado. Si sale uno no admitido, 422 «En esta sala no se admite X» (`avisoEstiloNoAdmitido`). Anfitrión y admins ven «Añadirla igualmente» (`admitir: true`): entra como «Otros», porque lo normal es que la detección se haya equivocado.
+- El selector de estilo de la cola no ofrece estilos no admitidos y `PATCH /cola/[id]` los rechaza.
+
 ## Orden de construcción (≈1 h al día)
 
 | # | Tarea | Historias | Días aprox. |
