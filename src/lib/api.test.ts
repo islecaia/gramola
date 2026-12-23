@@ -135,7 +135,7 @@ describe("abrirSalaConSesion con alguien expulsado (HU12, FR-032)", () => {
     conExpulsion(hace(5), null);
     const r = (await abrirSalaConSesion(pedir(), "KBUKBB")) as Response;
     expect(r.status).toBe(403);
-    expect(await r.json()).toMatchObject({ expulsado: true, hasta: null, error: "Te han sacado de esta sala." });
+    expect(await r.json()).toMatchObject({ expulsado: true, hasta: null, error: "Un administrador te ha sacado de esta sala." });
   });
 
   it("con la expulsión ya acabada, puede volver", async () => {

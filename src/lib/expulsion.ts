@@ -54,12 +54,12 @@ export function expulsionVigente(
 
 /** Texto para quien ha sido expulsado (lo ve en su pantalla y en la respuesta de la API). */
 export function textoExpulsion(hasta: string | null, ahora: number): string {
-  if (hasta === null) return "Te han sacado de esta sala.";
+  if (hasta === null) return "Un administrador te ha sacado de esta sala.";
   const minutos = Math.max(
     1,
     Math.ceil((new Date(hasta).getTime() - ahora) / 60_000),
   );
-  return `Te han sacado de esta sala. Podrás volver a entrar en ${minutos === 1 ? "1 minuto" : `${minutos} minutos`}.`;
+  return `Un administrador te ha sacado de esta sala. Podrás volver a entrar en ${minutos === 1 ? "1 minuto" : `${minutos} minutos`}.`;
 }
 
 /** Si un participante de la lista está fuera de la sala ahora (expulsión en vigor). */

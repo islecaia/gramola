@@ -200,12 +200,12 @@ Como anfitrión, quiero sacar de la sala a quien la esté liando, un rato o del 
 
 **Por qué esta prioridad**: lo pidió Ismael el 23/12, cuando el resto ya funcionaba. En una fiesta casi nunca hace falta, pero cuando hace falta no hay otra forma de pararlo.
 
-**Test independiente**: con dos dispositivos, el anfitrión saca al invitado durante 15 minutos; la pantalla del invitado cambia al momento a «Te han sacado de esta sala», sus canciones que esperaban salen de la cola y no puede volver a entrar hasta que pase el tiempo o el anfitrión le readmita.
+**Test independiente**: con dos dispositivos, el anfitrión saca al invitado durante 15 minutos; la pantalla del invitado cambia al momento a «Un administrador te ha sacado de esta sala», sus canciones que esperaban salen de la cola y no puede volver a entrar hasta que pase el tiempo o el anfitrión le readmita.
 
 **Escenarios de aceptación**:
 1. **Dado** que soy anfitrión, **Cuando** en «Personas» pulso «Expulsar» en un invitado o un administrador y elijo 15 min, 1 hora o «Sin límite», **Entonces** sale de la sala y sus canciones que esperan salen de la cola.
 2. **Dado** que soy administrador, **Cuando** miro «Personas», **Entonces** puedo expulsar a invitados, pero no al anfitrión ni a otros administradores.
-3. **Dado** que me han expulsado, **Cuando** estoy en la sala, **Entonces** mi pantalla cambia al momento a «Te han sacado de esta sala» y, si es temporal, cuánto falta para poder volver. No puedo buscar, añadir ni ver la cola.
+3. **Dado** que me han expulsado, **Cuando** estoy en la sala, **Entonces** mi pantalla cambia al momento a «Un administrador te ha sacado de esta sala» y, si es temporal, cuánto falta para poder volver. No puedo buscar, añadir ni ver la cola.
 4. **Dado** que me han expulsado, **Cuando** recargo o vuelvo a abrir el enlace desde el mismo navegador, aunque intente entrar con otro alias, **Entonces** veo el mismo aviso mientras dure la expulsión.
 5. **Dado** que la expulsión era temporal y ha pasado el tiempo, **Cuando** pulso «Volver a entrar», **Entonces** entro con mi alias de antes.
 6. **Dado** que soy anfitrión (o administrador, si el expulsado era invitado), **Cuando** pulso «Readmitir» en «Sacados de la sala», **Entonces** puede volver a entrar sin esperar.

@@ -59,13 +59,13 @@ describe("expulsionVigente", () => {
 
 describe("textoExpulsion", () => {
   it("sin límite", () =>
-    expect(textoExpulsion(null, AHORA)).toBe("Te han sacado de esta sala."));
+    expect(textoExpulsion(null, AHORA)).toBe("Un administrador te ha sacado de esta sala."));
   it("temporal: los minutos que faltan, redondeando hacia arriba", () => {
     expect(textoExpulsion(enMin(44.2), AHORA)).toBe(
-      "Te han sacado de esta sala. Podrás volver a entrar en 45 minutos.",
+      "Un administrador te ha sacado de esta sala. Podrás volver a entrar en 45 minutos.",
     );
     expect(textoExpulsion(enMin(0.3), AHORA)).toBe(
-      "Te han sacado de esta sala. Podrás volver a entrar en 1 minuto.",
+      "Un administrador te ha sacado de esta sala. Podrás volver a entrar en 1 minuto.",
     );
   });
 });

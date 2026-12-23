@@ -144,13 +144,13 @@ function Expulsado({ hasta, onReintentar }: { hasta: string | null; onReintentar
   const acabada = hasta !== null && new Date(hasta).getTime() <= ahora;
   return (
     <Centrado>
-      <h1 className="font-display text-2xl font-bold">{acabada ? "Ya puedes volver" : "Te han sacado de esta sala"}</h1>
+      <h1 className="font-display text-2xl font-bold">{acabada ? "Ya puedes volver" : "Un administrador te ha sacado de esta sala"}</h1>
       <p className="text-suave">
         {acabada
           ? "Ha pasado el tiempo: vuelve a entrar con tu alias."
           : hasta === null
-            ? "El anfitrión o un admin te ha sacado de la sala."
-            : textoExpulsion(hasta, ahora).replace("Te han sacado de esta sala. ", "")}
+            ? "No puedes volver a entrar en esta sala."
+            : textoExpulsion(hasta, ahora).replace("Un administrador te ha sacado de esta sala. ", "")}
       </p>
       {acabada && (
         <button type="button" onClick={onReintentar} className={`${claseBotonPrincipal} w-full`}>
