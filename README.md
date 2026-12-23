@@ -6,6 +6,8 @@ No es solo para fiestas: sirve siempre que varias personas comparten un altavoz,
 
 Proyecto construido 100 % con Claude Code para el Hackathon de Vibe Coding (Big School, E8).
 
+**Pruébala:** https://gramola-nu.vercel.app
+
 - Especificación (el QUÉ): [docs/spec.md](docs/spec.md)
 - Plan técnico (el CÓMO): [docs/plan.md](docs/plan.md)
 - Diseño: [docs/design/](docs/design/README.md) · [lienzo original](https://claude.ai/artifact/Ct5gdCGb2CiQaZ41ANgwtb)

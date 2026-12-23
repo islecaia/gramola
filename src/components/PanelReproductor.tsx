@@ -427,31 +427,31 @@ function LateralPantallaGrande({ codigo, proximas }: { codigo: string; proximas:
   }, [codigo]);
 
   return (
-    <aside className="flex w-[min(34vw,460px)] shrink-0 flex-col gap-8 overflow-hidden bg-[#0A090D] px-10 py-12">
-      <div className="flex flex-col items-center gap-5 text-center">
-        <h2 className="font-display text-4xl font-bold leading-tight">Escanea y pon tu canción</h2>
+    <aside className="flex w-[min(34vw,460px)] shrink-0 flex-col gap-[3vh] overflow-hidden bg-[#0A090D] px-10 py-[4vh]">
+      <div className="flex flex-col items-center gap-[2.5vh] text-center">
+        <h2 className="font-display text-[clamp(1.5rem,4.5vh,2.25rem)] font-bold leading-tight">Escanea y pon tu canción</h2>
         {qr ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={qr} alt={`QR para entrar en la sala ${codigo}`} className="aspect-square w-full max-w-[320px] rounded-3xl bg-white p-3" />
+          <img src={qr} alt={`QR para entrar en la sala ${codigo}`} className="aspect-square w-full max-w-[min(320px,32vh)] rounded-3xl bg-white p-3" />
         ) : (
-          <div className="aspect-square w-full max-w-[320px] rounded-3xl bg-borde" />
+          <div className="aspect-square w-full max-w-[min(320px,32vh)] rounded-3xl bg-borde" />
         )}
-        <p className="text-xl text-suave">
+        <p className="text-[clamp(1rem,2.8vh,1.25rem)] text-suave">
           o entra con el código <span className="font-display font-bold tracking-[4px] text-texto">{codigo}</span>
         </p>
       </div>
-      <div className="flex flex-col gap-4">
-        <h3 className="text-base font-semibold uppercase tracking-[3px] text-suave">A continuación</h3>
+      <div className="flex flex-col gap-[1.5vh]">
+        <h3 className="text-[clamp(0.8rem,2.2vh,1rem)] font-semibold uppercase tracking-[3px] text-suave">A continuación</h3>
         {proximas.length === 0 ? (
           <p className="text-xl text-tenue">La cola está vacía.</p>
         ) : (
-          <ol className="flex flex-col gap-4">
+          <ol className="flex flex-col gap-[2vh]">
             {proximas.map((c, i) => (
               <li key={c.id} className="flex items-baseline gap-4">
-                <span className="font-display text-2xl font-bold text-acento">{i + 1}</span>
+                <span className="font-display text-[clamp(1.125rem,3.3vh,1.5rem)] font-bold text-acento">{i + 1}</span>
                 <div className="min-w-0">
-                  <p className="truncate text-2xl font-semibold">{c.titulo}</p>
-                  {c.aliasAnadidaPor && <p className="truncate text-lg text-tenue">la puso {c.aliasAnadidaPor}</p>}
+                  <p className="truncate text-[clamp(1.125rem,3.3vh,1.5rem)] font-semibold">{c.titulo}</p>
+                  {c.aliasAnadidaPor && <p className="truncate text-[clamp(0.875rem,2.5vh,1.125rem)] text-tenue">la puso {c.aliasAnadidaPor}</p>}
                 </div>
               </li>
             ))}

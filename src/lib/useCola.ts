@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { RECIENTES_PARA_TURNO } from "./estilos";
 import { supabase } from "./supabase";
 import { MOTIVO_MANUAL, type CancionCola, type CancionSaltada, type CancionSonada, type EstadoCancion } from "./tipos";
+import { usePonerseAlDia } from "./useConexion";
 
 interface FilaCola {
   id: string;
@@ -130,6 +131,8 @@ export function useCola(salaId: string) {
       db.removeChannel(canal);
     };
   }, [salaId, leer]);
+
+  usePonerseAlDia(leer);
 
   const sonando = canciones?.find((c) => c.estado === "playing") ?? null;
   const enCola = canciones?.filter((c) => c.estado === "queued") ?? [];
