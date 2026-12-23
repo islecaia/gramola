@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { supabaseFalso, type Consulta } from "@/test/supabase-falso";
-import { bloqueosTrasSonar, etiquetaBloqueo, mensajeBloqueo } from "./bloqueo";
+import { bloqueosTrasSonar, calcularBloqueos, etiquetaBloqueo, mensajeBloqueo } from "./bloqueo";
 
 const AHORA = Date.parse("2026-12-16T21:00:00Z");
 const haceMin = (min: number) => new Date(AHORA - min * 60_000).toISOString();
@@ -94,5 +94,25 @@ describe("textos del bloqueo", () => {
     expect(etiquetaBloqueo({ definitivo: false, minutosRestantes: 42 })).toBe("Ya sonó · disponible en 42 min");
     expect(etiquetaBloqueo({ definitivo: false, minutosRestantes: 120 })).toBe("Ya sonó · disponible en 2 h");
     expect(etiquetaBloqueo({ definitivo: true })).toBe("Ya sonó en esta sala");
+  });
+});
+
+describe("calcularBloqueos (la regla pura, también para «Otra vez», FR-033)", () => {
+  const AHORA = Date.parse("2026-12-23T21:00:00Z");
+  const hace = (min: number) => new Date(AHORA - min * 60_000).toISOString();
+  const minutos = { cooldown_mode: "minutes", cooldown_minutes: 60 };
+
+  it("bloqueada mientras no pasen los minutos; libre después", () => {
+    const b = calcularBloqueos(minutos, [{ youtubeId: "a", cuando: hace(18) }, { youtubeId: "b", cuando: hace(75) }], AHORA);
+    expect(b.get("a")).toEqual({ definitivo: false, minutosRestantes: 42 });
+    expect(b.has("b")).toBe(false);
+  });
+  it("si sonó varias veces, cuenta la última", () => {
+    const b = calcularBloqueos(minutos, [{ youtubeId: "a", cuando: hace(50) }, { youtubeId: "a", cuando: hace(5) }], AHORA);
+    expect(b.get("a")).toEqual({ definitivo: false, minutosRestantes: 55 });
+  });
+  it("definitivo: siempre bloqueada; con 0 minutos, nunca", () => {
+    expect(calcularBloqueos({ cooldown_mode: "permanent", cooldown_minutes: null }, [{ youtubeId: "a", cuando: hace(600) }], AHORA).get("a")).toEqual({ definitivo: true });
+    expect(calcularBloqueos({ cooldown_mode: "minutes", cooldown_minutes: 0 }, [{ youtubeId: "a", cuando: hace(1) }], AHORA).size).toBe(0);
   });
 });

@@ -130,6 +130,8 @@ export const MOTIVO_MANUAL = "manual";
 /** Canción que ya sonó o se saltó, para la lista «Ya sonaron» (FR-030). */
 export interface CancionSonada {
   id: string;
+  /** FR-033: para volver a ponerla («Otra vez»). */
+  youtubeId: string;
   titulo: string;
   canal: string;
   miniatura: string;

@@ -22,6 +22,8 @@ export type Accion =
   | "hacerAdmin"
   /** Devolver a invitado a un admin (FR-016, decisión 7). */
   | "quitarAdmin"
+  /** Volver a poner una canción que aún está bloqueada tras sonar («Ponerla igualmente», FR-033). */
+  | "saltarBloqueo"
   /** Cambiar los ajustes de la sala (HU8). */
   | "cambiarAjustes"
   /** Cerrar la sala (FR-023). */
@@ -37,6 +39,7 @@ const QUIEN_PUEDE: Record<Accion, readonly Rol[]> = {
   hacerAdmin: ["host", "admin"],
   quitarAdmin: ["host"],
   cambiarAjustes: ["host", "admin"],
+  saltarBloqueo: ["host", "admin"],
   cerrarSala: ["host"],
 };
 

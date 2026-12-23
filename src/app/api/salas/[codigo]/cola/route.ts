@@ -34,8 +34,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
     ),
     leerModoEstilos(db, sala.id),
   ]);
+  // FR-033: anfitrión y admins pueden volver a poner igualmente una canción bloqueada («Ponerla igualmente»).
   const bloqueo = bloqueos.get(youtubeId);
-  if (bloqueo) return error(mensajeBloqueo(bloqueo), 409, { yaSono: true });
+  const saltaBloqueo = cuerpo.saltarBloqueo === true && puede(yo.rol, "saltarBloqueo");
+  if (bloqueo && !saltaBloqueo)
+    return error(mensajeBloqueo(bloqueo), 409, { yaSono: true, puedeSaltar: puede(yo.rol, "saltarBloqueo") });
 
   if ("e" in resultadoVideo) {
     if (!(resultadoVideo.e instanceof ErrorYoutube)) throw resultadoVideo.e;
