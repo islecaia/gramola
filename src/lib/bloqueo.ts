@@ -44,19 +44,35 @@ export async function bloqueosTrasSonar(
     .eq("room_id", salaId)
     .eq("status", "played")
     .in("youtube_id", youtubeIds);
-  const ahora = Date.now();
-  if (!definitivo) consulta = consulta.gte("played_at", new Date(ahora - minutos * 60_000).toISOString());
+  if (!definitivo) consulta = consulta.gte("played_at", new Date(Date.now() - minutos * 60_000).toISOString());
   const { data } = await consulta;
+  return calcularBloqueos(sala, (data ?? []).map((f) => ({ youtubeId: f.youtube_id, cuando: f.played_at })), Date.now());
+}
 
-  for (const fila of data ?? []) {
+/**
+ * La regla de bloqueo, pura: a partir de las canciones que sonaron de verdad (`played`), cuáles siguen bloqueadas
+ * `ahora`. La usan el servidor (que decide) y «Ya sonaron» (para apagar «Otra vez» con el motivo).
+ */
+export function calcularBloqueos(
+  sala: AjustesBloqueo,
+  sonadas: readonly { youtubeId: string; cuando: string }[],
+  ahora: number,
+): Map<string, BloqueoSonada> {
+  const bloqueos = new Map<string, BloqueoSonada>();
+  const definitivo = sala.cooldown_mode === "permanent";
+  const minutos: number = sala.cooldown_minutes ?? 60;
+  if (!definitivo && minutos <= 0) return bloqueos;
+  for (const s of sonadas) {
     if (definitivo) {
-      bloqueos.set(fila.youtube_id, { definitivo: true });
+      bloqueos.set(s.youtubeId, { definitivo: true });
       continue;
     }
-    const restantes = Math.max(1, Math.ceil((new Date(fila.played_at).getTime() + minutos * 60_000 - ahora) / 60_000));
-    const previo = bloqueos.get(fila.youtube_id);
+    const fin = new Date(s.cuando).getTime() + minutos * 60_000;
+    if (fin <= ahora) continue;
+    const restantes = Math.max(1, Math.ceil((fin - ahora) / 60_000));
+    const previo = bloqueos.get(s.youtubeId);
     if (!previo || (!previo.definitivo && restantes > previo.minutosRestantes))
-      bloqueos.set(fila.youtube_id, { definitivo: false, minutosRestantes: restantes });
+      bloqueos.set(s.youtubeId, { definitivo: false, minutosRestantes: restantes });
   }
   return bloqueos;
 }

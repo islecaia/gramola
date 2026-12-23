@@ -210,6 +210,21 @@ Como anfitrión, quiero sacar de la sala a quien la esté liando, un rato o del 
 5. **Dado** que la expulsión era temporal, **Cuando** pasa el tiempo, **Entonces** vuelvo a entrar solo, con mi alias de antes, sin recargar.
 6. **Dado** que soy anfitrión (o administrador, si el expulsado era invitado), **Cuando** pulso «Readmitir» en «Sacados de la sala», **Entonces** su pantalla vuelve a la sala sola, sin recargar.
 
+### Historia de Usuario 13 - Otra vez: volver a poner una canción que ya sonó (Prioridad: P3)
+
+Como participante, quiero volver a poner con un toque una canción de «Ya sonaron», para repetir la que más ha gustado sin tener que buscarla.
+
+**Por qué esta prioridad**: lo pidió Ismael el 23/12, cuando el resto ya funcionaba. Ahorra una búsqueda; la fiesta funciona sin ello.
+
+**Test independiente**: con el bloqueo de la sala en 0 minutos, dejar sonar una canción, pulsar «Otra vez» en «Ya sonaron» y comprobar que vuelve al final de la cola a mi nombre; con el bloqueo en 60 minutos, comprobar que un invitado ve el botón apagado con «Ya sonó · disponible en N min» y que el anfitrión puede «Ponerla igualmente».
+
+**Escenarios de aceptación**:
+1. **Dado** que una canción ya sonó y no está bloqueada, **Cuando** pulso «Otra vez», **Entonces** entra al final de la cola a mi nombre, con su estilo y las reglas de siempre.
+2. **Dado** que una canción sigue bloqueada tras sonar, **Cuando** la miro en «Ya sonaron» como invitado, **Entonces** el botón está apagado y veo el motivo («Ya sonó · disponible en 42 min» o «Ya sonó en esta sala»).
+3. **Dado** que soy anfitrión o administrador y una canción sigue bloqueada, **Cuando** pulso «Ponerla igualmente», **Entonces** entra en la cola aunque esté bloqueada.
+4. **Dado** que la canción ya está sonando o en la cola, **Cuando** la miro en «Ya sonaron», **Entonces** no hay botón y pone «Está sonando» o «Ya está en la cola».
+5. **Dado** que su estilo no se admite en la sala, **Cuando** pulso «Otra vez», **Entonces** veo «En esta sala no se admite [estilo]», como al buscarla (y anfitrión y admins pueden «Añadirla igualmente»).
+
 ### Casos límite
 
 - ¿Qué pasa si el anfitrión cierra el navegador? La sala sigue existiendo y la cola se conserva; al volver, recupera su rol.
@@ -257,6 +272,7 @@ Como anfitrión, quiero sacar de la sala a quien la esté liando, un rato o del 
 - **FR-029**: Anfitrión y administradores DEBEN poder cambiar el estilo de una canción de la cola.
 - **FR-030**: El sistema DEBE mostrar a todos los participantes la lista de canciones que ya sonaron o se saltaron en la sala, de la más reciente a la más antigua, con título, quién la puso, la hora y si se saltó.
 - **FR-032**: El anfitrión DEBE poder expulsar a invitados y administradores, y los administradores a invitados, durante los minutos que elija quien expulsa (de 1 a 1440) o sin límite. Al anfitrión no se le puede expulsar. El expulsado DEBE perder al momento el acceso a la sala (no puede buscar, añadir ni ver la cola), con un aviso de cuánto falta si es temporal, y sus canciones en espera DEBEN salir de la cola. Quien puede expulsar DEBE poder readmitir antes de tiempo. Limitación asumida: sin cuentas de usuario, alguien expulsado puede volver con otro alias desde otro navegador.
+- **FR-033**: En «Ya sonaron», cada canción DEBE tener «Otra vez» para volver a ponerla al final de la cola con las mismas reglas que al buscarla. Si sigue bloqueada tras sonar, DEBE verse el motivo y el botón apagado; anfitrión y administradores DEBEN poder ponerla igualmente.
 - **FR-031**: Anfitrión y administradores DEBEN poder marcar estilos de la sala como no admitidos (salvo «Otros»). El sistema DEBE rechazar las canciones que se detecten de un estilo no admitido, diciendo cuál, y sacar de la cola las que ya esperaban de ese estilo. Anfitrión y administradores DEBEN poder añadir igualmente una canción rechazada (entra como «Otros»).
 - **FR-023**: El anfitrión DEBE poder cerrar la sala; el sistema DEBE cerrarla automáticamente tras 5 días sin actividad.
 

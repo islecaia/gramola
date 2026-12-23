@@ -8,6 +8,7 @@ import { claseBotonPrincipal, claseInput } from "@/components/estilos";
 import { formatoDuracion, formatoMinutos } from "@/lib/formato";
 import ListaCola from "@/components/ListaCola";
 import Miniatura from "@/components/Miniatura";
+import YaSonaron from "@/components/YaSonaron";
 import { BLOQUE_POR_DEFECTO, ordenarPorBloques, turnoActual } from "@/lib/estilos";
 import { puede } from "@/lib/permisos";
 import { borrarExpulsion, borrarSesion, guardarExpulsion, guardarSesion, leerAliasRecordado, leerExpulsion, leerSesion } from "@/lib/sesion";
@@ -24,7 +25,7 @@ import { useSinRed } from "@/lib/useConexion";
 const InvitarPanel = dynamic(() => import("@/components/InvitarPanel"));
 const PanelReproductor = dynamic(() => import("@/components/PanelReproductor"));
 const GestionarSala = dynamic(() => import("@/components/GestionarSala"));
-import { NOMBRE_ROL, segundoActual, type CancionCola, type CancionSonada, type Participante, type RespuestaEntrada, type SalaPublica } from "@/lib/tipos";
+import { NOMBRE_ROL, segundoActual, type CancionCola, type Participante, type RespuestaEntrada, type SalaPublica } from "@/lib/tipos";
 
 type Estado =
   | { tipo: "cargando" }
@@ -555,7 +556,16 @@ function VistaSala({
             )}
           </section>
 
-          <YaSonaron historial={historial} yo={yo} />
+          <YaSonaron
+            codigo={sala.codigo}
+            token={token}
+            yo={yo}
+            historial={historial}
+            sonando={sonando}
+            enCola={enCola}
+            ajustes={ajustes}
+            onSesionCaducada={onSesionCaducada}
+          />
 
           <div className="lg:hidden">{gestion}</div>
         </div>
@@ -640,37 +650,3 @@ function SonandoAhora({
     </section>
   );
 }
-
-/** FR-030: lista plegable de lo que ya sonó (y lo que se saltó), de lo más reciente a lo más antiguo. */
-function YaSonaron({ historial, yo }: { historial: CancionSonada[]; yo: Participante }) {
-  if (historial.length === 0) return null;
-  return (
-    <details className="group rounded-[20px] border border-borde">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 [&::-webkit-details-marker]:hidden">
-        <span className="font-display text-lg font-bold">Ya sonaron</span>
-        <span className="flex items-center gap-2 text-[13px] text-tenue">
-          {historial.length} {historial.length === 1 ? "canción" : "canciones"}
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="transition-transform group-open:rotate-180" aria-hidden="true">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </span>
-      </summary>
-      <ol className="flex flex-col px-5 pb-3">
-        {historial.map((c) => (
-          <li key={c.id} className="flex items-center gap-3 border-t border-borde/60 py-2.5">
-            <Miniatura cancion={c} />
-            <div className="min-w-0 flex-1">
-              <p className={`truncate font-medium ${c.saltada ? "text-suave" : ""}`}>{c.titulo}</p>
-              <p className="truncate text-[13px] text-tenue">
-                {c.anadidaPor === yo.id ? "Tú" : (c.aliasAnadidaPor ?? "Alguien")} ·{" "}
-                {new Date(c.cuando).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}
-                {c.saltada && " · saltada"}
-              </p>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </details>
-  );
-}
-

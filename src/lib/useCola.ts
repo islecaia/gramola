@@ -27,6 +27,7 @@ const LIMITE_HISTORIAL = RECIENTES_PARA_TURNO;
 
 interface FilaSonada {
   id: string;
+  youtube_id: string;
   title: string;
   channel: string;
   thumbnail: string;
@@ -61,7 +62,7 @@ export function useCola(salaId: string) {
       // FR-030: «Ya sonaron», de la más reciente a la más antigua.
       supabase
         .from("queue_items")
-        .select("id, title, channel, thumbnail, added_by, status, played_at, skip_reason, style_id, participants(alias)")
+        .select("id, youtube_id, title, channel, thumbnail, added_by, status, played_at, skip_reason, style_id, participants(alias)")
         .eq("room_id", salaId)
         .in("status", ["played", "skipped"])
         .not("played_at", "is", null)
@@ -73,6 +74,7 @@ export function useCola(salaId: string) {
     setHistorial(
       filas.map((f) => ({
         id: f.id,
+        youtubeId: f.youtube_id,
         titulo: f.title,
         canal: f.channel,
         miniatura: f.thumbnail,
