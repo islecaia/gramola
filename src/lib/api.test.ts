@@ -117,3 +117,29 @@ describe("abrirSalaConSesion (sala y token a la vez)", () => {
     expect(((await abrirSalaConSesion(pedir("secreto"), "KBUKBB")) as Response).status).toBe(401);
   });
 });
+
+describe("abrirSalaConSesion con alguien expulsado (HU12, FR-032)", () => {
+  const pedir = () => new Request("http://x", { method: "POST", body: JSON.stringify({ token: "t" }) });
+  const conExpulsion = (expelled_at: string | null, expelled_until: string | null) => {
+    const falso = supabaseFalso((c) =>
+      c.tabla === "rooms"
+        ? filaSala(0)
+        : { participants: { id: "p1", alias: "Leo", role: "guest", room_id: "id-sala", expelled_at, expelled_until } },
+    );
+    vi.spyOn(servidor, "supabaseServidor").mockReturnValue(falso.db);
+  };
+  afterEach(() => vi.restoreAllMocks());
+  const hace = (min: number) => new Date(AHORA - min * 60_000).toISOString();
+
+  it("expulsado sin límite: 403 con el aviso", async () => {
+    conExpulsion(hace(5), null);
+    const r = (await abrirSalaConSesion(pedir(), "KBUKBB")) as Response;
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({ expulsado: true, hasta: null, error: "Te han sacado de esta sala." });
+  });
+
+  it("con la expulsión ya acabada, puede volver", async () => {
+    conExpulsion(hace(20), hace(5));
+    expect(await abrirSalaConSesion(pedir(), "KBUKBB")).not.toBeInstanceOf(Response);
+  });
+});

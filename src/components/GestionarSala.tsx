@@ -4,7 +4,9 @@ import { useState } from "react";
 import { claseInput } from "./estilos";
 import ModoEstilos from "./ModoEstilos";
 import type { Bloque, Estilo } from "@/lib/estilos";
-import { motivoNoCambiarRol, puede } from "@/lib/permisos";
+import { DURACIONES_EXPULSION, NOMBRE_DURACION, estaFuera } from "@/lib/expulsion";
+import { motivoNoCambiarRol, motivoNoExpulsar, puede } from "@/lib/permisos";
+import { useAhora } from "@/lib/useAhora";
 import { MENSAJE_RANGO_BLOQUEO, validarMinutosBloqueo } from "@/lib/reglas-cola";
 import { BLOQUEO_MIN_MAX, NOMBRE_ROL, type AjustesSala, type ModoBloqueo, type Participante, type ParticipanteSala, type Rol } from "@/lib/tipos";
 
@@ -40,6 +42,8 @@ type Pestana = keyof typeof PESTANAS;
 
 export default function GestionarSala({ codigo, token, yo, participantes, ajustes, estilos, enCola, bloques, onSesionCaducada }: Props) {
   const [pestana, setPestana] = useState<Pestana>("participantes");
+  const ahora = useAhora(30_000);
+  const enLaSala = participantes?.filter((p) => !estaFuera(p, ahora)) ?? null;
   const [aviso, setAviso] = useState("");
   const puedeGestionar = puede(yo.rol, "cambiarAjustes");
 
@@ -53,7 +57,7 @@ export default function GestionarSala({ codigo, token, yo, participantes, ajuste
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 [&::-webkit-details-marker]:hidden">
         <span className="font-display text-lg font-bold">{puedeGestionar ? "Gestionar sala" : "Participantes y reglas"}</span>
         <span className="flex items-center gap-2 text-[13px] text-tenue">
-          {participantes ? `${participantes.length} en la sala` : ""}
+          {enLaSala ? `${enLaSala.length} en la sala` : ""}
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="transition-transform group-open:rotate-180" aria-hidden="true">
             <path d="m6 9 6 6 6-6" />
           </svg>
@@ -125,6 +129,25 @@ function ListaParticipantes({
   onError: AlError;
 }) {
   const [cambiando, setCambiando] = useState<string | null>(null);
+  // HU12: a quién se le están enseñando las opciones de «Sacar de la sala».
+  const [eligiendo, setEligiendo] = useState<string | null>(null);
+  const ahora = useAhora(30_000);
+
+  async function expulsar(p: ParticipanteSala, minutos: number | null | "readmitir") {
+    setCambiando(p.id);
+    onAviso("");
+    try {
+      const cuerpo = minutos === "readmitir" ? { token, readmitir: true } : { token, expulsar: { minutos } };
+      const { res, datos } = await pedir(`/api/salas/${codigo}/participantes/${p.id}`, "PATCH", cuerpo);
+      if (!res.ok) onError(datos, minutos === "readmitir" ? "No se pudo readmitir." : "No se pudo sacar de la sala.");
+      else if (minutos !== "readmitir") onAviso(`${p.alias} está fuera de la sala${minutos === null ? "" : ` durante ${NOMBRE_DURACION(minutos)}`}. Sus canciones han salido de la cola.`);
+    } catch {
+      onAviso("No hay conexión: no ha cambiado nada.");
+    } finally {
+      setCambiando(null);
+      setEligiendo(null);
+    }
+  }
 
   async function cambiarRol(p: ParticipanteSala, rol: "admin" | "guest") {
     setCambiando(p.id);
@@ -141,53 +164,120 @@ function ListaParticipantes({
 
   if (!participantes) return <p className="text-sm text-tenue">Cargando participantes…</p>;
 
+  const fuera = participantes.filter((p) => estaFuera(p, ahora));
+  const dentro = participantes.filter((p) => !estaFuera(p, ahora));
+
   return (
-    <ul className="flex flex-col">
-      {participantes.map((p, i) => {
-        const soyYo = p.id === yo.id;
-        // HU7: el anfitrión y los admins hacen admin a un invitado; solo el anfitrión quita admins.
-        const puedeHacerAdmin = !soyYo && p.rol === "guest" && !motivoNoCambiarRol(yo, p, "admin");
-        const puedeQuitarAdmin = !soyYo && p.rol === "admin" && !motivoNoCambiarRol(yo, p, "guest");
-        return (
-          <li key={p.id} className="flex items-center gap-3 border-b border-borde/60 py-2.5 last:border-b-0">
-            <span
-              aria-hidden="true"
-              className="flex size-10 shrink-0 items-center justify-center rounded-full font-display font-bold"
-              style={{ backgroundColor: COLORES_AVATAR[i % COLORES_AVATAR.length] }}
-            >
-              {p.alias.charAt(0).toUpperCase()}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">
-                {p.alias}
-                {soyYo && " (tú)"}
-              </p>
-              <p className={`text-[13px] font-semibold ${COLOR_ROL[p.rol]}`}>{NOMBRE_ROL[p.rol]}</p>
-            </div>
-            {puedeHacerAdmin && (
-              <button
-                type="button"
-                disabled={cambiando === p.id}
-                onClick={() => cambiarRol(p, "admin")}
-                className="min-h-11 shrink-0 rounded-xl border border-acento px-3.5 text-sm font-semibold text-acento disabled:opacity-60"
+    <div className="flex flex-col gap-4">
+      <ul className="flex flex-col">
+        {dentro.map((p, i) => {
+          const soyYo = p.id === yo.id;
+          // HU7: el anfitrión y los admins hacen admin a un invitado; solo el anfitrión quita admins.
+          const puedeHacerAdmin = !soyYo && p.rol === "guest" && !motivoNoCambiarRol(yo, p, "admin");
+          const puedeQuitarAdmin = !soyYo && p.rol === "admin" && !motivoNoCambiarRol(yo, p, "guest");
+          // HU12: el anfitrión saca a invitados y admins; un admin, solo a invitados.
+          const puedeSacar = !motivoNoExpulsar(yo, p);
+          return (
+            <li key={p.id} className="flex flex-wrap items-center gap-3 border-b border-borde/60 py-2.5 last:border-b-0">
+              <span
+                aria-hidden="true"
+                className="flex size-10 shrink-0 items-center justify-center rounded-full font-display font-bold"
+                style={{ backgroundColor: COLORES_AVATAR[i % COLORES_AVATAR.length] }}
               >
-                Hacer admin
-              </button>
-            )}
-            {puedeQuitarAdmin && (
-              <button
-                type="button"
-                disabled={cambiando === p.id}
-                onClick={() => cambiarRol(p, "guest")}
-                className="min-h-11 shrink-0 rounded-xl border border-borde px-3.5 text-sm font-semibold text-suave disabled:opacity-60"
-              >
-                Quitar admin
-              </button>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+                {p.alias.charAt(0).toUpperCase()}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">
+                  {p.alias}
+                  {soyYo && " (tú)"}
+                </p>
+                <p className={`text-[13px] font-semibold ${COLOR_ROL[p.rol]}`}>{NOMBRE_ROL[p.rol]}</p>
+              </div>
+              {puedeHacerAdmin && (
+                <button
+                  type="button"
+                  disabled={cambiando === p.id}
+                  onClick={() => cambiarRol(p, "admin")}
+                  className="min-h-11 shrink-0 rounded-xl border border-acento px-3.5 text-sm font-semibold text-acento disabled:opacity-60"
+                >
+                  Hacer admin
+                </button>
+              )}
+              {puedeQuitarAdmin && (
+                <button
+                  type="button"
+                  disabled={cambiando === p.id}
+                  onClick={() => cambiarRol(p, "guest")}
+                  className="min-h-11 shrink-0 rounded-xl border border-borde px-3.5 text-sm font-semibold text-suave disabled:opacity-60"
+                >
+                  Quitar admin
+                </button>
+              )}
+              {puedeSacar && eligiendo !== p.id && (
+                <button
+                  type="button"
+                  disabled={cambiando === p.id}
+                  onClick={() => setEligiendo(p.id)}
+                  aria-label={`Sacar a ${p.alias} de la sala`}
+                  className="min-h-11 shrink-0 rounded-xl border border-borde px-3.5 text-sm font-semibold text-suave disabled:opacity-60"
+                >
+                  Expulsar
+                </button>
+              )}
+              {puedeSacar && eligiendo === p.id && (
+                <div className="flex w-full flex-wrap items-center gap-2 pl-[52px]" role="group" aria-label={`¿Cuánto tiempo fuera ${p.alias}?`}>
+                  <span className="text-[13px] text-tenue">Fuera durante:</span>
+                  {DURACIONES_EXPULSION.map((m) => (
+                    <button
+                      key={String(m)}
+                      type="button"
+                      disabled={cambiando === p.id}
+                      onClick={() => expulsar(p, m)}
+                      className="min-h-11 rounded-xl border border-acento px-3 text-sm font-semibold text-acento disabled:opacity-60"
+                    >
+                      {NOMBRE_DURACION(m)}
+                    </button>
+                  ))}
+                  <button type="button" onClick={() => setEligiendo(null)} className="min-h-11 px-2 text-sm font-medium text-suave">
+                    Cancelar
+                  </button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      {fuera.length > 0 && (
+        <section className="flex flex-col gap-1">
+          <h3 className="text-[13px] font-semibold uppercase tracking-wider text-suave">Sacados de la sala</h3>
+          <ul className="flex flex-col">
+            {fuera.map((p) => (
+              <li key={p.id} className="flex items-center gap-3 border-b border-borde/60 py-2.5 last:border-b-0">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium text-suave">{p.alias}</p>
+                  <p className="text-[13px] text-tenue">
+                    {p.expulsadoHasta
+                      ? `Hasta las ${new Date(p.expulsadoHasta).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}`
+                      : "Sin límite"}
+                  </p>
+                </div>
+                {!motivoNoExpulsar(yo, p) && (
+                  <button
+                    type="button"
+                    disabled={cambiando === p.id}
+                    onClick={() => expulsar(p, "readmitir")}
+                    className="min-h-11 shrink-0 rounded-xl border border-acento px-3.5 text-sm font-semibold text-acento disabled:opacity-60"
+                  >
+                    Readmitir
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
   );
 }
 

@@ -68,3 +68,16 @@ export function motivoNoCambiarRol(
   if (nuevo === "guest" && !puede(yo.rol, "quitarAdmin")) return "Solo el anfitrión puede quitar permisos de admin.";
   return null;
 }
+
+/**
+ * HU12 / FR-032: si `yo` puede expulsar a `otro` (o readmitirlo). El anfitrión expulsa a invitados y admins;
+ * un admin, solo a invitados. Al anfitrión no se le expulsa, ni nadie se expulsa a sí mismo.
+ * Devuelve el motivo si no se puede, o null si se puede.
+ */
+export function motivoNoExpulsar(yo: Participante, otro: { id: string; rol: Rol }): string | null {
+  if (otro.id === yo.id) return "No puedes sacarte a ti mismo de la sala.";
+  if (otro.rol === "host") return "Al anfitrión no se le puede sacar de la sala.";
+  if (yo.rol === "guest") return "Solo el anfitrión o un admin pueden sacar a alguien de la sala.";
+  if (otro.rol === "admin" && yo.rol !== "host") return "Solo el anfitrión puede sacar a un admin.";
+  return null;
+}

@@ -10,7 +10,8 @@ import ListaCola from "@/components/ListaCola";
 import Miniatura from "@/components/Miniatura";
 import { BLOQUE_POR_DEFECTO, ordenarPorBloques, turnoActual } from "@/lib/estilos";
 import { puede } from "@/lib/permisos";
-import { borrarSesion, guardarSesion, leerAliasRecordado, leerSesion } from "@/lib/sesion";
+import { borrarExpulsion, borrarSesion, guardarExpulsion, guardarSesion, leerAliasRecordado, leerExpulsion, leerSesion } from "@/lib/sesion";
+import { estaFuera, textoExpulsion } from "@/lib/expulsion";
 import { supabase } from "@/lib/supabase";
 import { useAhora } from "@/lib/useAhora";
 import { useCola } from "@/lib/useCola";
@@ -30,7 +31,9 @@ type Estado =
   | { tipo: "no-existe" }
   | { tipo: "error"; mensaje: string }
   | { tipo: "pedir-alias"; sala: SalaPublica; aviso?: string }
-  | { tipo: "dentro"; sala: SalaPublica; yo: Participante; token: string };
+  | { tipo: "dentro"; sala: SalaPublica; yo: Participante; token: string }
+  /** HU12: a este dispositivo lo han sacado de la sala (hasta null = sin límite). */
+  | { tipo: "expulsado"; hasta: string | null; token: string | null };
 
 async function pedirEntrada(codigo: string, cuerpo: { token?: string; alias?: string }) {
   const res = await fetch(`/api/salas/${codigo}/unirse`, {
@@ -50,7 +53,11 @@ export default function SalaCliente({ codigo }: { codigo: string }) {
       if (res.ok) {
         const r = datos as RespuestaEntrada;
         guardarSesion(codigo, { token: r.token, participante: r.participante, sala: r.sala });
+        borrarExpulsion(codigo);
         setEstado({ tipo: "dentro", sala: r.sala, yo: r.participante, token: r.token });
+      } else if (datos.expulsado) {
+        guardarExpulsion(codigo, datos.hasta ?? null);
+        setEstado({ tipo: "expulsado", hasta: datos.hasta ?? null, token: cuerpo.token ?? null });
       } else if (res.status === 404) {
         borrarSesion(codigo);
         setEstado({ tipo: "no-existe" });
@@ -74,7 +81,9 @@ export default function SalaCliente({ codigo }: { codigo: string }) {
         if (sesion) {
           // Ya habías entrado en esta sala: se pinta al momento con lo guardado y el token se comprueba
           // por detrás (si la sala ha terminado o el token ya no vale, cambia la pantalla).
-          if (sesion.sala) setEstado({ tipo: "dentro", sala: sesion.sala, yo: sesion.participante, token: sesion.token });
+          // (Si este navegador estaba expulsado, no se pinta la sala: decide el servidor.)
+          if (sesion.sala && !leerExpulsion(codigo))
+            setEstado({ tipo: "dentro", sala: sesion.sala, yo: sesion.participante, token: sesion.token });
           try {
             return await entrar({ token: sesion.token });
           } catch (e) {
@@ -82,6 +91,9 @@ export default function SalaCliente({ codigo }: { codigo: string }) {
             throw e;
           }
         }
+        // HU12: si este navegador fue sacado de la sala, no se deja entrar con otro alias mientras dure.
+        const expulsion = leerExpulsion(codigo);
+        if (expulsion) return setEstado({ tipo: "expulsado", hasta: expulsion.hasta, token: null });
         const res = await fetch(`/api/salas/${codigo}`);
         const datos = await res.json();
         if (res.status === 404) setEstado({ tipo: "no-existe" });
@@ -96,6 +108,17 @@ export default function SalaCliente({ codigo }: { codigo: string }) {
   if (estado.tipo === "cargando") return <Centrado><p className="text-suave">Entrando en la sala…</p></Centrado>;
   if (estado.tipo === "no-existe") return <SalaNoExiste />;
   if (estado.tipo === "error") return <Centrado><p className="text-acento">{estado.mensaje}</p></Centrado>;
+  if (estado.tipo === "expulsado")
+    return (
+      <Expulsado
+        hasta={estado.hasta}
+        onReintentar={() => {
+          borrarExpulsion(codigo);
+          if (estado.token) entrar({ token: estado.token });
+          else window.location.reload();
+        }}
+      />
+    );
   if (estado.tipo === "pedir-alias")
     return <PedirAlias sala={estado.sala} aviso={estado.aviso} onEnviar={(alias) => entrar({ alias }, estado.sala)} />;
   return (
@@ -103,11 +126,41 @@ export default function SalaCliente({ codigo }: { codigo: string }) {
       sala={estado.sala}
       yo={estado.yo}
       token={estado.token}
+      onExpulsado={(hasta) => {
+        guardarExpulsion(codigo, hasta);
+        setEstado({ tipo: "expulsado", hasta, token: estado.token });
+      }}
       onSesionCaducada={() => {
         borrarSesion(codigo);
         window.location.reload();
       }}
     />
+  );
+}
+
+/** HU12: pantalla de quien ha sido sacado de la sala. */
+function Expulsado({ hasta, onReintentar }: { hasta: string | null; onReintentar: () => void }) {
+  const ahora = useAhora(15_000);
+  const acabada = hasta !== null && new Date(hasta).getTime() <= ahora;
+  return (
+    <Centrado>
+      <h1 className="font-display text-2xl font-bold">{acabada ? "Ya puedes volver" : "Te han sacado de esta sala"}</h1>
+      <p className="text-suave">
+        {acabada
+          ? "Ha pasado el tiempo: vuelve a entrar con tu alias."
+          : hasta === null
+            ? "El anfitrión o un admin te ha sacado de la sala."
+            : textoExpulsion(hasta, ahora).replace("Te han sacado de esta sala. ", "")}
+      </p>
+      {acabada && (
+        <button type="button" onClick={onReintentar} className={`${claseBotonPrincipal} w-full`}>
+          Volver a entrar
+        </button>
+      )}
+      <Link href="/" className="text-suave underline underline-offset-4">
+        Ir al inicio
+      </Link>
+    </Centrado>
   );
 }
 
@@ -161,13 +214,33 @@ function PedirAlias({ sala, aviso, onEnviar }: { sala: SalaPublica; aviso?: stri
   );
 }
 
-function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: SalaPublica; yo: Participante; token: string; onSesionCaducada: () => void }) {
+function VistaSala({
+  sala,
+  yo: yoAlEntrar,
+  token,
+  onExpulsado,
+  onSesionCaducada,
+}: {
+  sala: SalaPublica;
+  yo: Participante;
+  token: string;
+  onExpulsado: (hasta: string | null) => void;
+  onSesionCaducada: () => void;
+}) {
   const [invitando, setInvitando] = useState(false);
   const [aviso, setAviso] = useState("");
   const { participantes } = useParticipantes(sala.id);
   const { ajustes } = useAjustesSala(sala.id);
   // HU7: el rol se sigue en directo; si me hacen admin o me lo quitan, cambia al momento.
   const rolVivo = participantes?.find((p) => p.id === yoAlEntrar.id)?.rol ?? yoAlEntrar.rol;
+  // HU12: si me sacan de la sala, mi pantalla cambia al momento (llega por Realtime con la lista de participantes).
+  const ahoraLista = useAhora(30_000);
+  const yoEnLista = participantes?.find((p) => p.id === yoAlEntrar.id);
+  const meHanSacado = yoEnLista ? estaFuera(yoEnLista, ahoraLista) : false;
+  useEffect(() => {
+    if (meHanSacado && yoEnLista) onExpulsado(yoEnLista.expulsadoHasta);
+  }, [meHanSacado, yoEnLista, onExpulsado]);
+  const enLaSala = participantes?.filter((p) => !estaFuera(p, ahoraLista));
   const yo: Participante = { ...yoAlEntrar, rol: rolVivo };
   const { cargando, sonando, enCola, saltada, historial, desconectado, recargar } = useCola(sala.id);
   const sinRed = useSinRed();
@@ -324,7 +397,7 @@ function VistaSala({ sala, yo: yoAlEntrar, token, onSesionCaducada }: { sala: Sa
               <h1 className="truncate font-display text-[26px] font-bold tracking-tight">{ajustes?.nombre ?? sala.nombre}</h1>
               <p className="text-sm text-suave">
                 Código <span className="font-display font-bold tracking-[2px] text-texto">{sala.codigo}</span>
-                {participantes && ` · ${participantes.length} en la sala`}
+                {enLaSala && ` · ${enLaSala.length} en la sala`}
               </p>
               <p className="mt-1 text-[13px] text-tenue">
                 Eres <span className="text-texto">{yo.alias}</span> · {NOMBRE_ROL[yo.rol]}

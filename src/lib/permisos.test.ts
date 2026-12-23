@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { motivoNoCambiarRol, puede, puedeCambiarEstilo, puedeQuitarCancion, type Accion } from "./permisos";
+import { motivoNoCambiarRol, puede, puedeCambiarEstilo, puedeQuitarCancion, type Accion, motivoNoExpulsar } from "./permisos";
 import type { Participante, Rol } from "./tipos";
 
 const yo = (rol: Rol, id = "yo"): Participante => ({ id, alias: "Laura", rol });
@@ -62,5 +62,25 @@ describe("motivoNoCambiarRol (HU7)", () => {
   it("solo el anfitrión quita admins", () => {
     expect(motivoNoCambiarRol(yo("host"), { rol: "admin" }, "guest")).toBeNull();
     expect(motivoNoCambiarRol(yo("admin"), { rol: "admin" }, "guest")).toBe("Solo el anfitrión puede quitar permisos de admin.");
+  });
+});
+
+describe("motivoNoExpulsar (HU12, FR-032)", () => {
+  const host = { id: "h", alias: "Laura", rol: "host" as const };
+  const admin = { id: "a", alias: "Ana", rol: "admin" as const };
+  const otroAdmin = { id: "a2", alias: "Bea", rol: "admin" as const };
+  const invitado = { id: "g", alias: "Leo", rol: "guest" as const };
+  it("el anfitrión saca a invitados y admins", () => {
+    expect(motivoNoExpulsar(host, invitado)).toBeNull();
+    expect(motivoNoExpulsar(host, admin)).toBeNull();
+  });
+  it("un admin saca a invitados, pero no a otro admin", () => {
+    expect(motivoNoExpulsar(admin, invitado)).toBeNull();
+    expect(motivoNoExpulsar(admin, otroAdmin)).not.toBeNull();
+  });
+  it("al anfitrión no lo saca nadie, ni uno a sí mismo, ni un invitado a nadie", () => {
+    expect(motivoNoExpulsar(admin, host)).not.toBeNull();
+    expect(motivoNoExpulsar(host, host)).not.toBeNull();
+    expect(motivoNoExpulsar(invitado, { id: "x", rol: "guest" })).not.toBeNull();
   });
 });

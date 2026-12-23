@@ -176,6 +176,15 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Al añadir (`POST /cola`): si la sala tiene algún estilo no admitido, se detecta el estilo aunque el modo por estilos esté apagado. Si sale uno no admitido, 422 «En esta sala no se admite X» (`avisoEstiloNoAdmitido`). Anfitrión y admins ven «Añadirla igualmente» (`admitir: true`): entra como «Otros», porque lo normal es que la detección se haya equivocado.
 - El selector de estilo de la cola no ofrece estilos no admitidos y `PATCH /cola/[id]` los rechaza.
 
+## Expulsar (HU12, FR-032, 23/12)
+
+- Migración `supabase/migrations/0004_expulsar.sql`: `participants.expelled_at` y `participants.expelled_until` (timestamptz, null). Expulsado = `expelled_at` puesto y `expelled_until` null (sin límite) o en el futuro. Compatible hacia atrás; hay que ejecutarla en el SQL Editor antes de desplegar.
+- Reglas en `lib/expulsion.ts` (duraciones 15 / 60 / sin límite, `expulsionVigente`, texto del aviso) y `motivoNoExpulsar` en `lib/permisos.ts`: el anfitrión expulsa a invitados y admins; un admin, solo a invitados. Decisión: el anfitrión sí puede expulsar a un admin, igual que es el único que le quita el permiso.
+- `PATCH /api/salas/[codigo]/participantes/[id]` con `{ token, expulsar: { minutos } }` o `{ token, readmitir: true }`. Al expulsar, sus canciones `queued` pasan a `removed` (decisión de Ismael).
+- Todas las rutas con sesión pasan por `abrirSalaConSesion`, que devuelve 403 `{ expulsado, hasta }` si la expulsión sigue; `/unirse` igual al volver con el token, y borra una expulsión ya acabada.
+- En directo: `useParticipantes` ya escucha `participants` por Realtime; si mi fila pasa a expulsada, la sala cambia a la pantalla «Te han sacado de esta sala». El dispositivo guarda la expulsión en `localStorage` (`gramola:expulsion:CODIGO`) para no dejar entrar con otro alias desde el mismo navegador mientras dure.
+- «Personas» separa «Sacados de la sala» (con «Readmitir»); el contador «N en la sala» no los cuenta.
+
 ## Orden de construcción (≈1 h al día)
 
 | # | Tarea | Historias | Días aprox. |
