@@ -22,6 +22,8 @@ export interface Participante {
 export interface SesionSala {
   token: string;
   participante: Participante;
+  /** La sala tal como se vio al entrar: permite pintarla al momento al volver, mientras se comprueba el token. */
+  sala?: SalaPublica;
 }
 
 /** Respuesta de las rutas /api/salas y /api/salas/[codigo]/unirse. */

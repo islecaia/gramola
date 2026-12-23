@@ -66,6 +66,16 @@ describe("bloqueosTrasSonar", () => {
     expect(consultas.some((c) => c.tabla === "queue_items")).toBe(false);
   });
 
+  it("si le pasan los ajustes de la sala (ya pedidos), no los vuelve a consultar", async () => {
+    const { db, consultas } = sala("minutes", 60, [{ youtube_id: "aaaaaaaaaaa", played_at: haceMin(18.5) }]);
+    const ajustes = Promise.resolve({ cooldown_mode: "minutes", cooldown_minutes: 60 });
+    expect((await bloqueosTrasSonar(db, "sala", ["aaaaaaaaaaa"], ajustes)).get("aaaaaaaaaaa")).toEqual({
+      definitivo: false,
+      minutosRestantes: 42,
+    });
+    expect(consultas.map((c) => c.tabla)).toEqual(["queue_items"]);
+  });
+
   it("sin vídeos que comprobar no consulta nada", async () => {
     const { db, consultas } = sala("minutes", 60, []);
     expect((await bloqueosTrasSonar(db, "sala", [])).size).toBe(0);

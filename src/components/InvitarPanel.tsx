@@ -1,6 +1,5 @@
 "use client";
 
-import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { claseBotonPrincipal, claseBotonSecundario } from "./estilos";
 
@@ -12,7 +11,10 @@ export default function InvitarPanel({ codigo, nombre, onCerrar }: { codigo: str
   const puedeCompartir = typeof navigator !== "undefined" && "share" in navigator;
 
   useEffect(() => {
-    QRCode.toDataURL(enlace, { margin: 1, width: 480, color: { dark: "#0E0D12", light: "#FFFFFF" } }).then(setQr);
+    // La librería del QR se descarga solo al abrir «Invitar» (no hace falta para entrar en la sala).
+    import("qrcode").then(({ default: QRCode }) =>
+      QRCode.toDataURL(enlace, { margin: 1, width: 480, color: { dark: "#0E0D12", light: "#FFFFFF" } }).then(setQr),
+    );
   }, [enlace]);
 
   async function copiar() {

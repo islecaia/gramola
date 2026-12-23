@@ -21,24 +21,31 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
   const youtubeId = typeof cuerpo.youtubeId === "string" ? extraerIdYoutube(cuerpo.youtubeId) : null;
   if (!youtubeId) return error("Ese no es un vídeo de YouTube válido.", 400);
 
-  // FR-011 / FR-012: bloqueo tras sonar (antes de gastar cuota de YouTube).
-  const bloqueo = (await bloqueosTrasSonar(db, sala.id, [youtubeId])).get(youtubeId);
+  // Lo que hace falta saber se pide todo a la vez: bloqueo tras sonar (FR-011 / FR-012), los datos del vídeo
+  // en YouTube y si la sala tiene el modo por estilos. Comprobar el vídeo cuesta 1 unidad de cuota aunque
+  // luego resulte bloqueado, a cambio de no esperar una cosa detrás de otra.
+  const [bloqueos, resultadoVideo, modo] = await Promise.all([
+    bloqueosTrasSonar(db, sala.id, [youtubeId]),
+    obtenerVideo(youtubeId).then(
+      (v) => ({ v }),
+      (e: unknown) => ({ e }),
+    ),
+    leerModoEstilos(db, sala.id),
+  ]);
+  const bloqueo = bloqueos.get(youtubeId);
   if (bloqueo) return error(mensajeBloqueo(bloqueo), 409, { yaSono: true });
 
-  let video;
-  try {
-    video = await obtenerVideo(youtubeId);
-  } catch (e) {
-    if (!(e instanceof ErrorYoutube)) throw e;
+  if ("e" in resultadoVideo) {
+    if (!(resultadoVideo.e instanceof ErrorYoutube)) throw resultadoVideo.e;
     return error("YouTube no responde ahora mismo. Inténtalo en un momento.", 503);
   }
+  const video = resultadoVideo.v;
   if (!video) return error("Ese vídeo no existe o no está disponible.", 404);
   // FR-021: ni más de 10 minutos ni directos.
   const noAnadible = motivoNoAnadible(video.duracionS);
   if (noAnadible) return error(TEXTO_NO_ANADIBLE[noAnadible].mensaje, 422);
 
   // FR-025: estilo automático. Si no se reconoce, «Otros»; si la detección falla, la canción entra igual.
-  const modo = await leerModoEstilos(db, sala.id);
   const deteccion = modo.activo ? await detectarEstilo(video, modo.estilos) : null;
 
   const { data: cancion, error: fallo } = await db
@@ -63,7 +70,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
   }
   if (!cancion) return error("No se pudo añadir la canción. Inténtalo de nuevo.", 500);
 
-  await marcarActividad(db, sala.id, yo.id);
+  marcarActividad(db, sala.id, yo.id);
   const estilo = deteccion?.estilo ? { id: deteccion.estilo.id, nombre: deteccion.estilo.nombre, fuente: deteccion.fuente } : null;
   return Response.json({ id: cancion.id, titulo: video.titulo, estilo }, { status: 201 });
 }

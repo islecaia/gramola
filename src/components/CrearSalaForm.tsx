@@ -31,7 +31,7 @@ export default function CrearSalaForm() {
       const cuerpo = await res.json();
       if (!res.ok) throw new Error(cuerpo.error);
       const { sala, token, participante } = cuerpo as RespuestaEntrada;
-      guardarSesion(sala.codigo, { token, participante });
+      guardarSesion(sala.codigo, { token, participante, sala });
       router.push(`/sala/${sala.codigo}`);
     } catch (e) {
       setAviso(e instanceof Error && e.message ? e.message : "No se pudo crear la sala.");

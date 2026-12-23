@@ -3,9 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import BuscarSeccion from "@/components/BuscarSeccion";
-import GestionarSala from "@/components/GestionarSala";
-import InvitarPanel from "@/components/InvitarPanel";
-import PanelReproductor from "@/components/PanelReproductor";
+import dynamic from "next/dynamic";
 import { claseBotonPrincipal, claseInput } from "@/components/estilos";
 import { formatoDuracion, formatoMinutos } from "@/lib/formato";
 import ListaCola from "@/components/ListaCola";
@@ -19,6 +17,12 @@ import { useCola } from "@/lib/useCola";
 import { useEstadoReproductor } from "@/lib/useEstadoReproductor";
 import { useAjustesSala, useEstilos, useParticipantes } from "@/lib/useSala";
 import { useSinRed } from "@/lib/useConexion";
+
+// Se descargan aparte, después de pintar la sala: no hacen falta para ver la cola y buscar.
+// «Invitar» solo al abrirlo; el reproductor solo para quien puede reproducir; «Gestionar sala» va plegado.
+const InvitarPanel = dynamic(() => import("@/components/InvitarPanel"));
+const PanelReproductor = dynamic(() => import("@/components/PanelReproductor"));
+const GestionarSala = dynamic(() => import("@/components/GestionarSala"));
 import { NOMBRE_ROL, segundoActual, type CancionCola, type CancionSonada, type Participante, type RespuestaEntrada, type SalaPublica } from "@/lib/tipos";
 
 type Estado =
@@ -45,7 +49,7 @@ export default function SalaCliente({ codigo }: { codigo: string }) {
       const { res, datos } = await pedirEntrada(codigo, cuerpo);
       if (res.ok) {
         const r = datos as RespuestaEntrada;
-        guardarSesion(codigo, { token: r.token, participante: r.participante });
+        guardarSesion(codigo, { token: r.token, participante: r.participante, sala: r.sala });
         setEstado({ tipo: "dentro", sala: r.sala, yo: r.participante, token: r.token });
       } else if (res.status === 404) {
         borrarSesion(codigo);
@@ -67,7 +71,17 @@ export default function SalaCliente({ codigo }: { codigo: string }) {
     (async () => {
       try {
         const sesion = leerSesion(codigo);
-        if (sesion) return await entrar({ token: sesion.token });
+        if (sesion) {
+          // Ya habías entrado en esta sala: se pinta al momento con lo guardado y el token se comprueba
+          // por detrás (si la sala ha terminado o el token ya no vale, cambia la pantalla).
+          if (sesion.sala) setEstado({ tipo: "dentro", sala: sesion.sala, yo: sesion.participante, token: sesion.token });
+          try {
+            return await entrar({ token: sesion.token });
+          } catch (e) {
+            if (sesion.sala) return; // Sin red: se sigue en la sala; el aviso «Sin conexión» ya lo explica.
+            throw e;
+          }
+        }
         const res = await fetch(`/api/salas/${codigo}`);
         const datos = await res.json();
         if (res.status === 404) setEstado({ tipo: "no-existe" });

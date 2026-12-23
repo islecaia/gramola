@@ -1,6 +1,5 @@
 "use client";
 
-import QRCode from "qrcode";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { claseBotonPrincipal, claseBotonSecundario } from "./estilos";
 import { puede } from "@/lib/permisos";
@@ -419,11 +418,14 @@ function InfoSonando({ cancion }: { cancion: CancionCola }) {
 function LateralPantallaGrande({ codigo, proximas }: { codigo: string; proximas: CancionCola[] }) {
   const [qr, setQr] = useState("");
   useEffect(() => {
-    QRCode.toDataURL(`${window.location.origin}/sala/${codigo}`, {
-      margin: 1,
-      width: 640,
-      color: { dark: "#0E0D12", light: "#FFFFFF" },
-    }).then(setQr);
+    // La librería del QR se descarga solo al abrir la pantalla grande.
+    import("qrcode").then(({ default: QRCode }) =>
+      QRCode.toDataURL(`${window.location.origin}/sala/${codigo}`, {
+        margin: 1,
+        width: 640,
+        color: { dark: "#0E0D12", light: "#FFFFFF" },
+      }).then(setQr),
+    );
   }, [codigo]);
 
   return (

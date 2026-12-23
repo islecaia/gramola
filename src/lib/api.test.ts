@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { supabaseFalso } from "@/test/supabase-falso";
-import { abrirSala, autenticar, buscarSalaActiva, leerCuerpo } from "./api";
+import { abrirSala, abrirSalaConSesion, autenticar, buscarSalaActiva, leerCuerpo } from "./api";
+import * as servidor from "./supabase-servidor";
 import { CADUCIDAD_SALA_MS } from "./tipos";
 
 const AHORA = Date.parse("2026-12-16T21:00:00Z");
@@ -82,5 +83,37 @@ describe("abrirSala", () => {
     expect(r).toBeInstanceOf(Response);
     expect((r as Response).status).toBe(503);
     vi.unstubAllEnvs();
+  });
+});
+
+describe("abrirSalaConSesion (sala y token a la vez)", () => {
+  const pedir = (token: string) => new Request("http://x", { method: "POST", body: JSON.stringify({ token }) });
+  const conDb = (salaDelToken: string | null) => {
+    const falso = supabaseFalso((c) =>
+      c.tabla === "rooms"
+        ? filaSala(0)
+        : salaDelToken && { participants: { id: "p1", alias: "Laura", role: "host", room_id: salaDelToken } },
+    );
+    vi.spyOn(servidor, "supabaseServidor").mockReturnValue(falso.db);
+    return falso;
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it("con un token de esta sala devuelve sala y participante, sin mirar el token en claro", async () => {
+    const { consultas } = conDb("id-sala");
+    const r = await abrirSalaConSesion(pedir("secreto"), "KBUKBB");
+    expect(r).not.toBeInstanceOf(Response);
+    expect(r).toMatchObject({ sala: { id: "id-sala" }, yo: { id: "p1", rol: "host" }, cuerpo: { token: "secreto" } });
+    expect(consultas.flatMap((c) => c.filtros).some(([, , v]) => v === "secreto")).toBe(false);
+  });
+
+  it("un token de otra sala no vale (401)", async () => {
+    conDb("otra-sala");
+    expect(((await abrirSalaConSesion(pedir("secreto"), "KBUKBB")) as Response).status).toBe(401);
+  });
+
+  it("un token que no existe no vale (401)", async () => {
+    conDb(null);
+    expect(((await abrirSalaConSesion(pedir("secreto"), "KBUKBB")) as Response).status).toBe(401);
   });
 });

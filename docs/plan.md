@@ -145,6 +145,21 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
   - Buscador: el texto de ayuda pasa a «Canción o artista» (se cortaba; el título ya dice que se puede pegar un enlace).
   - Pantalla grande: en una tele de 720p no cabía la tercera canción de «A continuación». El QR, los textos y los espacios de la columna derecha se ajustan ahora a la altura de la pantalla (`vh`, `clamp`); comprobado a 1280×720 y 1920×1080.
 
+## App más rápida (23/12)
+
+Medido en https://gramola-nu.vercel.app antes del cambio: la portada tarda unos 0,45 s en llegar, pero cada llamada a la API (entrar, buscar, añadir) tarda 0,8 a 1,4 s. La causa principal: las funciones de Vercel corrían en Washington (`iad1`, por defecto) y Supabase está en Irlanda (`eu-west-1`), así que cada consulta a la base de datos cruzaba el Atlántico (unos 80 ms ida y vuelta) y una búsqueda hacía 4 consultas seguidas.
+
+- Región: `vercel.json` fija las funciones en Dublín (`"regions": ["dub1"]`), junto a Supabase. (`preferredRegion` está obsoleto en Next 16 y en Vercel solo acepta `auto`/`global`/`home`.) En el plan Hobby se permite una región.
+- Menos esperas en serie en el servidor:
+  - `abrirSalaConSesion` y `/unirse` buscan la sala y el token a la vez y después comprueban que el token es de esa sala (antes, uno detrás de otro).
+  - `/buscar` pide los ajustes de bloqueo de la sala mientras YouTube responde (`bloqueosTrasSonar` acepta los ajustes ya pedidos).
+  - `POST /cola` pide a la vez el bloqueo, los datos del vídeo y el modo por estilos. Comprobar el vídeo cuesta 1 unidad de cuota aunque luego esté bloqueado.
+  - `marcarActividad` se hace con `after()`, después de responder.
+  - La caché de búsquedas en memoria (6 h) ya existía.
+- Menos JavaScript al entrar en la sala: «Invitar», el reproductor y «Gestionar sala» se cargan aparte (`next/dynamic`) y la librería del QR solo al abrir «Invitar» o la pantalla grande. La sala pasa de unos 299 KB a 281 KB comprimidos.
+- Volver a una sala en la que ya estabas es instantáneo: la sesión guardada en el dispositivo incluye la sala y se pinta al momento mientras el token se comprueba por detrás. Si la sala ha terminado o el token ya no vale, la pantalla cambia sola; sin red, se sigue en la sala con el aviso «Sin conexión».
+- `npm run dev` siempre será lento (compila cada pantalla la primera vez); la velocidad real se mide en Vercel.
+
 ## Orden de construcción (≈1 h al día)
 
 | # | Tarea | Historias | Días aprox. |

@@ -37,6 +37,6 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
     .eq("id", otro.id)
     .eq("role", otro.role);
   if (fallo) return error("No se pudo cambiar el rol.", 500);
-  await marcarActividad(db, sala.id, yo.id);
+  marcarActividad(db, sala.id, yo.id);
   return Response.json({ ok: true });
 }

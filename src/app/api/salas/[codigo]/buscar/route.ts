@@ -1,4 +1,4 @@
-import { bloqueosTrasSonar, etiquetaBloqueo } from "@/lib/bloqueo";
+import { type AjustesBloqueo, bloqueosTrasSonar, etiquetaBloqueo, leerAjustesBloqueo } from "@/lib/bloqueo";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { abrirSalaConSesion, error } from "@/lib/api";
 import { limpiarTexto } from "@/lib/sala";
@@ -24,16 +24,19 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
   const consulta = limpiarTexto(cuerpo.q, 200);
   if (!consulta) return error("Escribe qué quieres buscar.", 400);
 
+  // Los ajustes de bloqueo de la sala se piden ya, mientras YouTube responde, para no esperarlos después.
+  const ajustes = leerAjustesBloqueo(db, sala.id);
+  ajustes.catch(() => {});
   try {
     const id = extraerIdYoutube(consulta);
     if (id) {
       const video = await obtenerVideo(id);
-      if (video) return Response.json({ resultados: await marcarSonadas(db, sala.id, [video]) });
+      if (video) return Response.json({ resultados: await marcarSonadas(db, sala.id, ajustes, [video]) });
       // Una palabra suelta de 11 letras parece un identificador: si no es un vídeo, se busca como texto.
       if (consulta.includes("/") || consulta.includes("."))
         return error("Ese enlace no lleva a ningún vídeo de YouTube disponible.", 404);
     }
-    const resultados = await marcarSonadas(db, sala.id, await buscarVideos(consulta));
+    const resultados = await marcarSonadas(db, sala.id, ajustes, await buscarVideos(consulta));
     return Response.json({ resultados });
   } catch (e) {
     const motivo = e instanceof ErrorYoutube ? e.motivo : "fallo";
@@ -47,9 +50,10 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
 async function marcarSonadas(
   db: SupabaseClient,
   salaId: string,
+  ajustes: Promise<AjustesBloqueo | null>,
   videos: ResultadoBusqueda[],
 ): Promise<ResultadoBusqueda[]> {
-  const bloqueos = await bloqueosTrasSonar(db, salaId, videos.map((v) => v.youtubeId));
+  const bloqueos = await bloqueosTrasSonar(db, salaId, videos.map((v) => v.youtubeId), ajustes);
   return videos.map((v) => {
     const b = bloqueos.get(v.youtubeId);
     return b ? { ...v, yaSono: etiquetaBloqueo(b) } : v;

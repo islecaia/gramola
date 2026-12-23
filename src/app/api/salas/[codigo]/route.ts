@@ -31,7 +31,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
 
   const { error: fallo } = await db.from("rooms").update(cambios).eq("id", sala.id).eq("status", "active");
   if (fallo) return error("No se pudieron guardar los ajustes.", 500);
-  await marcarActividad(db, sala.id, yo.id);
+  marcarActividad(db, sala.id, yo.id);
   return Response.json({ ok: true });
 }
 
