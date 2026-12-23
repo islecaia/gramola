@@ -24,7 +24,7 @@ export async function DELETE(request: Request, ctx: RouteContext<"/api/salas/[co
   if (!puedeQuitarCancion(yo, cancion.added_by)) return error("Solo puedes quitar tus propias canciones.", 403);
 
   await db.from("queue_items").update({ status: "removed" }).eq("id", id).eq("status", "queued");
-  await marcarActividad(db, sala.id, yo.id);
+  marcarActividad(db, sala.id, yo.id);
   return new Response(null, { status: 204 });
 }
 
@@ -58,7 +58,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
   if (!estilo) return error("Ese estilo no existe en esta sala.", 400);
 
   await db.from("queue_items").update({ style_id: estilo.id }).eq("id", id).eq("status", "queued");
-  await marcarActividad(db, sala.id, yo.id);
+  marcarActividad(db, sala.id, yo.id);
   return Response.json({ estilo: { id: estilo.id, nombre: estilo.name } });
 }
 
@@ -84,6 +84,6 @@ async function colocar(db: SupabaseClient, sala: SalaPublica, yo: Participante, 
   const nueva = posicionEntre(despues, antes);
   if (nueva === null) return Response.json({ ok: true });
   await db.from("queue_items").update({ position: nueva }).eq("id", id).eq("status", "queued");
-  await marcarActividad(db, sala.id, yo.id);
+  marcarActividad(db, sala.id, yo.id);
   return Response.json({ ok: true });
 }

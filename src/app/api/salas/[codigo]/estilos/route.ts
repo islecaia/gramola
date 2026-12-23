@@ -79,6 +79,6 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
     if (estiloReserva(estilos)) after(() => clasificarColaSinEstilo(db, sala.id, estilos));
   }
 
-  await marcarActividad(db, sala.id, yo.id);
+  marcarActividad(db, sala.id, yo.id);
   return Response.json({ ok: true });
 }

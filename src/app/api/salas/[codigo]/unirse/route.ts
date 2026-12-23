@@ -1,4 +1,6 @@
-import { DUPLICADO, abrirSala, aParticipante, autenticar, error, leerCuerpo, marcarActividad } from "@/lib/api";
+import { after } from "next/server";
+import { DUPLICADO, abrirSala, aParticipante, error, leerCuerpo, marcarActividad, participanteDelToken } from "@/lib/api";
+import { supabaseServidor } from "@/lib/supabase-servidor";
 import { generarToken, hashToken, limpiarTexto } from "@/lib/sala";
 import type { RespuestaEntrada } from "@/lib/tipos";
 
@@ -8,15 +10,20 @@ import type { RespuestaEntrada } from "@/lib/tipos";
  * - Con `alias`: crea un invitado nuevo. Si el alias ya existe, se añade un sufijo («Ana 2»).
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codigo]/unirse">) {
-  const abierta = await abrirSala((await ctx.params).codigo);
+  const cuerpo = await leerCuerpo(request);
+  // La sala y el token se consultan a la vez; luego se comprueba que el token es de esta sala.
+  const dbToken = supabaseServidor();
+  const [abierta, delToken] = await Promise.all([
+    abrirSala((await ctx.params).codigo),
+    dbToken ? participanteDelToken(dbToken, cuerpo.token) : null,
+  ]);
   if (abierta instanceof Response) return abierta;
   const { db, sala } = abierta;
-  const cuerpo = await leerCuerpo(request);
 
   if (typeof cuerpo.token === "string" && cuerpo.token) {
-    const yo = await autenticar(db, sala.id, cuerpo.token);
+    const yo = delToken && delToken.room_id === sala.id ? aParticipante(delToken) : null;
     if (yo) {
-      await marcarActividad(db, sala.id, yo.id);
+      marcarActividad(db, sala.id, yo.id);
       const respuesta: RespuestaEntrada = { sala, token: cuerpo.token, participante: yo };
       return Response.json(respuesta);
     }
@@ -44,7 +51,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
       await db.from("participants").delete().eq("id", invitado.id);
       break;
     }
-    await db.from("rooms").update({ last_activity_at: new Date().toISOString() }).eq("id", sala.id);
+    after(() => db.from("rooms").update({ last_activity_at: new Date().toISOString() }).eq("id", sala.id));
     const respuesta: RespuestaEntrada = { sala, token, participante: aParticipante(invitado) };
     return Response.json(respuesta, { status: 201 });
   }

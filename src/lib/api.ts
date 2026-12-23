@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { after } from "next/server";
 import { esCodigoValido, hashToken, normalizarCodigo } from "./sala";
 import { supabaseServidor } from "./supabase-servidor";
 import { CADUCIDAD_SALA_MS, type Participante, type Rol, type SalaPublica } from "./tipos";
@@ -54,13 +55,16 @@ export async function autenticar(db: SupabaseClient, salaId: string, token: unkn
 export const SIN_SESION = () =>
   error("Tu sesión en esta sala ya no es válida. Recarga la página.", 401, { tokenInvalido: true });
 
-/** Marca actividad en la sala y en el participante (para la caducidad de 5 días, FR-023). */
-export async function marcarActividad(db: SupabaseClient, salaId: string, participanteId: string) {
+/**
+ * Marca actividad en la sala y en el participante (para la caducidad de 5 días, FR-023).
+ * Se hace después de responder (`after`): quien pide algo no espera a que se apunte la hora.
+ */
+export function marcarActividad(db: SupabaseClient, salaId: string, participanteId: string) {
   const ahora = new Date().toISOString();
-  await Promise.all([
+  after(() => Promise.all([
     db.from("rooms").update({ last_activity_at: ahora }).eq("id", salaId),
     db.from("participants").update({ last_seen_at: ahora }).eq("id", participanteId),
-  ]);
+  ]));
 }
 
 /** Lo que tienen todas las rutas de una sala: la base de datos y la sala activa del código de la URL. */
@@ -94,11 +98,26 @@ export async function leerCuerpo(request: Request): Promise<Record<string, unkno
   return cuerpo && typeof cuerpo === "object" && !Array.isArray(cuerpo) ? (cuerpo as Record<string, unknown>) : {};
 }
 
-/** `abrirSala` + leer el cuerpo + autenticar el `token` que trae. Para las rutas que solo usan participantes. */
+/** El participante dueño de ese token (de cualquier sala) y su sala, o null. */
+export async function participanteDelToken(db: SupabaseClient, token: unknown) {
+  if (typeof token !== "string" || !token) return null;
+  const { data } = await db
+    .from("participant_tokens")
+    .select("participants!inner(id, alias, role, room_id)")
+    .eq("token_hash", hashToken(token))
+    .maybeSingle();
+  return (data?.participants as unknown as { id: string; alias: string; role: Rol; room_id: string } | undefined) ?? null;
+}
+
+/**
+ * `abrirSala` + leer el cuerpo + autenticar el `token` que trae. Para las rutas que solo usan participantes.
+ * La sala y el token se consultan a la vez (una ida y vuelta a la base de datos en vez de dos) y después
+ * se comprueba que el participante es de esta sala.
+ */
 export async function abrirSalaConSesion(request: Request, codigoCrudo: string): Promise<SalaConSesion | Response> {
-  const abierta = await abrirSala(codigoCrudo);
-  if (abierta instanceof Response) return abierta;
   const cuerpo = await leerCuerpo(request);
-  const yo = await autenticar(abierta.db, abierta.sala.id, cuerpo.token);
-  return yo ? { ...abierta, cuerpo, yo } : SIN_SESION();
+  const db = supabaseServidor();
+  const [abierta, fila] = await Promise.all([abrirSala(codigoCrudo), db ? participanteDelToken(db, cuerpo.token) : null]);
+  if (abierta instanceof Response) return abierta;
+  return fila && fila.room_id === abierta.sala.id ? { ...abierta, cuerpo, yo: aParticipante(fila) } : SIN_SESION();
 }
