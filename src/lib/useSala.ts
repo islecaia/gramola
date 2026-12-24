@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import type { Estilo } from "./estilos";
 import { usePonerseAlDia } from "./useConexion";
-import type { AjustesSala, ModoBloqueo, ParticipanteSala, Rol } from "./tipos";
+import { DURACION_MAX_POR_DEFECTO_MIN, type AjustesSala, type ModoBloqueo, type ParticipanteSala, type Rol } from "./tipos";
 
 /** Ajustes y estado de la sala (HU8, FR-023), en directo: si alguien los cambia o se cierra, se ve al momento. */
 export function useAjustesSala(salaId: string) {
@@ -14,7 +14,8 @@ export function useAjustesSala(salaId: string) {
     if (!supabase) return;
     const { data } = await supabase
       .from("rooms")
-      .select("name, cooldown_mode, cooldown_minutes, status, style_mode, block_size, show_sidebar")
+      // «*»: así sigue funcionando aunque falte alguna columna nueva (p. ej. max_duration_min sin la migración 0006).
+      .select("*")
       .eq("id", salaId)
       .maybeSingle();
     if (!data) return;
@@ -26,6 +27,7 @@ export function useAjustesSala(salaId: string) {
       modoEstilos: data.style_mode,
       tamanoBloque: data.block_size,
       mostrarFranja: data.show_sidebar ?? true,
+      duracionMaximaMin: data.max_duration_min === undefined ? DURACION_MAX_POR_DEFECTO_MIN : data.max_duration_min,
     });
   }, [salaId]);
 

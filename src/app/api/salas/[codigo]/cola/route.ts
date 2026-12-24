@@ -1,10 +1,10 @@
 import { bloqueosTrasSonar, mensajeBloqueo } from "@/lib/bloqueo";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { DUPLICADO, abrirSalaConSesion, error, marcarActividad } from "@/lib/api";
+import { DUPLICADO, abrirSalaConSesion, error, leerDuracionMaxima, marcarActividad } from "@/lib/api";
 import { detectarEstilo } from "@/lib/deteccion-estilo";
 import { avisoEstiloNoAdmitido, estiloReserva } from "@/lib/estilos";
 import { leerModoEstilos, ordenEnCola } from "@/lib/modo-estilos";
-import { TEXTO_NO_ANADIBLE, motivoNoAnadible, posicionesReordenadas } from "@/lib/reglas-cola";
+import { textoNoAnadible, motivoNoAnadible, posicionesReordenadas } from "@/lib/reglas-cola";
 import { puede } from "@/lib/permisos";
 import { ErrorYoutube, extraerIdYoutube, obtenerVideo } from "@/lib/youtube";
 
@@ -26,13 +26,14 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
   // Lo que hace falta saber se pide todo a la vez: bloqueo tras sonar (FR-011 / FR-012), los datos del vídeo
   // en YouTube y si la sala tiene el modo por estilos. Comprobar el vídeo cuesta 1 unidad de cuota aunque
   // luego resulte bloqueado, a cambio de no esperar una cosa detrás de otra.
-  const [bloqueos, resultadoVideo, modo] = await Promise.all([
+  const [bloqueos, resultadoVideo, modo, maxMin] = await Promise.all([
     bloqueosTrasSonar(db, sala.id, [youtubeId]),
     obtenerVideo(youtubeId).then(
       (v) => ({ v }),
       (e: unknown) => ({ e }),
     ),
     leerModoEstilos(db, sala.id),
+    leerDuracionMaxima(db, sala.id),
   ]);
   // FR-033: anfitrión y admins pueden volver a poner igualmente una canción bloqueada («Ponerla igualmente»).
   const bloqueo = bloqueos.get(youtubeId);
@@ -46,9 +47,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
   }
   const video = resultadoVideo.v;
   if (!video) return error("Ese vídeo no existe o no está disponible.", 404);
-  // FR-021: ni más de 10 minutos ni directos.
-  const noAnadible = motivoNoAnadible(video.duracionS);
-  if (noAnadible) return error(TEXTO_NO_ANADIBLE[noAnadible].mensaje, 422);
+  // FR-021: ni más de lo que permite la sala ni directos.
+  const noAnadible = motivoNoAnadible(video.duracionS, maxMin);
+  if (noAnadible) return error(textoNoAnadible(noAnadible, maxMin).mensaje, 422);
 
   // FR-025: estilo automático. Si no se reconoce, «Otros»; si la detección falla, la canción entra igual.
   // FR-031: si la sala tiene estilos no admitidos, se detecta el estilo aunque el modo esté apagado, y si es uno de

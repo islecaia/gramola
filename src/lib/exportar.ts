@@ -3,7 +3,7 @@
  * Lógica pura, con tests: la usan la interfaz (exportar, leer el archivo) y la ruta de importar (qué entra y qué no).
  */
 import { normalizarNombre, type Estilo } from "./estilos";
-import { DURACION_MAXIMA_S } from "./tipos";
+import { motivoNoAnadible } from "./reglas-cola";
 import type { BloqueoSonada } from "./bloqueo";
 
 export type ParteLista = "todo" | "cola" | "sonadas";
@@ -162,13 +162,15 @@ export interface PlanImportacion {
 
 /**
  * Las reglas de siempre, en el orden del archivo: no entra lo que ya está sonando o en la cola (ni repetida en el
- * archivo), lo que sigue bloqueado tras sonar, lo de un estilo no admitido ni lo de más de 10 minutos.
+ * archivo), lo que sigue bloqueado tras sonar, lo de un estilo no admitido ni lo que pasa de la duración máxima de la sala.
  * El estilo se busca por nombre en esta sala; si no existe, va a «Otros» (`reserva`).
  */
 export function planImportacion(
   canciones: readonly CancionImportable[],
   sala: {
     yaEnCola: ReadonlySet<string>;
+    /** FR-021: duración máxima de la sala en minutos; null o sin dar = sin límite. */
+    maxMin?: number | null;
     /** Vídeos que YouTube dice que ya no existen (si se ha podido preguntar). */
     noDisponibles?: ReadonlySet<string>;
     bloqueos: ReadonlyMap<string, BloqueoSonada>;
@@ -182,7 +184,7 @@ export function planImportacion(
     const saltar = (motivo: string) => plan.saltadas.push({ titulo: c.titulo, motivo });
     if (sala.yaEnCola.has(c.youtubeId)) saltar("ya está en la cola");
     else if (vistas.has(c.youtubeId)) saltar("repetida en el archivo");
-    else if (c.duracionS > DURACION_MAXIMA_S) saltar("dura más de 10 minutos");
+    else if (motivoNoAnadible(c.duracionS, sala.maxMin ?? null) === "demasiado-larga") saltar(`dura más de ${sala.maxMin} minutos`);
     else if (sala.noDisponibles?.has(c.youtubeId)) saltar("ya no está en YouTube");
     else if (sala.bloqueos.has(c.youtubeId)) saltar("ya sonó y sigue bloqueada");
     else {

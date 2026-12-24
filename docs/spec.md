@@ -277,7 +277,7 @@ Como anfitrión, quiero sacar la lista de la sala a Excel y llevarme una copia a
 - **FR-018**: Un invitado DEBE poder quitar de la cola solo las canciones que añadió él.
 - **FR-019**: El sistema DEBE mostrar la lista de participantes conectados con su rol.
 - **FR-020**: El sistema NO DEBE pedir ni guardar datos personales reales (solo alias).
-- **FR-021**: El sistema DEBE rechazar vídeos de más de 10 minutos, indicando el motivo.
+- **FR-021**: El sistema DEBE rechazar vídeos que pasen de la duración máxima de la sala, indicando el motivo. Por defecto son 10 minutos; el anfitrión y los administradores la pueden cambiar en Ajustes (de 1 a 180 minutos) o quitar el límite (24/12, idea de Ismael). Bajarla no quita las canciones que ya están en la cola. Los directos nunca se admiten.
 - **FR-022**: El sistema DEBE permitir un único dispositivo reproductor por sala.
 - **FR-024**: El sistema DEBE ofrecer un modo por estilos, desactivado por defecto, que anfitrión y administradores activan en los ajustes.
 - **FR-025**: Con el modo activo, el sistema DEBE asignar automáticamente a cada canción uno de los estilos de la sala al añadirla, sin que el usuario tenga que elegirlo.

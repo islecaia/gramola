@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { expulsionVigente, textoExpulsion } from "./expulsion";
 import { esCodigoValido, hashToken, normalizarCodigo } from "./sala";
 import { supabaseServidor } from "./supabase-servidor";
-import { CADUCIDAD_SALA_MS, type Participante, type Rol, type SalaPublica } from "./tipos";
+import { CADUCIDAD_SALA_MS, DURACION_MAX_POR_DEFECTO_MIN, type Participante, type Rol, type SalaPublica } from "./tipos";
 
 export function error(mensaje: string, status: number, extra: Record<string, unknown> = {}) {
   return Response.json({ error: mensaje, ...extra }, { status });
@@ -131,4 +131,14 @@ export async function abrirSalaConSesion(request: Request, codigoCrudo: string):
   if (!fila || fila.room_id !== abierta.sala.id) return SIN_SESION();
   const expulsion = expulsionVigente(fila, Date.now());
   return expulsion ? EXPULSADO(expulsion.hasta) : { ...abierta, cuerpo, yo: aParticipante(fila) };
+}
+
+/**
+ * FR-021: duración máxima de las canciones de la sala, en minutos, o null si no hay límite.
+ * Si la columna aún no existe (migración 0006 sin aplicar) o falla la lectura, los 10 minutos de siempre.
+ */
+export async function leerDuracionMaxima(db: SupabaseClient, salaId: string): Promise<number | null> {
+  const { data, error: fallo } = await db.from("rooms").select("max_duration_min").eq("id", salaId).maybeSingle();
+  if (fallo || !data || data.max_duration_min === undefined) return DURACION_MAX_POR_DEFECTO_MIN;
+  return data.max_duration_min;
 }

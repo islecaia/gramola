@@ -8,8 +8,8 @@ import { EXPULSION_MAX, EXPULSION_MIN, EXPULSION_POR_DEFECTO, estaFuera, leerMin
 import { motivoNoCambiarRol, motivoNoExpulsar, puede } from "@/lib/permisos";
 import { leerCopia } from "@/lib/exportar";
 import { useAhora } from "@/lib/useAhora";
-import { MENSAJE_RANGO_BLOQUEO, validarMinutosBloqueo } from "@/lib/reglas-cola";
-import { BLOQUEO_MIN_MAX, NOMBRE_ROL, type AjustesSala, type ModoBloqueo, type Participante, type ParticipanteSala, type Rol } from "@/lib/tipos";
+import { MENSAJE_RANGO_BLOQUEO, validarDuracionMaxima, validarMinutosBloqueo } from "@/lib/reglas-cola";
+import { BLOQUEO_MIN_MAX, DURACION_MAX_POR_DEFECTO_MIN, DURACION_MAX_TOPE_MIN, NOMBRE_ROL, type AjustesSala, type ModoBloqueo, type Participante, type ParticipanteSala, type Rol } from "@/lib/tipos";
 
 interface Props {
   codigo: string;
@@ -485,7 +485,14 @@ function Ajustes({
 
       {puedeCambiar && <FranjaPantallaGrande codigo={codigo} token={token} mostrar={ajustes.mostrarFranja} onAviso={onAviso} onError={onError} />}
 
-      <p className="text-[13px] text-tenue">Canciones de 10 minutos como máximo.</p>
+      <DuracionMaxima
+        codigo={codigo}
+        token={token}
+        actual={ajustes.duracionMaximaMin}
+        puedeCambiar={puedeCambiar}
+        onAviso={onAviso}
+        onError={onError}
+      />
 
       {puede(yo.rol, "cerrarSala") &&
         (confirmarCierre ? (
@@ -712,6 +719,141 @@ function ImportarLista({ codigo, token, onError }: { codigo: string; token: stri
         </p>
       )}
       {aviso && <p className="text-sm text-acento">{aviso}</p>}
+    </section>
+  );
+}
+
+/**
+ * FR-021: duración máxima de una canción en la sala: de 1 a 180 minutos (10 por defecto) o sin límite.
+ * Solo anfitrión y admins la cambian; los demás la ven. Las canciones que ya están en la cola no se tocan.
+ */
+function DuracionMaxima({
+  codigo,
+  token,
+  actual,
+  puedeCambiar,
+  onAviso,
+  onError,
+}: {
+  codigo: string;
+  token: string;
+  actual: number | null;
+  puedeCambiar: boolean;
+  onAviso: (t: string) => void;
+  onError: AlError;
+}) {
+  const [texto, setTexto] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [guardado, setGuardado] = useState(false);
+  const sinLimite = actual === null;
+  const valorTexto = texto ?? String(actual ?? DURACION_MAX_POR_DEFECTO_MIN);
+  const minutos = validarDuracionMaxima(valorTexto);
+  const cambiado = texto !== null && minutos !== undefined && minutos !== actual;
+
+  async function guardar(valor: number | null) {
+    setGuardando(true);
+    setGuardado(false);
+    onAviso("");
+    try {
+      const { res, datos } = await pedir(`/api/salas/${codigo}`, "PATCH", { token, duracionMaximaMin: valor });
+      if (!res.ok) onError(datos, "No se pudo cambiar la duración máxima.");
+      else {
+        setTexto(null);
+        setGuardado(true);
+      }
+    } catch {
+      onAviso("No hay conexión: no ha cambiado nada.");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  const sumar = (d: number) => {
+    const n = Number.isFinite(Number(valorTexto)) ? Number(valorTexto) : DURACION_MAX_POR_DEFECTO_MIN;
+    setTexto(String(Math.min(DURACION_MAX_TOPE_MIN, Math.max(1, Math.round(n) + d))));
+    setGuardado(false);
+  };
+
+  const resumen = sinLimite ? "Sin límite" : `${actual} min como máximo`;
+
+  return (
+    <section className="flex flex-col gap-3 rounded-[20px] bg-superficie p-4">
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h3 className="font-display text-base font-bold">Duración máxima de una canción</h3>
+          <p className="text-[13px] text-tenue">{sinLimite ? "Sin límite: se puede añadir una canción dure lo que dure." : resumen}</p>
+        </div>
+        {puedeCambiar && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={sinLimite}
+            aria-label="Sin límite de duración"
+            disabled={guardando}
+            onClick={() => guardar(sinLimite ? (minutos ?? DURACION_MAX_POR_DEFECTO_MIN) : null)}
+            className="flex shrink-0 items-center gap-2 text-sm font-semibold text-suave disabled:opacity-60"
+          >
+            Sin límite
+            <span className={`relative block h-11 w-[66px] rounded-full p-1.5 transition-colors ${sinLimite ? "bg-acento" : "bg-borde"}`}>
+              <span className={`block size-8 rounded-full bg-white transition-transform ${sinLimite ? "translate-x-[22px]" : ""}`} />
+            </span>
+          </button>
+        )}
+      </div>
+      {puedeCambiar && !sinLimite && (
+        <>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Un minuto menos"
+              onClick={() => sumar(-1)}
+              className="size-11 shrink-0 rounded-xl border border-borde text-lg font-semibold"
+            >
+              −
+            </button>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={DURACION_MAX_TOPE_MIN}
+                value={valorTexto}
+                onChange={(e) => {
+                  setTexto(e.target.value);
+                  setGuardado(false);
+                }}
+                aria-invalid={minutos === undefined}
+                aria-label="Minutos como máximo"
+                className={`${claseInput} w-20 text-center font-semibold ${minutos === undefined ? "border-acento" : ""}`}
+              />
+              min
+            </label>
+            <button
+              type="button"
+              aria-label="Un minuto más"
+              onClick={() => sumar(1)}
+              className="size-11 shrink-0 rounded-xl border border-borde text-lg font-semibold"
+            >
+              +
+            </button>
+            <button
+              type="button"
+              disabled={!cambiado || guardando}
+              onClick={() => minutos !== undefined && guardar(minutos)}
+              className="ml-auto min-h-11 rounded-xl bg-acento px-5 text-base font-semibold text-acento-tinta disabled:opacity-50"
+            >
+              {guardando ? "Guardando…" : "Guardar"}
+            </button>
+          </div>
+          {minutos === undefined && <p className="text-sm text-acento">Tiene que estar entre 1 y {DURACION_MAX_TOPE_MIN} minutos.</p>}
+        </>
+      )}
+      {puedeCambiar && (
+        <p className="text-[13px] text-tenue">
+          {guardado ? "Guardado. " : ""}Se aplica a las canciones que se añadan a partir de ahora; las que ya están en la cola se quedan.
+          Los directos nunca se pueden añadir.
+        </p>
+      )}
     </section>
   );
 }
