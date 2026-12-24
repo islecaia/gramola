@@ -4,13 +4,10 @@ import UnirseForm from "@/components/UnirseForm";
 export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-6 pb-8 pt-11">
-      <div className="flex items-center gap-2.5">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#FF6B93" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M9 18V5l12-2v13" />
-          <circle cx="6" cy="18" r="3" />
-          <circle cx="18" cy="16" r="3" />
-        </svg>
-        <span className="font-display text-[22px] font-bold tracking-tight">GramolaIsleca</span>
+      <div className="flex items-center gap-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/icon.svg" width={44} height={44} alt="" aria-hidden="true" className="rounded-[10px]" />
+        <span className="font-display text-[22px] font-bold tracking-tight">Gramola</span>
       </div>
 
       <div className="flex flex-col gap-3">

@@ -1,4 +1,4 @@
-# GramolaIsleca
+# Gramola
 
 Cola de música colaborativa para fiestas. Proyecto del Hackathon de Vibe Coding (Big School, E8).
 

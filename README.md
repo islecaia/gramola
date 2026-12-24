@@ -1,4 +1,4 @@
-# GramolaIsleca
+# Gramola
 
 La música de la fiesta la pone todo el mundo. El anfitrión crea una sala y comparte el QR, y cada invitado añade canciones de YouTube desde su móvil. Suenan en orden de llegada y sin repeticiones. Opcionalmente, pueden ir rotando por estilos.
 

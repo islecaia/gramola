@@ -1,4 +1,4 @@
-# Diseño de GramolaIsleca
+# Diseño de Gramola
 
 Lienzo original (editable): https://claude.ai/artifact/Ct5gdCGb2CiQaZ41ANgwtb
 
