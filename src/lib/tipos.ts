@@ -114,6 +114,8 @@ export interface AjustesSala {
   /** HU9: modo por estilos activado y canciones por bloque (FR-024, FR-027). */
   modoEstilos: boolean;
   tamanoBloque: number;
+  /** FR-034: si la pantalla grande enseña la franja con el QR y «A continuación». */
+  mostrarFranja: boolean;
 }
 
 /** Participante de la lista de «Gestionar sala» (FR-019). */

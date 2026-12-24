@@ -24,6 +24,8 @@ interface Props {
   /** FR-017: pasar a la siguiente canción (lo mismo que «Saltar canción»), junto al vídeo y en la pantalla grande. */
   onSaltar?: () => void;
   saltando?: boolean;
+  /** FR-034: si la pantalla grande enseña la franja con el QR y «A continuación» (ajuste de la sala). */
+  mostrarFranja?: boolean;
 }
 
 async function llamar(codigo: string, cuerpo: Record<string, unknown>) {
@@ -130,6 +132,7 @@ function Reproductor({
   onSesionCaducada,
   onSaltar,
   saltando,
+  mostrarFranja = true,
   dispositivo,
 }: Props & { dispositivo: string }) {
   const contenedor = useRef<HTMLDivElement>(null);
@@ -332,6 +335,38 @@ function Reproductor({
       <div className={grande ? "relative min-w-0 flex-1 bg-black" : "relative aspect-video w-full overflow-hidden rounded-[20px] bg-black"}>
         <div ref={contenedor} className="size-full" />
         {grande && sonando && <InfoSonando cancion={sonando} />}
+        {grande && !mostrarFranja && (
+          // FR-034: sin franja, el vídeo ocupa toda la pantalla (YouTube lo encaja sin estirarlo, con bandas negras
+          // si la pantalla no es 16:9). Quedan «Siguiente» y «Salir» en una esquina, pequeños y semitransparentes:
+          // no se esconden solos porque el ratón sobre el vídeo de YouTube no se puede detectar y se perderían.
+          <div className="absolute right-4 top-14 z-10 flex gap-2 opacity-60 transition-opacity hover:opacity-100 focus-within:opacity-100">
+            {onSaltar && sonando && (
+              <button
+                type="button"
+                onClick={onSaltar}
+                disabled={saltando}
+                aria-label="Pasar a la siguiente canción"
+                className="flex h-11 items-center gap-2 rounded-xl bg-black/70 px-3.5 text-sm font-semibold disabled:opacity-60"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M5 5.5v13a1 1 0 0 0 1.5.86L16 13.7V18a1 1 0 0 0 2 0V6a1 1 0 0 0-2 0v4.3L6.5 4.64A1 1 0 0 0 5 5.5Z" />
+                </svg>
+                {saltando ? "Pasando…" : "Siguiente"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={salirPantallaGrande}
+              aria-label="Salir de la pantalla grande"
+              className="flex h-11 items-center gap-2 rounded-xl bg-black/70 px-3.5 text-sm font-semibold"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+              </svg>
+              Salir
+            </button>
+          </div>
+        )}
         {!sonando && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-superficie px-6 text-center">
             <p className={`font-display font-bold ${grande ? "text-6xl" : "text-xl"}`}>Añade una canción</p>
@@ -363,7 +398,7 @@ function Reproductor({
           </button>
         )}
       </div>
-      {grande && (
+      {grande && mostrarFranja && (
         <LateralPantallaGrande
           codigo={codigo}
           proximas={proximas}

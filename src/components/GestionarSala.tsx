@@ -480,6 +480,8 @@ function Ajustes({
         )}
       </section>
 
+      {puedeCambiar && <FranjaPantallaGrande codigo={codigo} token={token} mostrar={ajustes.mostrarFranja} onAviso={onAviso} onError={onError} />}
+
       <p className="text-[13px] text-tenue">Canciones de 10 minutos como máximo.</p>
 
       {puede(yo.rol, "cerrarSala") &&
@@ -506,5 +508,60 @@ function Ajustes({
           </button>
         ))}
     </div>
+  );
+}
+
+/**
+ * FR-034: enseñar u ocultar en la pantalla grande la franja con el QR y «A continuación». Se guarda al momento
+ * y llega por Realtime a la tele, aunque se cambie desde el móvil.
+ */
+function FranjaPantallaGrande({
+  codigo,
+  token,
+  mostrar,
+  onAviso,
+  onError,
+}: {
+  codigo: string;
+  token: string;
+  mostrar: boolean;
+  onAviso: (t: string) => void;
+  onError: AlError;
+}) {
+  const [guardando, setGuardando] = useState(false);
+
+  async function cambiar() {
+    setGuardando(true);
+    onAviso("");
+    try {
+      const { res, datos } = await pedir(`/api/salas/${codigo}`, "PATCH", { token, mostrarFranja: !mostrar });
+      if (!res.ok) onError(datos, "No se pudo cambiar la pantalla grande.");
+    } catch {
+      onAviso("No hay conexión: no ha cambiado nada.");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <section className="flex items-center justify-between gap-4 rounded-[20px] bg-superficie p-4">
+      <div className="min-w-0">
+        <h3 className="font-display text-base font-bold">QR y lista en la pantalla grande</h3>
+        <p className="text-[13px] text-tenue">
+          {mostrar ? "Se ve la franja con el QR y las siguientes canciones." : "Oculta: el vídeo ocupa toda la pantalla."}
+        </p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={mostrar}
+        aria-label="Mostrar el QR y la lista en la pantalla grande"
+        disabled={guardando}
+        onClick={cambiar}
+        className={`relative h-11 w-[66px] shrink-0 rounded-full p-1.5 transition-colors disabled:opacity-60 ${mostrar ? "bg-acento" : "bg-borde"}`}
+      >
+        <span className={`block size-8 rounded-full bg-white transition-transform ${mostrar ? "translate-x-[22px]" : ""}`} />
+      </button>
+    </section>
   );
 }
