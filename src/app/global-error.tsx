@@ -14,7 +14,7 @@ export default function ErrorGlobal({ error, retry }: { error: unknown; retry: (
   return (
     <html lang="es">
       <body style={{ margin: 0, minHeight: "100vh", display: "grid", placeItems: "center", background: "#0e0d12", color: "#f4f2f7", fontFamily: "system-ui, sans-serif" }}>
-        <title>GramolaIsleca</title>
+        <title>Gramola</title>
         <main style={{ maxWidth: 360, padding: 24, textAlign: "center" }}>
           <h1 style={{ fontSize: 24 }}>Algo ha fallado</h1>
           <p style={{ color: "#b5b0c2" }}>Prueba otra vez y, si no se arregla, recarga la página.</p>

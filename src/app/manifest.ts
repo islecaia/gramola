@@ -1,9 +1,9 @@
 import type { MetadataRoute } from "next";
 
-/** Para instalar GramolaIsleca en la pantalla de inicio del móvil o como app del ordenador, con su icono. */
+/** Para instalar Gramola en la pantalla de inicio del móvil o como app del ordenador, con su icono. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "GramolaIsleca",
+    name: "Gramola",
     short_name: "Gramola",
     description: "La música de la fiesta la pone todo el mundo.",
     lang: "es",

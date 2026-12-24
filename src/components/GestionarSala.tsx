@@ -627,7 +627,7 @@ function ImportarLista({ codigo, token, onError }: { codigo: string; token: stri
     try {
       datos = JSON.parse(await archivo.text());
     } catch {
-      setAviso("Ese archivo no es una copia de una sala de GramolaIsleca.");
+      setAviso("Ese archivo no es una copia de una sala de Gramola.");
       return;
     }
     const leida = leerCopia(datos);
