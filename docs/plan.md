@@ -209,6 +209,10 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Importar (`POST /api/salas/[codigo]/importar`, acción `importar`: anfitrión y admins): con `probar: true` devuelve el resumen sin añadir nada; si no, inserta en un solo lote al final de la cola, en el orden del archivo, a nombre de quien importa. No llama a YouTube: título, canal y duración vienen de la copia; la miniatura se rehace con el id. Máximo 200 canciones por importación.
 - También acepta las copias de GramolaILC (`app: "GramolaILC"`, `version: 1`: `videoId`, `title`, `channel`, `style`; se ignoran `styleOrigen`, `marca`, `by` y `at`). No traen duración: el servidor la pide a YouTube en bloque (`duracionesVideos`, 50 ids por llamada, 1 unidad de cuota cada 50); las que YouTube ya no tiene se saltan, y si YouTube no responde entran con duración desconocida. El estilo, igual que en las propias: por nombre o «Otros».
 
+## Icono (24/12)
+
+- Una gramola (arco rosa #FF6B93 con un disco) sobre el fondo #0E0D12. Fuente: `src/app/icon.svg`; de ella salen `favicon.ico` (16 y 32 px), `apple-icon.png` (180 px, para «Añadir a pantalla de inicio» en iPhone) y `public/icon-192.png`, `icon-512.png` e `icon-maskable-512.png` (Android, con margen de seguridad). `src/app/manifest.ts` permite instalar la web como app.
+
 ## Orden de construcción (≈1 h al día)
 
 | # | Tarea | Historias | Días aprox. |

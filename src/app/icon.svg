@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0E0D12"/>
+  <!-- Gramola: arco de jukebox con un disco dentro -->
+  <path d="M116 420V232a140 140 0 0 1 280 0v188z" fill="#FF6B93"/>
+  <circle cx="256" cy="246" r="96" fill="#0E0D12"/>
+  <circle cx="256" cy="246" r="66" fill="none" stroke="#FF6B93" stroke-width="10" opacity=".45"/>
+  <circle cx="256" cy="246" r="26" fill="#FF6B93"/>
+  <circle cx="256" cy="246" r="8" fill="#0E0D12"/>
+  <rect x="160" y="366" width="192" height="22" rx="11" fill="#0E0D12"/>
+</svg>
