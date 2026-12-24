@@ -30,7 +30,7 @@ Pasar algo a verde lo decide Ismael, cuando sus puertas lleven un tiempo sin dej
 | Puerta | Qué comprueba | Dónde |
 |---|---|---|
 | CI | Lint, tipos, tests, examen del sello y build | `ci.yml` |
-| Sello | Hay un encargo completo, escrito antes de construir. No se han tocado el encargo, los tests aprobados ni los que ya existían. El rojo lleva la aprobación | `sello.yml`, `gdd/sello.mjs` |
+| Sello | Hay un encargo completo, escrito antes de construir. No se han tocado el encargo, los tests aprobados ni los que ya existían. El rojo lleva la aprobación | `sello.yml`, `gdd/sello.mjs`, `gdd/reglas-sello.mjs` |
 | Vigilante | Un agente con contexto limpio compara el cambio con su encargo | `.claude/agents/vigilante.md` |
 | Ismael | Qué debe ser cierto (amarillo y rojo) y visto bueno final (rojo) | Chat y PR |
 

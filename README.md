@@ -72,7 +72,7 @@ docs/                         Spec, plan y diseño
 
 ## Puesta en marcha en local
 
-Hace falta Node.js 22, una cuenta gratuita de Supabase y una clave de la YouTube Data API v3.
+Hace falta Node.js 22 (22.5 o posterior), una cuenta gratuita de Supabase y una clave de la YouTube Data API v3.
 
 1. Instala las dependencias:
    ```bash

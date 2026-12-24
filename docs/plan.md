@@ -103,7 +103,7 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 ## Forma de trabajo: Gate-Driven Development (24/12)
 
 - Desde el 24/12 los cambios siguen [docs/gdd.md](gdd.md): lo que debe ser cierto se escribe y se aprueba antes de construir, y lo comprueban puertas que quien construye no debe tocar.
-- Zonas en `gdd/zonas.json`, encargos en `gdd/encargos/`, puerta propia en `gdd/sello.mjs` con su examen (`npm run test:puertas`) y agentes `comprobador` y `vigilante` en `.claude/agents/`.
+- Zonas en `gdd/zonas.json`, encargos en `gdd/encargos/`, puerta propia en `gdd/sello.mjs` (reglas en `gdd/reglas-sello.mjs`) con su examen (`npm run test:puertas`) y agentes `comprobador` y `vigilante` en `.claude/agents/`.
 - `.github/workflows/sello.yml` usa el evento `pull_request`, con el script y las zonas de `main`, y solo lee git. El propio `sello.yml` sale del PR: si un PR lo cambia, podría saltarse la puerta, así que esos cambios se miran con lupa (ver «Lo que todavía no garantiza» en `docs/gdd.md`). La primera versión usaba `pull_request_target` y no arrancaba: GitHub lo bloquea por defecto en los repositorios públicos desde el 2/12/2026.
 
 ## Refactor del servidor (17/12)
