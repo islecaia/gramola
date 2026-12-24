@@ -1,5 +1,5 @@
 // Puerta «sello» (docs/gdd.md). Compara un PR con main y con su rama de comprobaciones y decide si puede pasar.
-// En GitHub se ejecuta SIEMPRE la copia de main, no la del PR: quien construye no puede cambiar su puerta.
+// En GitHub, sello.yml ejecuta la copia de main, no la del PR.
 // Solo lee git; nunca ejecuta código del PR.
 //
 // Uso: node gdd/sello.mjs --base origin/main --head HEAD --rama claude/mi-cambio [--aprobado]
