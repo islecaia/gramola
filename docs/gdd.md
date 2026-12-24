@@ -34,7 +34,7 @@ Pasar algo a verde lo decide Ismael, cuando sus puertas lleven un tiempo sin dej
 | Vigilante | Un agente con contexto limpio compara el cambio con su encargo | `.claude/agents/vigilante.md` |
 | Ismael | Qué debe ser cierto (amarillo y rojo) y visto bueno final (rojo) | Chat y PR |
 
-El sello se ejecuta desde `main`, así que un PR no puede cambiar la puerta que lo juzga. Su examen (`gdd/sello.test.mjs`) prueba que rechaza entregas malas por su motivo y que deja pasar las buenas.
+El sello usa el script y las zonas de `main`, no los del PR. Su examen (`gdd/sello.test.mjs`) prueba que rechaza entregas malas por su motivo y que deja pasar las buenas.
 
 ## Cómo se hace un cambio
 
@@ -63,5 +63,5 @@ Cuando se cuele un fallo, se apunta aquí con la puerta que debió verlo, y se a
 
 - **Claude usa la cuenta de GitHub de Ismael.** Por eso podría poner la etiqueta o escribir en `comprobacion/`. Que no lo haga es una norma de `CLAUDE.md`, no un bloqueo. Para que lo sea, Claude necesita una cuenta propia sin permisos de administración.
 - **Sin proteger `main`, las puertas avisan pero no bloquean.** Hay que exigir PR y que pasen `sello` y `comprobar`.
-- **El CI usa la configuración del propio PR.** Por eso `ci.yml`, `package.json` y las configuraciones son zona roja.
+- **Los workflows salen del propio PR.** Un PR que cambie `sello.yml` o `ci.yml` puede saltarse la puerta que lo juzga. Por eso son zona roja, y Ismael mira esos ficheros antes de fusionar. El evento que lo evitaría, `pull_request_target`, está bloqueado por GitHub en los repositorios públicos.
 - **Las pantallas no tienen tests automáticos.** Esos escenarios se miran a mano, y el encargo debe decir cómo.

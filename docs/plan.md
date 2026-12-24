@@ -104,7 +104,7 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 
 - Desde el 24/12 los cambios siguen [docs/gdd.md](gdd.md): lo que debe ser cierto se escribe y se aprueba antes de construir, y lo comprueban puertas que quien construye no puede tocar.
 - Zonas en `gdd/zonas.json`, encargos en `gdd/encargos/`, puerta propia en `gdd/sello.mjs` con su examen (`npm run test:puertas`) y agentes `comprobador` y `vigilante` en `.claude/agents/`.
-- `.github/workflows/sello.yml` se ejecuta desde `main` (`pull_request_target`), no desde el PR, y solo lee git.
+- `.github/workflows/sello.yml` usa el evento `pull_request`, con el script y las zonas de `main`, y solo lee git. La primera versión usaba `pull_request_target` y no arrancaba: GitHub lo bloquea por defecto en los repositorios públicos desde el 2/12/2026.
 
 ## Refactor del servidor (17/12)
 
