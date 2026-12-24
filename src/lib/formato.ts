@@ -11,3 +11,4 @@ export function formatoMinutos(segundos: number): string {
   const min = Math.round(segundos / 60);
   return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
 }
+// Examen del sello: este cambio no tiene encargo y tiene que ser rechazado.
