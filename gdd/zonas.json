@@ -1,0 +1,30 @@
+{
+  "rojo": [
+    ".github/**",
+    ".claude/**",
+    "gdd/**",
+    "docs/gdd.md",
+    "CLAUDE.md",
+    "supabase/**",
+    "src/lib/permisos.ts",
+    "src/lib/api.ts",
+    "src/lib/sesion.ts",
+    "src/lib/supabase-servidor.ts",
+    "src/test/**",
+    "package.json",
+    "package-lock.json",
+    "vitest.config.mts",
+    "eslint.config.mjs",
+    "tsconfig.json",
+    "next.config.ts",
+    "vercel.json"
+  ],
+  "amarillo": [
+    "docs/spec.md",
+    "gdd/encargos/**"
+  ],
+  "verde": [
+    "docs/**",
+    "README.md"
+  ]
+}

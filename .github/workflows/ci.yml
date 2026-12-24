@@ -31,5 +31,7 @@ jobs:
         run: npm run typecheck
       - name: Tests
         run: npm test
+      - name: Examen de la puerta «sello»
+        run: npm run test:puertas
       - name: Build
         run: npm run build

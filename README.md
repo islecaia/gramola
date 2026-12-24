@@ -108,11 +108,14 @@ Sin claves, la app compila y la portada funciona, pero no se pueden crear salas.
 | `npm run typecheck` | Genera los tipos de las rutas y comprueba TypeScript |
 | `npm test` | Tests con Vitest (no necesitan claves) |
 | `npm run test:watch` | Tests en modo vigilancia |
+| `npm run sello` | Dice el color de tu rama y si la puerta «sello» se abriría |
+| `npm run test:puertas` | Examen de la puerta «sello» |
 
 La integración continua (`.github/workflows/ci.yml`) ejecuta lint, tipos, tests y build en cada PR.
 
 ## Cómo se trabaja
 
+- Seguimos [Gate-Driven Development](docs/gdd.md): primero se aprueba qué debe ser cierto y después se construye.
 - Una tarea del plan por rama y PR. Se prueba en local y se fusiona desde GitHub.
 - Si cambia el QUÉ o el CÓMO, se actualizan `docs/spec.md` o `docs/plan.md` en el mismo commit.
 - Los comentarios del código citan la historia o el requisito que cumplen (HU4, FR-017…).
