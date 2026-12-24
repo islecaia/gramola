@@ -2,13 +2,14 @@ import { after } from "next/server";
 import { DUPLICADO, EXPULSADO, abrirSala, aParticipante, error, leerCuerpo, marcarActividad, participanteDelToken } from "@/lib/api";
 import { expulsionVigente } from "@/lib/expulsion";
 import { supabaseServidor } from "@/lib/supabase-servidor";
+import { MENSAJE_NOMBRE_OCUPADO, nombreLibre } from "@/lib/nombres";
 import { generarToken, hashToken, limpiarTexto } from "@/lib/sala";
 import type { RespuestaEntrada } from "@/lib/tipos";
 
 /**
  * HU2: entrar en una sala.
  * - Con `token` guardado en el dispositivo: recupera el mismo alias y rol (FR-003).
- * - Con `alias`: crea un invitado nuevo. Si el alias ya existe, se añade un sufijo («Ana 2»).
+ * - Con `alias`: crea un invitado nuevo. Si alguien de la sala ya tiene ese nombre, no entra y elige otro.
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codigo]/unirse">) {
   const cuerpo = await leerCuerpo(request);
@@ -40,27 +41,26 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
   const alias = limpiarTexto(cuerpo.alias, 27);
   if (!alias) return error("Escribe tu alias.", 400);
 
-  for (let n = 1; n <= 30; n++) {
-    const candidato = n === 1 ? alias : `${alias} ${n}`;
-    const { data: invitado, error: fallo } = await db
-      .from("participants")
-      .insert({ room_id: sala.id, alias: candidato, role: "guest" })
-      .select("id, alias, role")
-      .single();
-    if (fallo?.code === DUPLICADO) continue;
-    if (!invitado) break;
+  // Mi nombre: en una sala no hay dos personas con el mismo nombre (sin distinguir mayúsculas ni tildes).
+  if (!(await nombreLibre(db, sala.id, alias))) return error(MENSAJE_NOMBRE_OCUPADO, 409, { nombreOcupado: true });
 
+  const { data: invitado, error: fallo } = await db
+    .from("participants")
+    .insert({ room_id: sala.id, alias, role: "guest" })
+    .select("id, alias, role")
+    .single();
+  if (fallo?.code === DUPLICADO) return error(MENSAJE_NOMBRE_OCUPADO, 409, { nombreOcupado: true });
+  if (invitado) {
     const token = generarToken();
     const { error: falloToken } = await db
       .from("participant_tokens")
       .insert({ participant_id: invitado.id, token_hash: hashToken(token) });
-    if (falloToken) {
-      await db.from("participants").delete().eq("id", invitado.id);
-      break;
+    if (!falloToken) {
+      after(() => db.from("rooms").update({ last_activity_at: new Date().toISOString() }).eq("id", sala.id));
+      const respuesta: RespuestaEntrada = { sala, token, participante: aParticipante(invitado) };
+      return Response.json(respuesta, { status: 201 });
     }
-    after(() => db.from("rooms").update({ last_activity_at: new Date().toISOString() }).eq("id", sala.id));
-    const respuesta: RespuestaEntrada = { sala, token, participante: aParticipante(invitado) };
-    return Response.json(respuesta, { status: 201 });
+    await db.from("participants").delete().eq("id", invitado.id);
   }
   return error("No se pudo entrar en la sala. Inténtalo de nuevo.", 500);
 }
