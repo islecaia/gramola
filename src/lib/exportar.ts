@@ -127,7 +127,7 @@ export function leerCopia(contenido: unknown): { ok: true; canciones: CancionImp
   const propia = Boolean(datos) && typeof datos === "object" && datos!.gramola === VERSION_COPIA;
   const ilc = Boolean(datos) && typeof datos === "object" && datos!.app === "GramolaILC" && datos!.version === 1;
   if (!(propia || ilc) || !Array.isArray(datos!.canciones))
-    return { ok: false, error: "Ese archivo no es una copia de una sala de GramolaIsleca." };
+    return { ok: false, error: "Ese archivo no es una copia de una sala de Gramola." };
   const canciones: CancionImportable[] = [];
   let malas = 0;
   for (const c of datos!.canciones as unknown[]) {

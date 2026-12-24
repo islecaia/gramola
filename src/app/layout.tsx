@@ -10,7 +10,7 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "GramolaIsleca",
+  title: "Gramola",
   description: "La música de la fiesta la pone todo el mundo.",
 };
 

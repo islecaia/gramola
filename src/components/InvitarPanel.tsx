@@ -25,7 +25,7 @@ export default function InvitarPanel({ codigo, nombre, onCerrar }: { codigo: str
 
   async function compartir() {
     try {
-      await navigator.share({ title: nombre, text: `Pon tu música en «${nombre}» con GramolaIsleca`, url: enlace });
+      await navigator.share({ title: nombre, text: `Pon tu música en «${nombre}» con Gramola`, url: enlace });
     } catch {
       // El usuario canceló el menú de compartir: no hay nada que hacer.
     }

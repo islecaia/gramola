@@ -1,4 +1,4 @@
-# Especificación de Feature: GramolaIsleca, sala de música colaborativa para fiestas (MVP)
+# Especificación de Feature: Gramola, sala de música colaborativa para fiestas (MVP)
 
 **Rama**: `001-sala-musica-colaborativa`
 **Creada**: 2026-12-13
