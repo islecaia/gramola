@@ -1,6 +1,6 @@
 import { abrirSala, abrirSalaConSesion, error, marcarActividad } from "@/lib/api";
 import { puede } from "@/lib/permisos";
-import { MENSAJE_RANGO_BLOQUEO, validarMinutosBloqueo } from "@/lib/reglas-cola";
+import { MENSAJE_RANGO_BLOQUEO, MENSAJE_RANGO_DURACION, validarDuracionMaxima, validarMinutosBloqueo } from "@/lib/reglas-cola";
 
 /** Datos públicos de una sala activa (para saber si existe antes de pedir alias). */
 export async function GET(_request: Request, ctx: RouteContext<"/api/salas/[codigo]">) {
@@ -12,7 +12,8 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/salas/[codi
 /**
  * HU8: ajustes de la sala. Solo anfitrión y administradores (FR-017); un invitado los ve pero no los cambia.
  * Cuerpo: { token, modoBloqueo: "minutes" | "permanent", minutosBloqueo?: 0–240 } (FR-012),
- * o solo { token, mostrarFranja: boolean } para enseñar u ocultar la franja del QR en la pantalla grande (FR-034).
+ * o solo { token, mostrarFranja: boolean } para enseñar u ocultar la franja del QR en la pantalla grande (FR-034),
+ * o solo { token, duracionMaximaMin: 1–180 | null } para la duración máxima de una canción (null = sin límite, FR-021).
  */
 export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[codigo]">) {
   const abierta = await abrirSalaConSesion(request, (await ctx.params).codigo);
@@ -23,6 +24,15 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
   if (typeof cuerpo.mostrarFranja === "boolean" && cuerpo.modoBloqueo === undefined) {
     const { error: fallo } = await db.from("rooms").update({ show_sidebar: cuerpo.mostrarFranja }).eq("id", sala.id).eq("status", "active");
     if (fallo) return error("No se pudo cambiar la pantalla grande.", 500);
+    marcarActividad(db, sala.id, yo.id);
+    return Response.json({ ok: true });
+  }
+
+  if ("duracionMaximaMin" in cuerpo && cuerpo.modoBloqueo === undefined) {
+    const minutos = validarDuracionMaxima(cuerpo.duracionMaximaMin);
+    if (minutos === undefined) return error(MENSAJE_RANGO_DURACION, 400);
+    const { error: fallo } = await db.from("rooms").update({ max_duration_min: minutos }).eq("id", sala.id).eq("status", "active");
+    if (fallo) return error("No se pudo cambiar la duración máxima.", 500);
     marcarActividad(db, sala.id, yo.id);
     return Response.json({ ok: true });
   }

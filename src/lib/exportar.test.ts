@@ -66,7 +66,7 @@ describe("planImportacion (reglas de siempre)", () => {
     { id: "lat", nombre: "Latino", posicion: 1, excluido: true },
     { id: "otros", nombre: "Otros", posicion: 2 },
   ];
-  const base = { yaEnCola: new Set<string>(), bloqueos: new Map(), estilos, reserva: estilos[2] };
+  const base = { yaEnCola: new Set<string>(), bloqueos: new Map(), estilos, reserva: estilos[2], maxMin: 10 };
   const imp = (id: string, extra: Partial<CancionExportada> = {}) => {
     const x = c("cola", id, extra);
     return { lista: x.lista, youtubeId: x.youtubeId, titulo: x.titulo, canal: x.canal, duracionS: x.duracionS, estilo: x.estilo };
@@ -116,4 +116,13 @@ describe("leerCopia (copias de GramolaILC)", () => {
     ]);
   });
   it("una versión desconocida no se acepta", () => expect(leerCopia({ ...ilc, version: 2 }).ok).toBe(false));
+});
+
+describe("planImportacion con la duración máxima de la sala (FR-021)", () => {
+  const sala = { yaEnCola: new Set<string>(), bloqueos: new Map(), estilos: [], reserva: null };
+  const larga = { lista: "cola" as const, youtubeId: "larga123456", titulo: "Larga", canal: "", duracionS: 30 * 60, estilo: null };
+  it("con 20 min se salta; sin límite entra", () => {
+    expect(planImportacion([larga], { ...sala, maxMin: 20 }).saltadas[0].motivo).toBe("dura más de 20 minutos");
+    expect(planImportacion([larga], { ...sala, maxMin: null }).anadir).toHaveLength(1);
+  });
 });

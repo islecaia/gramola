@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { formatoDuracion } from "@/lib/formato";
-import { TEXTO_NO_ANADIBLE, motivoNoAnadible } from "@/lib/reglas-cola";
+import { motivoNoAnadible, textoNoAnadible } from "@/lib/reglas-cola";
 import { type CancionCola, type ResultadoBusqueda } from "@/lib/tipos";
 
 type EstadoBusqueda =
@@ -18,13 +18,15 @@ interface Props {
   sonando: CancionCola | null;
   enCola: CancionCola[];
   onSesionCaducada: () => void;
+  /** FR-021: duración máxima de la sala en minutos, o null si no hay límite. */
+  duracionMaximaMin: number | null;
 }
 
 /**
  * Sección de la sala para buscar en YouTube o pegar un enlace, y añadir a la cola (HU3).
  * Antes era una pantalla aparte (pantalla 3 del diseño); ahora va dentro de la propia sala.
  */
-export default function BuscarSeccion({ codigo, token, sonando, enCola, onSesionCaducada }: Props) {
+export default function BuscarSeccion({ codigo, token, sonando, enCola, onSesionCaducada, duracionMaximaMin }: Props) {
   const [consulta, setConsulta] = useState("");
   const [estado, setEstado] = useState<EstadoBusqueda>({ tipo: "inicio" });
   const [anadiendo, setAnadiendo] = useState<string | null>(null);
@@ -99,8 +101,8 @@ export default function BuscarSeccion({ codigo, token, sonando, enCola, onSesion
     const i = enCola.findIndex((c) => c.youtubeId === video.youtubeId);
     if (i !== -1) return `Ya está en la cola (posición ${i + 1})`;
     if (video.yaSono) return video.yaSono;
-    const motivo = motivoNoAnadible(video.duracionS);
-    return motivo ? TEXTO_NO_ANADIBLE[motivo].corto : null;
+    const motivo = motivoNoAnadible(video.duracionS, duracionMaximaMin);
+    return motivo ? textoNoAnadible(motivo, duracionMaximaMin).corto : null;
   }
 
   const botonCerrar = (

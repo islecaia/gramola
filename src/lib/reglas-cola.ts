@@ -1,4 +1,4 @@
-import { BLOQUEO_MIN_MAX, DURACION_MAXIMA_S } from "./tipos";
+import { BLOQUEO_MIN_MAX, DURACION_MAX_POR_DEFECTO_MIN, DURACION_MAX_TOPE_MIN } from "./tipos";
 
 /**
  * Reglas de qué se puede añadir a la cola que no dependen de la base de datos (FR-021).
@@ -6,19 +6,31 @@ import { BLOQUEO_MIN_MAX, DURACION_MAXIMA_S } from "./tipos";
  */
 export type MotivoNoAnadible = "demasiado-larga" | "directo";
 
-/** Por qué un vídeo no se puede añadir por su duración. `null` = duración desconocida (sin clave de YouTube): se deja pasar. */
-export function motivoNoAnadible(duracionS: number | null): MotivoNoAnadible | null {
+/**
+ * Por qué un vídeo no se puede añadir por su duración. `null` = duración desconocida (sin clave de YouTube): se deja pasar.
+ * `maxMin`: la duración máxima de la sala en minutos, o null si no hay límite. Los directos nunca entran.
+ */
+export function motivoNoAnadible(duracionS: number | null, maxMin: number | null = DURACION_MAX_POR_DEFECTO_MIN): MotivoNoAnadible | null {
   if (duracionS === null) return null;
   if (duracionS === 0) return "directo";
-  if (duracionS > DURACION_MAXIMA_S) return "demasiado-larga";
+  if (maxMin !== null && duracionS > maxMin * 60) return "demasiado-larga";
   return null;
 }
 
 /** Texto corto para la lista de resultados y mensaje completo para quien intenta añadirlo. */
-export const TEXTO_NO_ANADIBLE: Record<MotivoNoAnadible, { corto: string; mensaje: string }> = {
-  "demasiado-larga": { corto: "Dura más de 10 min", mensaje: "Dura más de 10 minutos: no se puede añadir." },
-  directo: { corto: "Es un directo", mensaje: "Los directos no se pueden añadir." },
-};
+export function textoNoAnadible(motivo: MotivoNoAnadible, maxMin: number | null = DURACION_MAX_POR_DEFECTO_MIN) {
+  if (motivo === "directo") return { corto: "Es un directo", mensaje: "Los directos no se pueden añadir." };
+  return { corto: `Dura más de ${maxMin} min`, mensaje: `Dura más de ${maxMin} minutos: en esta sala no se puede añadir.` };
+}
+
+/** FR-021: duración máxima de la sala. Entero de 1 a 180, o null («Sin límite»). undefined si no vale. */
+export function validarDuracionMaxima(valor: unknown): number | null | undefined {
+  if (valor === null) return null;
+  const n = typeof valor === "string" && valor.trim() !== "" ? Number(valor) : valor;
+  return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= DURACION_MAX_TOPE_MIN ? n : undefined;
+}
+
+export const MENSAJE_RANGO_DURACION = `La duración máxima tiene que estar entre 1 y ${DURACION_MAX_TOPE_MIN} minutos, o sin límite.`;
 
 /** FR-012: minutos de bloqueo tras sonar, entero de 0 a 240. Devuelve el número o null si no vale. */
 export function validarMinutosBloqueo(valor: unknown): number | null {

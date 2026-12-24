@@ -1,4 +1,4 @@
-import { abrirSalaConSesion, error, marcarActividad } from "@/lib/api";
+import { abrirSalaConSesion, error, leerDuracionMaxima, marcarActividad } from "@/lib/api";
 import { bloqueosTrasSonar } from "@/lib/bloqueo";
 import { estiloReserva } from "@/lib/estilos";
 import { MAX_IMPORTAR, leerCopia, planImportacion } from "@/lib/exportar";
@@ -12,7 +12,7 @@ import { duracionesVideos } from "@/lib/youtube";
  * - Solo anfitrión y admins. Entran al final de la cola, en el orden del archivo, a nombre de quien importa.
  * - Por defecto, la que sonaba y la cola; con `incluirSonadas`, también las que ya sonaron.
  * - Reglas de siempre (`planImportacion`): se saltan las repetidas, las bloqueadas tras sonar, las de un estilo no
- *   admitido y las de más de 10 minutos. Con `probar` solo se devuelve el resumen, sin añadir nada.
+ *   admitido y las que pasan de la duración máxima de la sala. Con `probar` solo se devuelve el resumen, sin añadir nada.
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codigo]/importar">) {
   const abierta = await abrirSalaConSesion(request, (await ctx.params).codigo);
@@ -29,17 +29,19 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
   const ids = [...new Set(elegidas.map((c) => c.youtubeId))];
   // Las copias que no traen duración (GramolaILC) la piden a YouTube; si no responde, entran con duración desconocida.
   const sinDuracion = [...new Set(elegidas.filter((c) => c.duracionS === 0).map((c) => c.youtubeId))];
-  const [{ data: enSala }, bloqueos, modo, duraciones] = await Promise.all([
+  const [{ data: enSala }, bloqueos, modo, duraciones, maxMin] = await Promise.all([
     db.from("queue_items").select("youtube_id").eq("room_id", sala.id).in("status", ["queued", "playing"]),
     bloqueosTrasSonar(db, sala.id, ids),
     leerModoEstilos(db, sala.id),
     sinDuracion.length ? duracionesVideos(sinDuracion) : null,
+    leerDuracionMaxima(db, sala.id),
   ]);
   const conDuracion = duraciones
     ? elegidas.map((c) => (c.duracionS === 0 && duraciones.has(c.youtubeId) ? { ...c, duracionS: duraciones.get(c.youtubeId)! } : c))
     : elegidas;
   const plan = planImportacion(conDuracion, {
     yaEnCola: new Set((enSala ?? []).map((f) => f.youtube_id as string)),
+    maxMin,
     noDisponibles: duraciones ? new Set(sinDuracion.filter((id) => !duraciones.has(id))) : undefined,
     bloqueos,
     estilos: modo.estilos,

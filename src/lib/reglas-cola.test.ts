@@ -1,14 +1,36 @@
 import { describe, expect, it } from "vitest";
 import {
   MENSAJE_RANGO_BLOQUEO,
-  TEXTO_NO_ANADIBLE,
+  textoNoAnadible,
   motivoNoAnadible,
+  validarDuracionMaxima,
   posicionEntre,
   posicionesReordenadas,
   validarMinutosBloqueo,
   vecinasAlSoltar,
 } from "./reglas-cola";
-import { BLOQUEO_MIN_MAX, DURACION_MAXIMA_S } from "./tipos";
+import { BLOQUEO_MIN_MAX } from "./tipos";
+
+const DURACION_MAXIMA_S = 600;
+
+describe("duración máxima por sala (FR-021)", () => {
+  it("con otro límite o sin límite", () => {
+    expect(motivoNoAnadible(25 * 60, 30)).toBeNull();
+    expect(motivoNoAnadible(31 * 60, 30)).toBe("demasiado-larga");
+    expect(motivoNoAnadible(5 * 3600, null)).toBeNull();
+  });
+  it("sin límite, los directos siguen sin entrar", () => expect(motivoNoAnadible(0, null)).toBe("directo"));
+  it("validarDuracionMaxima: 1 a 180 o null", () => {
+    expect(validarDuracionMaxima(1)).toBe(1);
+    expect(validarDuracionMaxima("180")).toBe(180);
+    expect(validarDuracionMaxima(null)).toBeNull();
+    expect(validarDuracionMaxima(0)).toBeUndefined();
+    expect(validarDuracionMaxima(181)).toBeUndefined();
+    expect(validarDuracionMaxima(2.5)).toBeUndefined();
+    expect(validarDuracionMaxima("")).toBeUndefined();
+    expect(validarDuracionMaxima(undefined)).toBeUndefined();
+  });
+});
 
 describe("motivoNoAnadible (FR-021)", () => {
   it("hasta 10 minutos justos se puede", () => {
@@ -19,8 +41,9 @@ describe("motivoNoAnadible (FR-021)", () => {
   it("duración 0 es un directo", () => expect(motivoNoAnadible(0)).toBe("directo"));
   it("duración desconocida (sin clave de YouTube) se deja pasar", () => expect(motivoNoAnadible(null)).toBeNull());
   it("los textos son los que ya veía la gente", () => {
-    expect(TEXTO_NO_ANADIBLE["demasiado-larga"]).toEqual({ corto: "Dura más de 10 min", mensaje: "Dura más de 10 minutos: no se puede añadir." });
-    expect(TEXTO_NO_ANADIBLE.directo).toEqual({ corto: "Es un directo", mensaje: "Los directos no se pueden añadir." });
+    expect(textoNoAnadible("demasiado-larga")).toEqual({ corto: "Dura más de 10 min", mensaje: "Dura más de 10 minutos: en esta sala no se puede añadir." });
+    expect(textoNoAnadible("demasiado-larga", 25).corto).toBe("Dura más de 25 min");
+    expect(textoNoAnadible("directo")).toEqual({ corto: "Es un directo", mensaje: "Los directos no se pueden añadir." });
   });
 });
 

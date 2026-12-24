@@ -22,7 +22,7 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - `participant_tokens`: participant_id, token_hash (SHA-256 del token anónimo). El navegador no puede leer esta tabla.
 - `styles`: id, room_id, name, position
 - `queue_items`: id, room_id, youtube_id, title, channel, duration_s, thumbnail, style_id, added_by, added_at, status (`queued` / `playing` / `played` / `skipped` / `removed`), started_at, played_at, skip_reason, position
-- Reglas en el servidor (rutas API o funciones de Postgres), no en el cliente: duplicados (FR-010), bloqueo (FR-011/012), máximo de 10 min (FR-021), permisos por rol (FR-015 a FR-018) y el orden por bloques de estilo (FR-028).
+- Reglas en el servidor (rutas API o funciones de Postgres), no en el cliente: duplicados (FR-010), bloqueo (FR-011/012), duración máxima de la sala (FR-021), permisos por rol (FR-015 a FR-018) y el orden por bloques de estilo (FR-028).
 - Seguridad: el navegador (clave `anon`) solo lee `rooms`, `participants`, `styles` y `queue_items` (RLS) y recibe sus cambios por Realtime. Todas las escrituras pasan por rutas API (`src/app/api/`) con la clave `service_role`, que comprueban el token del participante.
 - Esquema en `supabase/migrations/` (se aplica en el SQL Editor de Supabase). Un índice único parcial impide duplicados en la cola incluso si dos personas añaden a la vez.
 - Caducidad (FR-023): una sala con más de 5 días sin actividad (`last_activity_at`) se cierra la primera vez que alguien la pide (`buscarSalaActiva`, en todas las rutas API). Así no hace falta una tarea programada (Vercel Cron) ni un secreto más; para quien abre el enlace el resultado es el mismo: «Esta sala no existe o ha terminado». (Cambio del 16/12, tarea 7.)
@@ -50,7 +50,7 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 ## Reglas de la cola (tarea 5)
 
 - Sin duplicados (FR-010): índice único parcial en `queue_items` (`queued` o `playing`); el servidor responde 409 «Ya está en la cola (posición N)» o «Ya está sonando».
-- Máximo 10 min (FR-021): el servidor rechaza al añadir y la base de datos lo impide (`duration_s` ≤ 600). Los directos tampoco se pueden añadir.
+- Duración máxima (FR-021): por sala, en `rooms.max_duration_min` (1–180, 10 por defecto; null = sin límite; migración 0006, que también quita el tope fijo `duration_s` ≤ 600 de `queue_items`). El servidor la lee con `leerDuracionMaxima` (si falta la columna, 10) y rechaza al añadir, en «Otra vez» y al importar; el buscador marca los resultados con el mismo límite (`motivoNoAnadible(duración, maxMin)`). Se cambia con `PATCH /api/salas/[codigo]` `{ token, duracionMaximaMin }`. Los directos nunca se pueden añadir.
 - Bloqueo tras sonar (FR-011, FR-012), en `src/lib/bloqueo.ts`: con `cooldown_mode = minutes`, una canción que sonó (`played`) hace menos de `cooldown_minutes` (60 por defecto; 0 = sin bloqueo) se rechaza con «Ya sonó, podrás volver a ponerla en X min»; con `permanent`, «Ya sonó en esta sala y no se puede volver a poner». Las que se saltaron por error no cuentan. Se comprueba al añadir, antes de pedir datos a YouTube.
 - En la búsqueda (HU5 escenario 4), el servidor marca cada resultado bloqueado (`yaSono`: «Ya sonó · disponible en 42 min») y la pantalla lo muestra con candado y sin botón «Añadir», igual que los que ya están en la cola o duran más de 10 min.
 - Cambiar el tipo y el tiempo de bloqueo en pantalla es la tarea 7 (ajustes). Sin cambios de esquema: las columnas ya existían.

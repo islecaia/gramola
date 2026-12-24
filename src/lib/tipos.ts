@@ -33,8 +33,9 @@ export interface RespuestaEntrada {
   participante: Participante;
 }
 
-/** Máximo de duración de una canción (FR-021). */
-export const DURACION_MAXIMA_S = 600;
+/** FR-021: duración máxima de una canción, por sala: de 1 a 180 minutos (10 por defecto) o sin límite (null). */
+export const DURACION_MAX_POR_DEFECTO_MIN = 10;
+export const DURACION_MAX_TOPE_MIN = 180;
 
 export type EstadoCancion = "queued" | "playing" | "played" | "skipped" | "removed";
 
@@ -118,6 +119,8 @@ export interface AjustesSala {
   tamanoBloque: number;
   /** FR-034: si la pantalla grande enseña la franja con el QR y «A continuación». */
   mostrarFranja: boolean;
+  /** FR-021: minutos que puede durar una canción, o null si no hay límite. */
+  duracionMaximaMin: number | null;
 }
 
 /** Participante de la lista de «Gestionar sala» (FR-019). */

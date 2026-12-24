@@ -516,6 +516,7 @@ function VistaSala({
             sonando={sonando}
             enCola={colaOrdenada}
             onSesionCaducada={onSesionCaducada}
+            duracionMaximaMin={ajustes ? ajustes.duracionMaximaMin : 10}
           />
 
           <section className="flex flex-col gap-2">
