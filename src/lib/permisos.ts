@@ -24,6 +24,8 @@ export type Accion =
   | "quitarAdmin"
   /** Volver a poner una canción que aún está bloqueada tras sonar («Ponerla igualmente», FR-033). */
   | "saltarBloqueo"
+  /** Importar en la cola la copia de otra sala (FR-035). */
+  | "importar"
   /** Cambiar los ajustes de la sala (HU8). */
   | "cambiarAjustes"
   /** Cerrar la sala (FR-023). */
@@ -40,6 +42,7 @@ const QUIEN_PUEDE: Record<Accion, readonly Rol[]> = {
   quitarAdmin: ["host"],
   cambiarAjustes: ["host", "admin"],
   saltarBloqueo: ["host", "admin"],
+  importar: ["host", "admin"],
   cerrarSala: ["host"],
 };
 

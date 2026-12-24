@@ -16,6 +16,7 @@ const TABLA: Record<Accion, Record<Rol, boolean>> = {
   quitarAdmin: { host: true, admin: false, guest: false },
   cambiarAjustes: { host: true, admin: true, guest: false },
   saltarBloqueo: { host: true, admin: true, guest: false },
+  importar: { host: true, admin: true, guest: false },
   cerrarSala: { host: true, admin: false, guest: false },
 };
 

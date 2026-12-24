@@ -202,6 +202,12 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Gestionar sala → Ajustes: interruptor «QR y lista en la pantalla grande» (anfitrión y admins). Se guarda al pulsar con `PATCH /api/salas/[codigo]` `{ token, mostrarFranja }`; `useAjustesSala` ya escucha `rooms` por Realtime, así que la tele cambia al momento.
 - `PanelReproductor` recibe `mostrarFranja`. Sin franja, el contenedor del vídeo ocupa toda la pantalla (el iframe de YouTube encaja el vídeo sin estirarlo) y «Siguiente» y «Salir» quedan arriba a la derecha, pequeños y semitransparentes. No se esconden solos: el movimiento del ratón sobre el iframe de YouTube no llega a la página, así que no habría forma fiable de volver a enseñarlos.
 
+## Exportar e importar (HU14, FR-035, 24/12)
+
+- Lógica pura en `lib/exportar.ts` (con tests): qué canciones salen y en qué orden (`cancionesDeParte`), el .csv (`aCsv`: «;», UTF-8 con BOM para que Excel lea las tildes, CRLF, comillas dobladas y sin fórmulas), la copia .json (`aJson`, versión 1), las fechas en hora de Madrid, el nombre `gramola-CODIGO-aaaa-mm-dd`, leer una copia (`leerCopia`) y qué entra al importar (`planImportacion`).
+- Exportar (`components/ExportarLista.tsx`, en la cabecera de «A continuación»): se hace en el navegador. La cola sale en el orden en que va a sonar (con bloques de estilo si están activos); las que ya sonaron se leen todas de `queue_items` (`played`). En la columna Estilo, sin estilo sale «Otros». La cola lleva ahora `added_at` (`anadidaEl`) para la fecha.
+- Importar (`POST /api/salas/[codigo]/importar`, acción `importar`: anfitrión y admins): con `probar: true` devuelve el resumen sin añadir nada; si no, inserta en un solo lote al final de la cola, en el orden del archivo, a nombre de quien importa. No llama a YouTube: título, canal y duración vienen de la copia; la miniatura se rehace con el id. Máximo 200 canciones por importación.
+
 ## Orden de construcción (≈1 h al día)
 
 | # | Tarea | Historias | Días aprox. |
