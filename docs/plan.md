@@ -100,6 +100,12 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - **GitHub Actions** (`.github/workflows/ci.yml`) ejecuta en cada PR: lint, tipos (`next typegen` + `tsc`), tests y build. No necesita claves.
 - Siguientes pasos de la refactorización (informe del 17/12): helper común para las rutas API, permisos y reglas de la cola compartidos entre cliente y servidor, cliente de API único, hook de tiempo real genérico y componentes de menos de 200 líneas.
 
+## Forma de trabajo: Gate-Driven Development (24/12)
+
+- Desde el 24/12 los cambios siguen [docs/gdd.md](gdd.md): lo que debe ser cierto se escribe y se aprueba antes de construir, y lo comprueban puertas que quien construye no puede tocar.
+- Zonas en `gdd/zonas.json`, encargos en `gdd/encargos/`, puerta propia en `gdd/sello.mjs` con su examen (`npm run test:puertas`) y agentes `comprobador` y `vigilante` en `.claude/agents/`.
+- `.github/workflows/sello.yml` se ejecuta desde `main` (`pull_request_target`), no desde el PR, y solo lee git.
+
 ## Refactor del servidor (17/12)
 
 - Segundo paso de la refactorización. No cambia el comportamiento: mismos mensajes, códigos HTTP y consultas.

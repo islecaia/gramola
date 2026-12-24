@@ -1,0 +1,42 @@
+# Puerta «sello» (docs/gdd.md): lo aprobado antes de construir no se toca, y la zona roja necesita a Ismael.
+# Usa pull_request_target a propósito: este fichero y gdd/sello.mjs se ejecutan desde main, así que un PR
+# no puede cambiar la puerta que lo juzga. A cambio, aquí NUNCA se ejecuta código del PR: solo se lee con git.
+name: Sello
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sello-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # Sin «if» en el trabajo: un trabajo saltado cuenta como aprobado en GitHub.
+  sello:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Comprobar el sello
+        env:
+          NUMERO: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RAMA: ${{ github.event.pull_request.head.ref }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          # Solo vale si se acaba de poner la etiqueta: cualquier subida posterior obliga a repetirla.
+          APROBADO: ${{ github.event.action == 'labeled' && github.event.label.name == 'rojo-aprobado' }}
+        run: |
+          git fetch --quiet origin "refs/pull/$NUMERO/head"
+          opciones=(--base "origin/$BASE" --head "$HEAD_SHA" "--rama=$RAMA")
+          if [ "$APROBADO" = "true" ]; then opciones+=(--aprobado); fi
+          node gdd/sello.mjs "${opciones[@]}"
