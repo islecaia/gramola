@@ -92,3 +92,28 @@ describe("planImportacion (reglas de siempre)", () => {
     ]);
   });
 });
+
+describe("leerCopia (copias de GramolaILC)", () => {
+  const ilc = {
+    app: "GramolaILC",
+    version: 1,
+    sala: "ABCD",
+    exportada: "2026-12-12T20:03:55.002Z",
+    canciones: [
+      { lista: "sonando", videoId: "XtBXxnmPYwU", title: "Canción uno", channel: "Canal A", style: "pop en español", styleOrigen: "auto", marca: null, by: "Invitado1", at: 1796817962067 },
+      { lista: "cola", videoId: "v2AC41dglnM", title: "Canción dos", channel: "Canal B", style: "rock", styleOrigen: "manual", marca: null, by: "Invitado2", at: 1796822465466 },
+      { lista: "cola", videoId: "no-vale", title: "Mala", channel: "", style: "pop", by: "Invitado2", at: 1 },
+    ],
+  };
+  it("lee título, canal, id, lista y estilo; la duración queda por pedir (0) y se ignoran styleOrigen y marca", () => {
+    const r = leerCopia(ilc);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.malas).toBe(1);
+    expect(r.canciones).toEqual([
+      { lista: "sonando", youtubeId: "XtBXxnmPYwU", titulo: "Canción uno", canal: "Canal A", duracionS: 0, estilo: "pop en español" },
+      { lista: "cola", youtubeId: "v2AC41dglnM", titulo: "Canción dos", canal: "Canal B", duracionS: 0, estilo: "rock" },
+    ]);
+  });
+  it("una versión desconocida no se acepta", () => expect(leerCopia({ ...ilc, version: 2 }).ok).toBe(false));
+});

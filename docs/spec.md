@@ -239,7 +239,8 @@ Como anfitrión, quiero sacar la lista de la sala a Excel y llevarme una copia a
 2. **Dado** lo mismo, **Cuando** pulso «Copia para otra sala», **Entonces** se descarga un archivo .json con las mismas canciones y su duración.
 3. **Dado** que soy anfitrión o administrador de otra sala, **Cuando** en Ajustes → «Importar lista» subo esa copia, **Entonces** veo cuántas canciones se añadirán y cuáles se saltan y por qué (ya están en la cola, repetidas, bloqueadas tras sonar, estilo no admitido o más de 10 minutos), y al confirmar se añaden al final de la cola, en el orden del archivo y a mi nombre.
 4. **Dado** que importo, **Cuando** no marco «Incluir también las que ya sonaron», **Entonces** solo entran la que sonaba y la cola de la sala de origen.
-5. **Dado** que una canción de la copia tiene un estilo, **Cuando** la importo, **Entonces** toma el estilo de esta sala con el mismo nombre o, si no existe, «Otros».
+5. **Dado** que tengo una copia exportada desde GramolaILC, **Cuando** la importo, **Entonces** se acepta igual (la duración se consulta a YouTube y se saltan los vídeos que ya no existen).
+6. **Dado** que una canción de la copia tiene un estilo, **Cuando** la importo, **Entonces** toma el estilo de esta sala con el mismo nombre o, si no existe, «Otros».
 
 ### Casos límite
 

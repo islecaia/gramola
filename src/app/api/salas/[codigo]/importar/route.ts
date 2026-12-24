@@ -4,6 +4,7 @@ import { estiloReserva } from "@/lib/estilos";
 import { MAX_IMPORTAR, leerCopia, planImportacion } from "@/lib/exportar";
 import { leerModoEstilos } from "@/lib/modo-estilos";
 import { puede } from "@/lib/permisos";
+import { duracionesVideos } from "@/lib/youtube";
 
 /**
  * HU14 / FR-035: importar en esta sala la copia (.json) de otra.
@@ -26,13 +27,20 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
   if (elegidas.length > MAX_IMPORTAR) return error(`Se pueden importar como mucho ${MAX_IMPORTAR} canciones a la vez.`, 400);
 
   const ids = [...new Set(elegidas.map((c) => c.youtubeId))];
-  const [{ data: enSala }, bloqueos, modo] = await Promise.all([
+  // Las copias que no traen duración (GramolaILC) la piden a YouTube; si no responde, entran con duración desconocida.
+  const sinDuracion = [...new Set(elegidas.filter((c) => c.duracionS === 0).map((c) => c.youtubeId))];
+  const [{ data: enSala }, bloqueos, modo, duraciones] = await Promise.all([
     db.from("queue_items").select("youtube_id").eq("room_id", sala.id).in("status", ["queued", "playing"]),
     bloqueosTrasSonar(db, sala.id, ids),
     leerModoEstilos(db, sala.id),
+    sinDuracion.length ? duracionesVideos(sinDuracion) : null,
   ]);
-  const plan = planImportacion(elegidas, {
+  const conDuracion = duraciones
+    ? elegidas.map((c) => (c.duracionS === 0 && duraciones.has(c.youtubeId) ? { ...c, duracionS: duraciones.get(c.youtubeId)! } : c))
+    : elegidas;
+  const plan = planImportacion(conDuracion, {
     yaEnCola: new Set((enSala ?? []).map((f) => f.youtube_id as string)),
+    noDisponibles: duraciones ? new Set(sinDuracion.filter((id) => !duraciones.has(id))) : undefined,
     bloqueos,
     estilos: modo.estilos,
     reserva: estiloReserva(modo.estilos),

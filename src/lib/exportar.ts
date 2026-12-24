@@ -117,24 +117,39 @@ export interface CancionImportable {
   estilo: string | null;
 }
 
-/** Lee una copia (.json). Devuelve las canciones válidas, cuántas no se entendieron, o un error si no es una copia. */
+/**
+ * Lee una copia (.json). Entiende las de esta app y las de GramolaILC (`app: "GramolaILC"`: `videoId`, `title`,
+ * `channel`, `style`, sin duración). Devuelve las canciones válidas y cuántas no se entendieron, o un error si no es
+ * una copia. Sin duración, se guarda 0 («desconocida») y la ruta de importar la pide a YouTube.
+ */
 export function leerCopia(contenido: unknown): { ok: true; canciones: CancionImportable[]; malas: number } | { ok: false; error: string } {
-  const datos = contenido as Partial<CopiaSala> | null;
-  if (!datos || typeof datos !== "object" || datos.gramola !== VERSION_COPIA || !Array.isArray(datos.canciones))
+  const datos = contenido as Record<string, unknown> | null;
+  const propia = Boolean(datos) && typeof datos === "object" && datos!.gramola === VERSION_COPIA;
+  const ilc = Boolean(datos) && typeof datos === "object" && datos!.app === "GramolaILC" && datos!.version === 1;
+  if (!(propia || ilc) || !Array.isArray(datos!.canciones))
     return { ok: false, error: "Ese archivo no es una copia de una sala de GramolaIsleca." };
   const canciones: CancionImportable[] = [];
   let malas = 0;
-  for (const c of datos.canciones as unknown[]) {
+  for (const c of datos!.canciones as unknown[]) {
     const f = (c ?? {}) as Record<string, unknown>;
     const lista = f.lista === "sonando" || f.lista === "cola" || f.lista === "sonada" ? f.lista : null;
-    const youtubeId = typeof f.youtubeId === "string" && ID_YOUTUBE.test(f.youtubeId) ? f.youtubeId : null;
-    const titulo = texto(f.titulo, 200);
-    const duracionS = typeof f.duracionS === "number" && Number.isInteger(f.duracionS) && f.duracionS >= 0 ? f.duracionS : null;
+    const id = propia ? f.youtubeId : f.videoId;
+    const youtubeId = typeof id === "string" && ID_YOUTUBE.test(id) ? id : null;
+    const titulo = texto(propia ? f.titulo : f.title, 200);
+    const duracion = propia ? f.duracionS : 0;
+    const duracionS = typeof duracion === "number" && Number.isInteger(duracion) && duracion >= 0 ? duracion : null;
     if (!lista || !youtubeId || !titulo || duracionS === null) {
       malas++;
       continue;
     }
-    canciones.push({ lista, youtubeId, titulo, canal: texto(f.canal, 100), duracionS, estilo: texto(f.estilo, 40) || null });
+    canciones.push({
+      lista,
+      youtubeId,
+      titulo,
+      canal: texto(propia ? f.canal : f.channel, 100),
+      duracionS,
+      estilo: texto(propia ? f.estilo : f.style, 40) || null,
+    });
   }
   return { ok: true, canciones, malas };
 }
@@ -148,12 +163,14 @@ export interface PlanImportacion {
 /**
  * Las reglas de siempre, en el orden del archivo: no entra lo que ya está sonando o en la cola (ni repetida en el
  * archivo), lo que sigue bloqueado tras sonar, lo de un estilo no admitido ni lo de más de 10 minutos.
- * El estilo se busca por nombre en esta sala; si no existe, va a «Otros» (\`reserva\`).
+ * El estilo se busca por nombre en esta sala; si no existe, va a «Otros» (`reserva`).
  */
 export function planImportacion(
   canciones: readonly CancionImportable[],
   sala: {
     yaEnCola: ReadonlySet<string>;
+    /** Vídeos que YouTube dice que ya no existen (si se ha podido preguntar). */
+    noDisponibles?: ReadonlySet<string>;
     bloqueos: ReadonlyMap<string, BloqueoSonada>;
     estilos: readonly Estilo[];
     reserva: Estilo | null;
@@ -166,6 +183,7 @@ export function planImportacion(
     if (sala.yaEnCola.has(c.youtubeId)) saltar("ya está en la cola");
     else if (vistas.has(c.youtubeId)) saltar("repetida en el archivo");
     else if (c.duracionS > DURACION_MAXIMA_S) saltar("dura más de 10 minutos");
+    else if (sala.noDisponibles?.has(c.youtubeId)) saltar("ya no está en YouTube");
     else if (sala.bloqueos.has(c.youtubeId)) saltar("ya sonó y sigue bloqueada");
     else {
       const estilo = c.estilo ? sala.estilos.find((e) => normalizarNombre(e.nombre) === normalizarNombre(c.estilo!)) : undefined;
