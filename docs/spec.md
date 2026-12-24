@@ -226,6 +226,22 @@ Como participante, quiero volver a poner con un toque una canción de «Ya sonar
 4. **Dado** que la canción ya está sonando o en la cola, **Cuando** la miro en «Ya sonaron», **Entonces** no hay botón y pone «Está sonando» o «Ya está en la cola».
 5. **Dado** que su estilo no se admite en la sala, **Cuando** pulso «Otra vez», **Entonces** veo «En esta sala no se admite [estilo]», como al buscarla (y anfitrión y admins pueden «Añadirla igualmente»).
 
+### Historia de Usuario 14 - Exportar e importar la lista (Prioridad: P3)
+
+Como anfitrión, quiero sacar la lista de la sala a Excel y llevarme una copia a otra sala, para guardar lo que sonó en la fiesta y repetir la misma música otro día.
+
+**Por qué esta prioridad**: lo pidió Ismael el 24/12, cuando el resto ya funcionaba. La fiesta funciona sin ello.
+
+**Test independiente**: exportar «Todo» en Excel y comprobar que se abre en columnas con las tildes bien; exportar la copia, importarla en otra sala nueva y comprobar que la cola tiene las mismas canciones en el mismo orden.
+
+**Escenarios de aceptación**:
+1. **Dado** que estoy en una sala, **Cuando** pulso «Exportar» en «A continuación», elijo «Todo», «Solo la cola» o «Solo «Ya han sonado»» y pulso «Excel (.csv)», **Entonces** se descarga un archivo que Excel abre en columnas (Lista, Título, Artista o canal, Enlace, Estilo, Puesta por, Fecha) con una fila por canción, en el orden de la sala: la que suena, la cola en el orden en que va a sonar y las que ya sonaron.
+2. **Dado** lo mismo, **Cuando** pulso «Copia para otra sala», **Entonces** se descarga un archivo .json con las mismas canciones y su duración.
+3. **Dado** que soy anfitrión o administrador de otra sala, **Cuando** en Ajustes → «Importar lista» subo esa copia, **Entonces** veo cuántas canciones se añadirán y cuáles se saltan y por qué (ya están en la cola, repetidas, bloqueadas tras sonar, estilo no admitido o más de 10 minutos), y al confirmar se añaden al final de la cola, en el orden del archivo y a mi nombre.
+4. **Dado** que importo, **Cuando** no marco «Incluir también las que ya sonaron», **Entonces** solo entran la que sonaba y la cola de la sala de origen.
+5. **Dado** que tengo una copia exportada desde GramolaILC, **Cuando** la importo, **Entonces** se acepta igual (la duración se consulta a YouTube y se saltan los vídeos que ya no existen).
+6. **Dado** que una canción de la copia tiene un estilo, **Cuando** la importo, **Entonces** toma el estilo de esta sala con el mismo nombre o, si no existe, «Otros».
+
 ### Casos límite
 
 - ¿Qué pasa si el anfitrión cierra el navegador? La sala sigue existiendo y la cola se conserva; al volver, recupera su rol.
@@ -273,6 +289,7 @@ Como participante, quiero volver a poner con un toque una canción de «Ya sonar
 - **FR-029**: Anfitrión y administradores DEBEN poder cambiar el estilo de una canción de la cola.
 - **FR-030**: El sistema DEBE mostrar a todos los participantes la lista de canciones que ya sonaron o se saltaron en la sala, de la más reciente a la más antigua, con título, quién la puso, la hora y si se saltó.
 - **FR-032**: El anfitrión DEBE poder expulsar a invitados y administradores, y los administradores a invitados, durante los minutos que elija quien expulsa (de 1 a 1440) o sin límite. Al anfitrión no se le puede expulsar. El expulsado DEBE perder al momento el acceso a la sala (no puede buscar, añadir ni ver la cola), con un aviso de cuánto falta si es temporal, y sus canciones en espera DEBEN salir de la cola. Quien puede expulsar DEBE poder readmitir antes de tiempo. Limitación asumida: sin cuentas de usuario, alguien expulsado puede volver con otro alias desde otro navegador.
+- **FR-035**: Cualquiera en la sala DEBE poder exportar la lista (toda, solo la cola o solo las que ya sonaron) a un .csv que Excel abra en columnas (separado por «;», UTF-8) y a una copia .json. Anfitrión y administradores DEBEN poder importar una copia en otra sala con las reglas de siempre, viendo antes qué entra y qué no. Fuera de alcance (decisión de Ismael, 24/12): ocultar los nombres a invitados, elegir canciones sueltas para exportar, la marca «no apta» y guardar el origen del estilo.
 - **FR-034**: Anfitrión y administradores DEBEN poder ocultar o enseñar la franja con el QR y «A continuación» de la pantalla grande, con efecto inmediato en el dispositivo reproductor. Sin franja, el vídeo DEBE ocupar toda la pantalla manteniendo su proporción y DEBE seguir habiendo un botón para salir.
 - **FR-033**: En «Ya sonaron», cada canción DEBE tener «Otra vez» para volver a ponerla al final de la cola con las mismas reglas que al buscarla. Si sigue bloqueada tras sonar, DEBE verse el motivo y el botón apagado; anfitrión y administradores DEBEN poder ponerla igualmente.
 - **FR-031**: Anfitrión y administradores DEBEN poder marcar estilos de la sala como no admitidos (salvo «Otros»). El sistema DEBE rechazar las canciones que se detecten de un estilo no admitido, diciendo cuál, y sacar de la cola las que ya esperaban de ese estilo. Anfitrión y administradores DEBEN poder añadir igualmente una canción rechazada (entra como «Otros»).

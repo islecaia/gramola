@@ -55,6 +55,8 @@ export interface CancionCola {
   pausadaEnS: number | null;
   /** Estilo (HU9), o null si se añadió sin el modo por estilos. */
   estiloId: string | null;
+  /** Cuándo se añadió (ISO); para exportar (FR-035). */
+  anadidaEl: string;
 }
 
 /**

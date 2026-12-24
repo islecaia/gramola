@@ -25,6 +25,7 @@ import { useSinRed } from "@/lib/useConexion";
 const InvitarPanel = dynamic(() => import("@/components/InvitarPanel"));
 const PanelReproductor = dynamic(() => import("@/components/PanelReproductor"));
 const GestionarSala = dynamic(() => import("@/components/GestionarSala"));
+const ExportarLista = dynamic(() => import("@/components/ExportarLista"));
 import { NOMBRE_ROL, segundoActual, type CancionCola, type Participante, type RespuestaEntrada, type SalaPublica } from "@/lib/tipos";
 
 type Estado =
@@ -518,14 +519,22 @@ function VistaSala({
           />
 
           <section className="flex flex-col gap-2">
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 className="font-display text-lg font-bold">A continuación</h2>
-              <div className="flex items-center gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="pt-2 font-display text-lg font-bold">A continuación</h2>
+              <div className="flex items-start gap-1">
                 {enCola.length > 0 && (
-                  <span className="text-[13px] text-tenue">
+                  <span className="pt-3 text-[13px] text-tenue">
                     {enCola.length} {enCola.length === 1 ? "canción" : "canciones"}
                     {totalS > 0 && ` · ${formatoMinutos(totalS)}`}
                   </span>
+                )}
+                {(sonando || enCola.length > 0 || historial.length > 0) && (
+                  <ExportarLista
+                    sala={{ id: sala.id, codigo: sala.codigo, nombre: ajustes?.nombre ?? sala.nombre }}
+                    sonando={sonando}
+                    cola={colaOrdenada}
+                    estilos={estilos}
+                  />
                 )}
               </div>
             </div>

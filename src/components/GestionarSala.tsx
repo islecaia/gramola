@@ -6,6 +6,7 @@ import ModoEstilos from "./ModoEstilos";
 import type { Bloque, Estilo } from "@/lib/estilos";
 import { EXPULSION_MAX, EXPULSION_MIN, EXPULSION_POR_DEFECTO, estaFuera, leerMinutosExpulsion, nombreDuracion } from "@/lib/expulsion";
 import { motivoNoCambiarRol, motivoNoExpulsar, puede } from "@/lib/permisos";
+import { leerCopia } from "@/lib/exportar";
 import { useAhora } from "@/lib/useAhora";
 import { MENSAJE_RANGO_BLOQUEO, validarMinutosBloqueo } from "@/lib/reglas-cola";
 import { BLOQUEO_MIN_MAX, NOMBRE_ROL, type AjustesSala, type ModoBloqueo, type Participante, type ParticipanteSala, type Rol } from "@/lib/tipos";
@@ -480,6 +481,8 @@ function Ajustes({
         )}
       </section>
 
+      {puede(yo.rol, "importar") && <ImportarLista codigo={codigo} token={token} onError={onError} />}
+
       {puedeCambiar && <FranjaPantallaGrande codigo={codigo} token={token} mostrar={ajustes.mostrarFranja} onAviso={onAviso} onError={onError} />}
 
       <p className="text-[13px] text-tenue">Canciones de 10 minutos como máximo.</p>
@@ -562,6 +565,153 @@ function FranjaPantallaGrande({
       >
         <span className={`block size-8 rounded-full bg-white transition-transform ${mostrar ? "translate-x-[22px]" : ""}`} />
       </button>
+    </section>
+  );
+}
+
+interface ResumenImportacion {
+  anadidas: number;
+  saltadas: { titulo: string; motivo: string }[];
+  noLeidas: number;
+}
+
+/**
+ * HU14 / FR-035: importar la copia (.json) de otra sala. Solo anfitrión y admins. Primero se enseña qué entra y qué
+ * se salta (el servidor aplica las reglas de siempre); al confirmar, se añaden al final de la cola.
+ */
+function ImportarLista({ codigo, token, onError }: { codigo: string; token: string; onError: AlError }) {
+  const [copia, setCopia] = useState<{ nombre: string; datos: unknown } | null>(null);
+  const [incluirSonadas, setIncluirSonadas] = useState(false);
+  const [resumen, setResumen] = useState<ResumenImportacion | null>(null);
+  const [hecho, setHecho] = useState<ResumenImportacion | null>(null);
+  const [trabajando, setTrabajando] = useState(false);
+  const [aviso, setAviso] = useState("");
+
+  async function pedirResumen(datos: unknown, sonadas: boolean, probar: boolean) {
+    setTrabajando(true);
+    setAviso("");
+    try {
+      const { res, datos: r } = await pedir(`/api/salas/${codigo}/importar`, "POST", { token, copia: datos, incluirSonadas: sonadas, probar });
+      if (!res.ok) {
+        if (r.tokenInvalido) onError(r, "No se pudo importar.");
+        else setAviso(r.error ?? "No se pudo importar.");
+        setResumen(null);
+        return;
+      }
+      if (probar) setResumen(r as ResumenImportacion);
+      else {
+        setHecho(r as ResumenImportacion);
+        setCopia(null);
+        setResumen(null);
+      }
+    } catch {
+      setAviso("No hay conexión: no se ha importado nada.");
+    } finally {
+      setTrabajando(false);
+    }
+  }
+
+  async function elegirArchivo(archivo: File | undefined) {
+    setHecho(null);
+    setResumen(null);
+    setAviso("");
+    if (!archivo) return;
+    let datos: unknown;
+    try {
+      datos = JSON.parse(await archivo.text());
+    } catch {
+      setAviso("Ese archivo no es una copia de una sala de GramolaIsleca.");
+      return;
+    }
+    const leida = leerCopia(datos);
+    if (!leida.ok) {
+      setAviso(leida.error);
+      return;
+    }
+    setCopia({ nombre: archivo.name, datos });
+    await pedirResumen(datos, incluirSonadas, true);
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-[20px] bg-superficie p-4">
+      <div>
+        <h3 className="font-display text-base font-bold">Importar lista</h3>
+        <p className="text-[13px] text-tenue">
+          Sube la copia (.json) que se exporta desde «A continuación» en otra sala. Sus canciones se añaden al final de la cola, a
+          tu nombre.
+        </p>
+      </div>
+      <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-borde px-4 text-sm font-semibold">
+        {copia ? copia.nombre : "Elegir archivo"}
+        <input
+          type="file"
+          accept=".json,application/json"
+          className="sr-only"
+          onChange={(e) => {
+            elegirArchivo(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+      </label>
+      <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
+        <input
+          type="checkbox"
+          checked={incluirSonadas}
+          onChange={(e) => {
+            setIncluirSonadas(e.target.checked);
+            if (copia) pedirResumen(copia.datos, e.target.checked, true);
+          }}
+          className="size-4 accent-acento"
+        />
+        Incluir también las que ya sonaron
+      </label>
+      {resumen && copia && (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm">
+            {resumen.anadidas === 0
+              ? "No se añadiría ninguna canción."
+              : `Se añadirán ${resumen.anadidas} ${resumen.anadidas === 1 ? "canción" : "canciones"} a la cola.`}
+            {resumen.saltadas.length > 0 && ` Se saltan ${resumen.saltadas.length}:`}
+          </p>
+          {resumen.saltadas.length > 0 && (
+            <ul className="max-h-40 overflow-y-auto text-[13px] text-tenue">
+              {resumen.saltadas.map((x, i) => (
+                <li key={i} className="truncate">
+                  «{x.titulo}»: {x.motivo}
+                </li>
+              ))}
+            </ul>
+          )}
+          {resumen.noLeidas > 0 && <p className="text-[13px] text-tenue">{resumen.noLeidas} no se han podido leer.</p>}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={trabajando || resumen.anadidas === 0}
+              onClick={() => pedirResumen(copia.datos, incluirSonadas, false)}
+              className="min-h-11 flex-1 rounded-xl bg-acento px-4 text-sm font-semibold text-acento-tinta disabled:opacity-50"
+            >
+              {trabajando ? "Importando…" : `Importar ${resumen.anadidas}`}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCopia(null);
+                setResumen(null);
+              }}
+              className="min-h-11 px-3 text-sm font-medium text-suave"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+      {hecho && (
+        <p role="status" className="text-sm text-[#5FD39A]">
+          Añadidas {hecho.anadidas} {hecho.anadidas === 1 ? "canción" : "canciones"} a la cola
+          {hecho.saltadas.length > 0 ? `; se han saltado ${hecho.saltadas.length}.` : "."}
+        </p>
+      )}
+      {aviso && <p className="text-sm text-acento">{aviso}</p>}
     </section>
   );
 }

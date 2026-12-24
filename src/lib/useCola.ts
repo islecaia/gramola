@@ -19,6 +19,7 @@ interface FilaCola {
   // Mientras suena, played_at marca que el vídeo está parado (ver acción «posicion» del reproductor).
   played_at: string | null;
   style_id: string | null;
+  added_at: string;
   participants: { alias: string } | null;
 }
 
@@ -55,7 +56,7 @@ export function useCola(salaId: string) {
     const [{ data, error }, { data: sonadas }] = await Promise.all([
       supabase
         .from("queue_items")
-        .select("id, youtube_id, title, channel, duration_s, thumbnail, added_by, status, started_at, played_at, style_id, participants(alias)")
+        .select("id, youtube_id, title, channel, duration_s, thumbnail, added_by, status, started_at, played_at, style_id, added_at, participants(alias)")
         .eq("room_id", salaId)
         .in("status", ["playing", "queued"])
         .order("position"),
@@ -106,6 +107,7 @@ export function useCola(salaId: string) {
             ? (new Date(f.played_at).getTime() - new Date(f.started_at).getTime()) / 1000
             : null,
         estiloId: f.style_id,
+        anadidaEl: f.added_at,
       })),
     );
   }, [salaId]);

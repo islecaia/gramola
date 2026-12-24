@@ -149,3 +149,20 @@ export async function obtenerVideo(id: string): Promise<VideoYoutube | null> {
     miniatura: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
   };
 }
+
+/**
+ * FR-035: duraciones de muchos vídeos a la vez (al importar una copia que no las trae), de 50 en 50 (1 unidad de
+ * cuota cada 50). Devuelve las que se conocen; un id que falta en la respuesta es un vídeo que ya no existe.
+ * Si YouTube no responde, devuelve null y la canción entra con duración desconocida.
+ */
+export async function duracionesVideos(ids: string[]): Promise<Map<string, number> | null> {
+  const resultado = new Map<string, number>();
+  try {
+    for (let i = 0; i < ids.length; i += 50) {
+      for (const v of await detalles(ids.slice(i, i + 50))) if (v.duracionS !== null) resultado.set(v.youtubeId, v.duracionS);
+    }
+    return resultado;
+  } catch {
+    return null;
+  }
+}
