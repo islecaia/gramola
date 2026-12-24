@@ -28,6 +28,8 @@ export function useEstadoReproductor(salaId: string) {
     const canal = db
       .channel(`reproductor-${salaId}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "rooms", filter: `id=eq.${salaId}` }, leer)
+      // Mi nombre (FR-036): si quien tiene el reproductor cambia de nombre, se ve el nuevo.
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "participants", filter: `room_id=eq.${salaId}` }, leer)
       .subscribe((e) => {
         if (e === "SUBSCRIBED" || e === "CHANNEL_ERROR" || e === "TIMED_OUT") leer();
       });
