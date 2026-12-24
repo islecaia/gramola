@@ -7,7 +7,7 @@ export default function Home() {
       <div className="flex items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icon.svg" width={44} height={44} alt="" aria-hidden="true" className="rounded-[10px]" />
-        <span className="font-display text-[22px] font-bold tracking-tight">GramolaIsleca</span>
+        <span className="font-display text-[22px] font-bold tracking-tight">Gramola</span>
       </div>
 
       <div className="flex flex-col gap-3">
