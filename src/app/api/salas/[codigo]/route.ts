@@ -11,13 +11,21 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/salas/[codi
 
 /**
  * HU8: ajustes de la sala. Solo anfitrión y administradores (FR-017); un invitado los ve pero no los cambia.
- * Cuerpo: { token, modoBloqueo: "minutes" | "permanent", minutosBloqueo?: 0–240 } (FR-012).
+ * Cuerpo: { token, modoBloqueo: "minutes" | "permanent", minutosBloqueo?: 0–240 } (FR-012),
+ * o solo { token, mostrarFranja: boolean } para enseñar u ocultar la franja del QR en la pantalla grande (FR-034).
  */
 export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[codigo]">) {
   const abierta = await abrirSalaConSesion(request, (await ctx.params).codigo);
   if (abierta instanceof Response) return abierta;
   const { db, sala, cuerpo, yo } = abierta;
   if (!puede(yo.rol, "cambiarAjustes")) return error("Solo el anfitrión o un admin pueden cambiar los ajustes.", 403);
+
+  if (typeof cuerpo.mostrarFranja === "boolean" && cuerpo.modoBloqueo === undefined) {
+    const { error: fallo } = await db.from("rooms").update({ show_sidebar: cuerpo.mostrarFranja }).eq("id", sala.id).eq("status", "active");
+    if (fallo) return error("No se pudo cambiar la pantalla grande.", 500);
+    marcarActividad(db, sala.id, yo.id);
+    return Response.json({ ok: true });
+  }
 
   if (cuerpo.modoBloqueo !== "minutes" && cuerpo.modoBloqueo !== "permanent")
     return error("Elige el bloqueo «Por tiempo» o «Definitivo».", 400);

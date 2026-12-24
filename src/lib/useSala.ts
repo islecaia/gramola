@@ -14,7 +14,7 @@ export function useAjustesSala(salaId: string) {
     if (!supabase) return;
     const { data } = await supabase
       .from("rooms")
-      .select("name, cooldown_mode, cooldown_minutes, status, style_mode, block_size")
+      .select("name, cooldown_mode, cooldown_minutes, status, style_mode, block_size, show_sidebar")
       .eq("id", salaId)
       .maybeSingle();
     if (!data) return;
@@ -25,6 +25,7 @@ export function useAjustesSala(salaId: string) {
       cerrada: data.status !== "active",
       modoEstilos: data.style_mode,
       tamanoBloque: data.block_size,
+      mostrarFranja: data.show_sidebar ?? true,
     });
   }, [salaId]);
 

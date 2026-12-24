@@ -115,6 +115,7 @@ Como anfitrión, quiero poner la sala en pantalla grande (tele o proyector) con 
 1. **Dado** que soy anfitrión o administrador en el dispositivo reproductor, **Cuando** pulso "Pantalla grande", **Entonces** el vídeo ocupa toda la pantalla con un QR de la sala, el título actual, quién la puso y las 3 siguientes.
 2. **Dado** que estoy en pantalla grande, **Cuando** escaneo el QR con un móvil, **Entonces** se abre el enlace de unirse a esa sala.
 3. **Dado** que estoy en pantalla grande, **Cuando** pulso Escape o el botón de salir, **Entonces** vuelvo a la vista normal sin cortar la música.
+4. **Dado** que soy anfitrión o administrador, **Cuando** apago «QR y lista en la pantalla grande» en Gestionar sala → Ajustes (desde cualquier dispositivo), **Entonces** la pantalla grande quita al momento la franja del QR y el vídeo ocupa toda la pantalla sin deformarse; quedan «Salir» (y «Siguiente») en una esquina. Al encenderlo, vuelve la franja. (Pedido por Ismael el 24/12.)
 
 ### Historia de Usuario 7 - Roles: hacer administradores a invitados (Prioridad: P2)
 
@@ -272,6 +273,7 @@ Como participante, quiero volver a poner con un toque una canción de «Ya sonar
 - **FR-029**: Anfitrión y administradores DEBEN poder cambiar el estilo de una canción de la cola.
 - **FR-030**: El sistema DEBE mostrar a todos los participantes la lista de canciones que ya sonaron o se saltaron en la sala, de la más reciente a la más antigua, con título, quién la puso, la hora y si se saltó.
 - **FR-032**: El anfitrión DEBE poder expulsar a invitados y administradores, y los administradores a invitados, durante los minutos que elija quien expulsa (de 1 a 1440) o sin límite. Al anfitrión no se le puede expulsar. El expulsado DEBE perder al momento el acceso a la sala (no puede buscar, añadir ni ver la cola), con un aviso de cuánto falta si es temporal, y sus canciones en espera DEBEN salir de la cola. Quien puede expulsar DEBE poder readmitir antes de tiempo. Limitación asumida: sin cuentas de usuario, alguien expulsado puede volver con otro alias desde otro navegador.
+- **FR-034**: Anfitrión y administradores DEBEN poder ocultar o enseñar la franja con el QR y «A continuación» de la pantalla grande, con efecto inmediato en el dispositivo reproductor. Sin franja, el vídeo DEBE ocupar toda la pantalla manteniendo su proporción y DEBE seguir habiendo un botón para salir.
 - **FR-033**: En «Ya sonaron», cada canción DEBE tener «Otra vez» para volver a ponerla al final de la cola con las mismas reglas que al buscarla. Si sigue bloqueada tras sonar, DEBE verse el motivo y el botón apagado; anfitrión y administradores DEBEN poder ponerla igualmente.
 - **FR-031**: Anfitrión y administradores DEBEN poder marcar estilos de la sala como no admitidos (salvo «Otros»). El sistema DEBE rechazar las canciones que se detecten de un estilo no admitido, diciendo cuál, y sacar de la cola las que ya esperaban de ese estilo. Anfitrión y administradores DEBEN poder añadir igualmente una canción rechazada (entra como «Otros»).
 - **FR-023**: El anfitrión DEBE poder cerrar la sala; el sistema DEBE cerrarla automáticamente tras 5 días sin actividad.

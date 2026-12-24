@@ -492,6 +492,7 @@ function VistaSala({
               onSesionCaducada={onSesionCaducada}
               onSaltar={puede(yo.rol, "saltar") ? saltar : undefined}
               saltando={saltando}
+              mostrarFranja={ajustes?.mostrarFranja ?? true}
             />
           )}
 

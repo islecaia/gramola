@@ -196,6 +196,12 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 
 - `PanelReproductor` recibe `onSaltar` y `saltando` de la sala (la misma función que «Saltar canción»: `POST /reproductor` con `accion: "saltar"`, solo anfitrión y admins). Pinta «Siguiente» ⏭ al lado de «Pantalla grande» y, en la pantalla grande, abajo de la franja del QR junto a «Salir» (así no tapan el vídeo; la lista «A continuación» cede sitio en pantallas bajas).
 
+## Ocultar la franja de la pantalla grande (HU6 escenario 4, FR-034, 24/12)
+
+- Migración `supabase/migrations/0005_ocultar_franja.sql`: `rooms.show_sidebar boolean not null default true`. Compatible hacia atrás; hay que ejecutarla en el SQL Editor antes de desplegar.
+- Gestionar sala → Ajustes: interruptor «QR y lista en la pantalla grande» (anfitrión y admins). Se guarda al pulsar con `PATCH /api/salas/[codigo]` `{ token, mostrarFranja }`; `useAjustesSala` ya escucha `rooms` por Realtime, así que la tele cambia al momento.
+- `PanelReproductor` recibe `mostrarFranja`. Sin franja, el contenedor del vídeo ocupa toda la pantalla (el iframe de YouTube encaja el vídeo sin estirarlo) y «Siguiente» y «Salir» quedan arriba a la derecha, pequeños y semitransparentes. No se esconden solos: el movimiento del ratón sobre el iframe de YouTube no llega a la página, así que no habría forma fiable de volver a enseñarlos.
+
 ## Orden de construcción (≈1 h al día)
 
 | # | Tarea | Historias | Días aprox. |
