@@ -105,7 +105,6 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - Desde el 24/12 los cambios siguen [docs/gdd.md](gdd.md): lo que debe ser cierto se escribe y se aprueba antes de construir, y lo comprueban puertas que quien construye no puede tocar.
 - Zonas en `gdd/zonas.json`, encargos en `gdd/encargos/`, puerta propia en `gdd/sello.mjs` con su examen (`npm run test:puertas`) y agentes `comprobador` y `vigilante` en `.claude/agents/`.
 - `.github/workflows/sello.yml` se ejecuta desde `main` (`pull_request_target`), no desde el PR, y solo lee git.
-- `main` está protegida con una regla de GitHub: solo se entra por PR y con `sello` y `comprobar` en verde.
 
 ## Refactor del servidor (17/12)
 
