@@ -2,7 +2,7 @@
 // npm run test:puertas
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -127,4 +127,36 @@ test("rojo: rechaza sin la aprobación y pasa con ella", () => {
   construir({ "src/lib/permisos.ts": "2" });
   rechaza(juzgar(), /rojo-aprobado/);
   assert.deepEqual(juzgar({ aprobado: true }).errores, []);
+});
+
+// Encargo gdd/encargos/sello-evento.md: el workflow, leído como texto y sin comentarios.
+const workflow = readFileSync(new URL("../.github/workflows/sello.yml", import.meta.url), "utf8")
+  .replace(/(^|\s)#.*$/gm, "$1")
+  .replace(/^\s*\n/gm, "");
+// Lo que cuelga de una clave de primer nivel, hasta la siguiente.
+const bloque = (clave) => workflow.match(new RegExp(`^${clave}:.*\\n(?:[ \\t]+.*\\n?)*`, "m"))?.[0] ?? "";
+
+test("sello.yml: se ejecuta cuando se abre un PR, se sube algo a él o se le pone una etiqueta", () => {
+  const evento = bloque("on");
+  assert.match(evento, /^\s+pull_request:/m, "falta el evento pull_request");
+  assert.doesNotMatch(evento, /pull_request_target/, "GitHub bloquea pull_request_target");
+  for (const aviso of ["opened", "synchronize", "labeled"]) assert.match(evento, new RegExp(`\\b${aviso}\\b`));
+});
+
+test("sello.yml: usa sello.mjs y zonas.json de la rama principal, no los del PR", () => {
+  assert.equal(workflow.match(/uses:\s*actions\/checkout@/g)?.length, 1, "tiene que haber una sola descarga");
+  const refs = [...workflow.matchAll(/^\s+ref:\s*(.+?)\s*$/gm)].map(([, ref]) => ref);
+  assert.equal(refs.length, 1, "la descarga tiene que decir qué rama usa");
+  assert.match(refs[0], /^(\$\{\{\s*github\.event\.repository\.default_branch\s*\}\}|main)$/);
+});
+
+test("sello.yml: no se puede saltar con una condición if", () => {
+  assert.match(workflow, /^ {2}sello:/m);
+  assert.doesNotMatch(workflow, /^\s*(-\s+)?["']?if["']?\s*:/m);
+});
+
+test("sello.yml: solo tiene contents: read, sin permisos de escritura ni claves", () => {
+  assert.equal(workflow.match(/^\s*permissions:/gm)?.length, 1, "los permisos se dicen una sola vez");
+  assert.equal(bloque("permissions").replace(/\s+/g, " ").trim(), "permissions: contents: read");
+  assert.doesNotMatch(workflow, /\bsecrets\b/);
 });
