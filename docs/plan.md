@@ -211,7 +211,7 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 
 ## Icono (24/12)
 
-- Una gramola (arco rosa #FF6B93 con un disco) sobre el fondo #0E0D12. Fuente: `src/app/icon.svg`; de ella salen `favicon.ico` (16 y 32 px), `apple-icon.png` (180 px, para «Añadir a pantalla de inicio» en iPhone) y `public/icon-192.png`, `icon-512.png` e `icon-maskable-512.png` (Android, con margen de seguridad). `src/app/manifest.ts` permite instalar la web como app.
+- Disco oscuro con un play rosa sobre fondo rosa #FF6B93 (opción «A4 · Fondo rosa», elegida por Ismael). Fuente: `src/app/icon.svg`; de ella salen `favicon.ico` (16, 32 y 48 px), `apple-icon.png` (180 px, cuadrado entero en rosa: iOS redondea las esquinas) y `public/icon-192.png`, `icon-512.png` e `icon-maskable-512.png` (Android, con margen de seguridad). `src/app/manifest.ts` permite instalar la web como app.
 
 ## Orden de construcción (≈1 h al día)
 
