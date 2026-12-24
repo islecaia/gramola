@@ -94,7 +94,10 @@ export default function ExportarLista({ sala, sonando, cola, estilos }: Props) {
           nombreArchivo(sala.codigo, ahora, "json"),
           "application/json",
         );
+      // Hecho: se cierra el menú y el aviso queda un momento junto a «Exportar».
+      setAbierto(false);
       setAviso(`Exportadas ${canciones.length} ${canciones.length === 1 ? "canción" : "canciones"}.`);
+      setTimeout(() => setAviso(""), 4000);
     } catch {
       setAviso("No hay conexión: no se ha podido exportar.");
     } finally {
@@ -106,7 +109,10 @@ export default function ExportarLista({ sala, sonando, cola, estilos }: Props) {
     <div className="flex flex-col items-end">
       <button
         type="button"
-        onClick={() => setAbierto(!abierto)}
+        onClick={() => {
+          setAbierto(!abierto);
+          setAviso("");
+        }}
         aria-expanded={abierto}
         className="flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-[13px] font-semibold text-suave"
       >
@@ -115,6 +121,11 @@ export default function ExportarLista({ sala, sonando, cola, estilos }: Props) {
         </svg>
         Exportar
       </button>
+      {!abierto && aviso && (
+        <p role="status" className="text-[13px] text-suave">
+          {aviso}
+        </p>
+      )}
       {abierto && (
         <div className="mt-1 flex w-full min-w-[280px] flex-col gap-3 rounded-[16px] border border-borde bg-superficie p-3">
           <div role="radiogroup" aria-label="Qué exportar" className="flex flex-col gap-1">
