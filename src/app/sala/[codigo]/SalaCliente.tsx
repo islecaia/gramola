@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import { claseBotonPrincipal, claseInput } from "@/components/estilos";
 import { formatoDuracion, formatoMinutos } from "@/lib/formato";
 import ListaCola from "@/components/ListaCola";
+import MiNombre from "@/components/MiNombre";
 import Miniatura from "@/components/Miniatura";
 import YaSonaron from "@/components/YaSonaron";
 import { BLOQUE_POR_DEFECTO, ordenarPorBloques, turnoActual } from "@/lib/estilos";
@@ -296,7 +297,13 @@ function VistaSala({
     if (meHanSacado && yoEnLista) onExpulsado(yoEnLista.expulsadoHasta);
   }, [meHanSacado, yoEnLista, onExpulsado]);
   const enLaSala = participantes?.filter((p) => !estaFuera(p, ahoraLista));
-  const yo: Participante = { ...yoAlEntrar, rol: rolVivo };
+  // Mi nombre: el nombre también se sigue en directo (lo cambio yo desde aquí o llega por Realtime).
+  const [aliasGuardado, setAliasGuardado] = useState(yoAlEntrar.alias);
+  const yo: Participante = { ...yoAlEntrar, rol: rolVivo, alias: yoEnLista?.alias ?? aliasGuardado };
+  const nombreCambiado = (alias: string) => {
+    setAliasGuardado(alias);
+    guardarSesion(sala.codigo, { token, participante: { ...yoAlEntrar, alias }, sala });
+  };
   const { cargando, sonando, enCola, saltada, historial, desconectado, recargar } = useCola(sala.id);
   const sinRed = useSinRed();
   const [saltando, setSaltando] = useState(false);
@@ -454,9 +461,9 @@ function VistaSala({
                 Código <span className="font-display font-bold tracking-[2px] text-texto">{sala.codigo}</span>
                 {enLaSala && ` · ${enLaSala.length} en la sala`}
               </p>
-              <p className="mt-1 text-[13px] text-tenue">
-                Eres <span className="text-texto">{yo.alias}</span> · {NOMBRE_ROL[yo.rol]}
-              </p>
+              <div className="mt-1 text-[13px] text-tenue">
+                Eres <MiNombre codigo={sala.codigo} token={token} alias={yo.alias} onCambiado={nombreCambiado} /> · {NOMBRE_ROL[yo.rol]}
+              </div>
             </div>
             <button
               type="button"

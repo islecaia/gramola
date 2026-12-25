@@ -215,6 +215,13 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Importar (`POST /api/salas/[codigo]/importar`, acción `importar`: anfitrión y admins): con `probar: true` devuelve el resumen sin añadir nada; si no, inserta en un solo lote al final de la cola, en el orden del archivo, a nombre de quien importa. No llama a YouTube: título, canal y duración vienen de la copia; la miniatura se rehace con el id. Máximo 200 canciones por importación.
 - También acepta las copias de GramolaILC (`app: "GramolaILC"`, `version: 1`: `videoId`, `title`, `channel`, `style`; se ignoran `styleOrigen`, `marca`, `by` y `at`). No traen duración: el servidor la pide a YouTube en bloque (`duracionesVideos`, 50 ids por llamada, 1 unidad de cuota cada 50); las que YouTube ya no tiene se saltan, y si YouTube no responde entran con duración desconocida. El estilo, igual que en las propias: por nombre o «Otros».
 
+## Mi nombre (FR-036, 24/12)
+
+- `src/lib/nombres.ts`: `nombreOcupado` compara con `normalizarNombre` (sin mayúsculas, tildes ni espacios de más) y excluye al propio participante; `nombreLibre` lee los nombres de la sala; `cambiarNombre` limpia el texto (1–27), comprueba que esté libre y actualiza solo la columna `alias` de la fila del participante del token. Si salta la restricción `unique (room_id, alias)` (dos cambios a la vez), el mismo aviso con 409.
+- `PATCH /api/salas/[codigo]/nombre` con `{ token, alias }`: el participante sale del token (`abrirSalaConSesion`, que también rechaza a quien está expulsado). `POST …/unirse` responde 409 con el aviso si el nombre está cogido, en vez del sufijo «Ana 2».
+- Pantalla: «Eres Ana ✎ · Invitado» en la cabecera (`MiNombre.tsx`). El nombre se sigue en directo con `useParticipantes`; la cola y «Ya han sonado» ya se releen cuando cambia `participants`. El nombre nuevo se guarda en la sesión del dispositivo.
+- Sin cambios en la base de datos. Encargo: `gdd/encargos/mi-nombre.md`.
+
 ## Icono (24/12)
 
 - Disco oscuro con un play rosa sobre fondo rosa #FF6B93 (opción «A4 · Fondo rosa», elegida por Ismael). Fuente: `src/app/icon.svg`; de ella salen `favicon.ico` (16, 32 y 48 px), `apple-icon.png` (180 px, cuadrado entero en rosa: iOS redondea las esquinas) y `public/icon-192.png`, `icon-512.png` e `icon-maskable-512.png` (Android, con margen de seguridad). `src/app/manifest.ts` permite instalar la web como app. En la portada, el mismo icono (44 px) sustituye a la nota musical junto al nombre. La app se llama «Gramola» (antes «GramolaIsleca»; el importador sigue aceptando copias de antes y de GramolaILC).
