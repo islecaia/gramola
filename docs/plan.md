@@ -105,6 +105,11 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - Desde el 24/12 los cambios siguen [docs/gdd.md](gdd.md): lo que debe ser cierto se escribe y se aprueba antes de construir, y lo comprueban puertas que quien construye no debe tocar.
 - Zonas en `gdd/zonas.json`, encargos en `gdd/encargos/`, puerta propia en `gdd/sello.mjs` (reglas en `gdd/reglas-sello.mjs`) con su examen (`npm run test:puertas`) y agentes `comprobador` y `vigilante` en `.claude/agents/`.
 - `.github/workflows/sello.yml` usa el evento `pull_request`, con el script y las zonas de `main`, y solo lee git. El propio `sello.yml` sale del PR: si un PR lo cambia, podría saltarse la puerta, así que esos cambios se miran con lupa (ver «Lo que todavía no garantiza» en `docs/gdd.md`). La primera versión usaba `pull_request_target` y no arrancaba: GitHub lo bloquea por defecto en los repositorios públicos desde el 2/12/2026.
+- Desde el 25/12 `main` está protegida con una regla de GitHub, sin excepciones: solo se entra por PR y con `sello` y `comprobar` en verde.
+- Fallos que salieron al montarlo:
+  - El sello no arrancaba en GitHub. Lo descubrió un PR de prueba (25) y se arregló en el PR 26.
+  - Con versiones antiguas de Node 22 no comprobaba nada y terminaba bien. Se vio en el PC de Ismael y se arregló en el mismo PR: ahora siempre comprueba e imprime.
+- Visto funcionar en el PR 26: el sello lo rechazó sin la etiqueta `rojo-aprobado` y se abrió cuando Ismael la puso.
 
 ## Refactor del servidor (17/12)
 
