@@ -1,12 +1,13 @@
 // Examen de la puerta «sello»: tiene que rechazar entregas malas por su motivo y dejar pasar las buenas.
 // npm run test:puertas
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
-import { colorDelCambio, revisar } from "./sello.mjs";
+import { fileURLToPath } from "node:url";
+import { colorDelCambio, revisar } from "./reglas-sello.mjs";
 
 const ENCARGO = `# Filtro
 ## Objetivo
@@ -127,4 +128,71 @@ test("rojo: rechaza sin la aprobación y pasa con ella", () => {
   construir({ "src/lib/permisos.ts": "2" });
   rechaza(juzgar(), /rojo-aprobado/);
   assert.deepEqual(juzgar({ aprobado: true }).errores, []);
+});
+
+// Encargo gdd/encargos/sello-evento.md: el workflow, leído como texto y sin comentarios.
+const workflow = readFileSync(new URL("../.github/workflows/sello.yml", import.meta.url), "utf8")
+  .replace(/(^|\s)#.*$/gm, "$1")
+  .replace(/^\s*\n/gm, "");
+// Lo que cuelga de una clave de primer nivel, hasta la siguiente.
+const bloque = (clave) => workflow.match(new RegExp(`^${clave}:.*\\n(?:[ \\t]+.*\\n?)*`, "m"))?.[0] ?? "";
+
+test("sello.yml: se ejecuta cuando se abre un PR, se sube algo a él o se le pone una etiqueta", () => {
+  const evento = bloque("on");
+  assert.match(evento, /^\s+pull_request:/m, "falta el evento pull_request");
+  assert.doesNotMatch(evento, /pull_request_target/, "GitHub bloquea pull_request_target");
+  for (const aviso of ["opened", "synchronize", "labeled"]) assert.match(evento, new RegExp(`\\b${aviso}\\b`));
+});
+
+test("sello.yml: usa sello.mjs y zonas.json de la rama principal, no los del PR", () => {
+  assert.equal(workflow.match(/uses:\s*actions\/checkout@/g)?.length, 1, "tiene que haber una sola descarga");
+  const refs = [...workflow.matchAll(/^\s+ref:\s*(.+?)\s*$/gm)].map(([, ref]) => ref);
+  assert.equal(refs.length, 1, "la descarga tiene que decir qué rama usa");
+  assert.match(refs[0], /^(\$\{\{\s*github\.event\.repository\.default_branch\s*\}\}|main)$/);
+});
+
+test("sello.yml: no se puede saltar con una condición if", () => {
+  assert.match(workflow, /^ {2}sello:/m);
+  assert.doesNotMatch(workflow, /^\s*(-\s+)?["']?if["']?\s*:/m);
+});
+
+test("sello.yml: solo tiene contents: read, sin permisos de escritura ni claves", () => {
+  assert.equal(workflow.match(/^\s*permissions:/gm)?.length, 1, "los permisos se dicen una sola vez");
+  assert.equal(bloque("permissions").replace(/\s+/g, " ").trim(), "permissions: contents: read");
+  assert.doesNotMatch(workflow, /\bsecrets\b/);
+});
+
+// Encargo gdd/encargos/sello-node.md: la puerta, ejecutada como orden igual que en `npm run sello`.
+const ejecutar = () => {
+  const orden = fileURLToPath(new URL("./sello.mjs", import.meta.url));
+  const opciones = ["--base", "main", "--head", "claude/filtro", "--rama", "claude/filtro"];
+  const { status, stdout, stderr } = spawnSync(process.execPath, [orden, ...opciones], { cwd, encoding: "utf8" });
+  return { salida: status, texto: `${stdout}${stderr}` };
+};
+
+test("sello.mjs como orden: con un cambio bueno sale 0 y dice que la puerta se abre", () => {
+  construir({ "docs/plan.md": "2" });
+  const { salida, texto } = ejecutar();
+  assert.match(texto, /Color del cambio: verde/);
+  assert.match(texto, /La puerta se abre/);
+  assert.equal(salida, 0, texto);
+});
+
+test("sello.mjs como orden: con un cambio malo sale 1 y dice que la puerta NO se abre", () => {
+  construir({ "src/lib/cola.ts": "2" });
+  const { salida, texto } = ejecutar();
+  assert.match(texto, /Color del cambio: amarillo/);
+  assert.match(texto, /La puerta NO se abre/);
+  assert.match(texto, /Falta la rama «comprobacion\/filtro»/);
+  assert.doesNotMatch(texto, /La puerta se abre/);
+  assert.equal(salida, 1, texto);
+});
+
+test("el sello no depende de import.meta.main, que no existe en versiones antiguas de Node 22", () => {
+  for (const fichero of ["sello.mjs", "reglas-sello.mjs"]) {
+    const codigo = readFileSync(new URL(`./${fichero}`, import.meta.url), "utf8")
+      .replace(/^\s*\/\*[\s\S]*?\*\//gm, "")
+      .replace(/(^|\s)\/\/.*$/gm, "$1");
+    assert.doesNotMatch(codigo, /import\.meta\s*(\?\.|\.|\[\s*["'`])\s*main\b/, fichero);
+  }
 });

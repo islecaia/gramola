@@ -1,10 +1,11 @@
 # Puerta «sello» (docs/gdd.md): lo aprobado antes de construir no se toca, y la zona roja necesita a Ismael.
-# Usa pull_request_target a propósito: este fichero y gdd/sello.mjs se ejecutan desde main, así que un PR
-# no puede cambiar la puerta que lo juzga. A cambio, aquí NUNCA se ejecuta código del PR: solo se lee con git.
+# El script y las zonas se leen de main, no del PR. Este fichero, en cambio, sale del PR: si un PR lo cambia,
+# hay que mirarlo con lupa. (pull_request_target lo evitaría, pero GitHub lo bloquea en repositorios públicos.)
+# No ejecuta código del PR: solo lo lee con git.
 name: Sello
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, labeled]
 
 permissions:
