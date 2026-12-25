@@ -111,7 +111,7 @@ Sin claves, la app compila y la portada funciona, pero no se pueden crear salas.
 | `npm run sello` | Dice el color de tu rama y si la puerta «sello» se abriría |
 | `npm run test:puertas` | Examen de la puerta «sello» |
 
-La integración continua (`.github/workflows/ci.yml`) ejecuta lint, tipos, tests y build en cada PR.
+La integración continua (`.github/workflows/ci.yml`) ejecuta lint, tipos, tests, el examen del sello y build en cada PR. La puerta «sello» (`.github/workflows/sello.yml`) comprueba que el cambio tiene un encargo aprobado y que no toca los tests sellados. `main` solo admite PR con las dos en verde.
 
 ## Cómo se trabaja
 
