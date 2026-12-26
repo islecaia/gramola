@@ -19,7 +19,13 @@ import { YT_ESTADO, cargarAPIYouTube, type ReproductorYT } from "@/lib/youtube-i
  * la cola común no cambia. Lo usan el reproductor personal y «A continuación» (▶ personal y ✓).
  */
 export function useEscuchaIndividual(codigo: string, lista: CancionCola[]) {
-  const [estado, setEstado] = useState<EstadoEscucha>(() => leerEstadoEscucha(localStorage.getItem(claveEscucha(codigo))));
+  const [estado, setEstado] = useState<EstadoEscucha>(() => {
+    try {
+      return leerEstadoEscucha(localStorage.getItem(claveEscucha(codigo)));
+    } catch {
+      return leerEstadoEscucha(null);
+    }
+  });
   const actual = inicioIndividual(lista, estado);
 
   useEffect(() => {
@@ -34,10 +40,15 @@ export function useEscuchaIndividual(codigo: string, lista: CancionCola[]) {
   // No suena nada hasta el primer toque (▶ del reproductor o de una canción): así no empieza sola al abrir la sala.
   // `pedido` cuenta los toques, para volver a poner a sonar la misma canción si se pulsa otra vez.
   const [pedido, setPedido] = useState(0);
-  const escuchar = useCallback((id: string | null) => {
-    if (id) setEstado((e) => ({ ...e, actual: id }));
-    setPedido((n) => n + 1);
-  }, []);
+  // Se fija siempre la canción (también con el ▶ general), para que no cambie sola si entra otra antes en la lista.
+  const escuchar = useCallback(
+    (id: string | null) => {
+      const elegida = id ?? actual;
+      if (elegida) setEstado((e) => ({ ...e, actual: elegida }));
+      setPedido((n) => n + 1);
+    },
+    [actual],
+  );
   /** Al terminar una canción: queda escuchada y se pasa a la siguiente (si no hay, se queda en ella). */
   const terminar = useCallback(
     (id: string) =>
@@ -47,7 +58,12 @@ export function useEscuchaIndividual(codigo: string, lista: CancionCola[]) {
       }),
     [lista],
   );
-  return { actual, escuchadas, pedido, escuchar, terminar };
+  /** Una canción que no se puede reproducir aquí: se pasa a la siguiente sin marcarla como escuchada. */
+  const saltarRota = useCallback(
+    (id: string) => setEstado((e) => ({ ...e, actual: siguienteIndividual(lista, id, e.escuchadas) ?? id })),
+    [lista],
+  );
+  return { actual, escuchadas, pedido, escuchar, terminar, saltarRota };
 }
 
 /** FR-040: el reproductor de cada uno. Play, pausa, anterior y siguiente, sin tocar a nadie más. */
@@ -58,6 +74,7 @@ export default function EscuchaIndividual({
   pedido,
   onEscuchar,
   onTerminar,
+  onRota,
 }: {
   lista: CancionCola[];
   actual: string | null;
@@ -66,6 +83,7 @@ export default function EscuchaIndividual({
   pedido: number;
   onEscuchar: (id: string | null) => void;
   onTerminar: (id: string) => void;
+  onRota: (id: string) => void;
 }) {
   const contenedor = useRef<HTMLDivElement>(null);
   const reproductor = useRef<ReproductorYT | null>(null);
@@ -76,10 +94,12 @@ export default function EscuchaIndividual({
   const cargada = useRef<string | null>(null);
   const actualRef = useRef(actual);
   const alTerminar = useRef(onTerminar);
+  const alRomperse = useRef(onRota);
   useEffect(() => {
     actualRef.current = actual;
     alTerminar.current = onTerminar;
-  }, [actual, onTerminar]);
+    alRomperse.current = onRota;
+  }, [actual, onTerminar, onRota]);
 
   const cancion = lista.find((c) => c.id === actual) ?? null;
   const anterior = anteriorIndividual(lista, actual);
@@ -104,7 +124,7 @@ export default function EscuchaIndividual({
             },
             // Si una no se puede reproducir aquí, se pasa a la siguiente.
             onError: () => {
-              if (actualRef.current) alTerminar.current(actualRef.current);
+              if (actualRef.current) alRomperse.current(actualRef.current);
             },
           },
         });

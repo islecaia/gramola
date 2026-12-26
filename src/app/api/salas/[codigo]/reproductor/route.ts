@@ -1,4 +1,5 @@
 import { SALA_NO_EXISTE, abrirSalaConSesion, error } from "@/lib/api";
+import { escuchaActiva } from "@/lib/escucha-individual";
 import { puede } from "@/lib/permisos";
 import { aliasDe, cambiosPosicion, mensajeOcupado, pasarALaSiguiente, ponerYa, situacionReproductor, type EstadoReproductor } from "@/lib/reproductor";
 import { limpiarTexto } from "@/lib/sala";
@@ -37,8 +38,13 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
       : Response.json({ sonando });
   };
 
+  // FR-040: con la escucha individual, la sala no suena: no se pasa de canción y la que sonaba sigue en pausa.
+  const enEscucha = await escuchaActiva(db, sala.id);
+  const SALA_EN_ESCUCHA = () => error("La escucha individual está activa: la sala no suena.", 409, { escuchaIndividual: true });
+
   // Saltar no depende de qué dispositivo reproduce: lo puede pedir cualquier anfitrión o admin.
   if (cuerpo.accion === "saltar") {
+    if (enEscucha) return SALA_EN_ESCUCHA();
     if (typeof cuerpo.cancion !== "string" || !cuerpo.cancion) return error("Falta la canción que saltar.", 400);
     return siguiente({ terminada: cuerpo.cancion, motivo: MOTIVO_MANUAL }, new Date());
   }
@@ -46,6 +52,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
   // Poner ya una canción de la cola: mismo permiso que saltar (FR-017, FR-038), desde cualquier dispositivo.
   if (cuerpo.accion === "ponerYa") {
     if (!puede(yo.rol, "saltar")) return error("Solo el anfitrión o un admin pueden poner una canción ya.", 403);
+    if (enEscucha) return SALA_EN_ESCUCHA();
     if (typeof cuerpo.cancion !== "string" || !cuerpo.cancion) return error("Falta la canción que poner.", 400);
     const sonando = await ponerYa(db, sala.id, yo.id, cuerpo.cancion, new Date());
     if (sonando === null) return error("Esa canción ya no está en la cola.", 404);
@@ -103,6 +110,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
 
     case "siguiente": {
       if (!soyYo) return perdido();
+      if (enEscucha) return SALA_EN_ESCUCHA();
       return siguiente(cuerpo, ahora);
     }
 
@@ -115,7 +123,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
         return error("Falta la canción o el segundo.", 400);
       await db
         .from("queue_items")
-        .update(cambiosPosicion(segundos, cuerpo.pausada === true, ahora))
+        // Con la escucha individual, siempre en pausa: un «sigue sonando» que llegue tarde no la pone en marcha.
+        .update(cambiosPosicion(segundos, cuerpo.pausada === true || enEscucha, ahora))
         .eq("id", cuerpo.cancion)
         .eq("room_id", sala.id)
         .eq("status", "playing");

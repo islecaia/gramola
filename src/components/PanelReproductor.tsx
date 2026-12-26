@@ -264,7 +264,10 @@ function Reproductor({
   useEffect(() => {
     const yt = reproductor.current;
     if (!listo || !yt || !parado) return;
-    if (cargado.current && actual.current?.id === cargado.current) enviarPosicion(cargado.current, yt.getCurrentTime(), true);
+    // Solo si el vídeo ha llegado a sonar: sin empezar, YouTube no da el segundo real y vale la pausa que ya puso el servidor.
+    const e = yt.getPlayerState();
+    if (cargado.current && actual.current?.id === cargado.current && (e === YT_ESTADO.SONANDO || e === YT_ESTADO.PAUSADO))
+      enviarPosicion(cargado.current, yt.getCurrentTime(), true);
     cargado.current = null;
     yt.stopVideo();
   }, [listo, parado, enviarPosicion]);

@@ -95,3 +95,13 @@ export async function pausarParaEscucha(db: SupabaseClient, salaId: string, ahor
     .eq("room_id", salaId)
     .eq("status", "playing");
 }
+
+/** Si la sala tiene la escucha individual activa. Si no se puede leer (p. ej. sin la migración 0010), no lo está. */
+export async function escuchaActiva(db: SupabaseClient, salaId: string): Promise<boolean> {
+  try {
+    const { data, error } = await db.from("rooms").select("solo_listening").eq("id", salaId).maybeSingle();
+    return !error && data?.solo_listening === true;
+  } catch {
+    return false;
+  }
+}

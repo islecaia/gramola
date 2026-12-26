@@ -51,10 +51,11 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
   }
 
   if (typeof cuerpo.escuchaIndividual === "boolean" && cuerpo.modoBloqueo === undefined) {
-    // Al activarla, la canción que suena en la sala se queda en pausa en su segundo; al desactivarla, sigue desde ahí.
-    if (cuerpo.escuchaIndividual) await pausarParaEscucha(db, sala.id, new Date());
     const { error: fallo } = await db.from("rooms").update({ solo_listening: cuerpo.escuchaIndividual }).eq("id", sala.id).eq("status", "active");
     if (fallo) return error("No se pudo cambiar «Escucha individual». ¿Falta aplicar la migración 0010 en Supabase?", 500);
+    // Al activarla, la canción que suena en la sala se queda en pausa en su segundo; al desactivarla, sigue desde ahí.
+    // Va después: si no se pudo activar, la sala sigue sonando como estaba.
+    if (cuerpo.escuchaIndividual) await pausarParaEscucha(db, sala.id, new Date());
     marcarActividad(db, sala.id, yo.id);
     return Response.json({ ok: true });
   }
