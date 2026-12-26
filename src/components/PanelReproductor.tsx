@@ -29,6 +29,8 @@ interface Props {
   mostrarFranja?: boolean;
   /** FR-037: con «Nombres ocultos», la pantalla grande (la mira todo el mundo) no dice quién puso cada canción. */
   nombresOcultos?: boolean;
+  /** FR-040: con la escucha individual, el reproductor de la sala se queda parado (no carga ni pasa canciones). */
+  parado?: boolean;
   /** FR-039: con la entrada bloqueada, la pantalla grande no enseña el QR (el pase no sale en la tele). */
   entradaBloqueada?: boolean;
 }
@@ -140,6 +142,7 @@ function Reproductor({
   mostrarFranja = true,
   nombresOcultos = false,
   entradaBloqueada = false,
+  parado = false,
   dispositivo,
 }: Props & { dispositivo: string }) {
   const contenedor = useRef<HTMLDivElement>(null);
@@ -152,10 +155,14 @@ function Reproductor({
   const pidiendo = useRef(false);
   const actual = useRef<CancionCola | null>(sonando);
   const cargado = useRef<string | null>(null);
+  const paradoRef = useRef(parado);
 
   useEffect(() => {
     actual.current = sonando;
   }, [sonando]);
+  useEffect(() => {
+    paradoRef.current = parado;
+  }, [parado]);
 
   /** Cierra la canción actual (si hay) y pide al servidor que empiece la siguiente. */
   const siguiente = useCallback(
@@ -197,10 +204,10 @@ function Reproductor({
             onReady: () => setListo(true),
             onStateChange: (e) => {
               if (e.data === YT_ESTADO.SONANDO) setBloqueado(false);
-              if (e.data === YT_ESTADO.TERMINADO && actual.current) siguienteRef.current(actual.current.id);
+              if (e.data === YT_ESTADO.TERMINADO && actual.current && !paradoRef.current) siguienteRef.current(actual.current.id);
             },
             onError: (e) => {
-              if (actual.current) siguienteRef.current(actual.current.id, motivoErrorYT(e.data));
+              if (actual.current && !paradoRef.current) siguienteRef.current(actual.current.id, motivoErrorYT(e.data));
             },
           },
         });
@@ -216,7 +223,8 @@ function Reproductor({
   // Seguir a la cola: cargar la canción que suena, o pedir la primera si no suena nada.
   useEffect(() => {
     const yt = reproductor.current;
-    if (!listo || !yt) return;
+    // Con la escucha individual, la sala no suena (lo para el efecto de más abajo).
+    if (!listo || !yt || parado) return;
     if (sonando) {
       if (cargado.current === sonando.id) return;
       cargado.current = sonando.id;
@@ -238,7 +246,7 @@ function Reproductor({
     cargado.current = null;
     yt.stopVideo();
     if (hayCola) siguienteRef.current();
-  }, [listo, sonando, hayCola]);
+  }, [listo, sonando, hayCola, parado]);
 
   /**
    * Dice al servidor en qué segundo va el vídeo y si está parado. Parado: la barra de «Sonando ahora»
@@ -250,6 +258,16 @@ function Reproductor({
     },
     [codigo, token, dispositivo],
   );
+
+  // FR-040: al empezar la escucha individual, se apunta en qué segundo iba de verdad el vídeo (en pausa) y se para.
+  // Al terminarla, el efecto de «seguir a la cola» la vuelve a cargar desde ese segundo.
+  useEffect(() => {
+    const yt = reproductor.current;
+    if (!listo || !yt || !parado) return;
+    if (cargado.current && actual.current?.id === cargado.current) enviarPosicion(cargado.current, yt.getCurrentTime(), true);
+    cargado.current = null;
+    yt.stopVideo();
+  }, [listo, parado, enviarPosicion]);
 
   // Vigilante, cada segundo: si hay canción y el vídeo lleva 2 s sin sonar (el navegador no lo deja
   // empezar sin un toque, o se ha pausado), aparece «Pulsa para que empiece a sonar» y se avisa una
@@ -341,7 +359,7 @@ function Reproductor({
       >
       <div className={grande ? "relative min-w-0 flex-1 bg-black" : "relative aspect-video w-full overflow-hidden rounded-[20px] bg-black"}>
         <div ref={contenedor} className="size-full" />
-        {grande && sonando && <InfoSonando cancion={sonando} nombresOcultos={nombresOcultos} />}
+        {grande && sonando && !parado && <InfoSonando cancion={sonando} nombresOcultos={nombresOcultos} />}
         {grande && !mostrarFranja && (
           // FR-034: sin franja, el vídeo ocupa toda la pantalla (YouTube lo encaja sin estirarlo, con bandas negras
           // si la pantalla no es 16:9). Quedan «Siguiente» y «Salir» en una esquina, pequeños y semitransparentes:
@@ -374,7 +392,15 @@ function Reproductor({
             </button>
           </div>
         )}
-        {!sonando && (
+        {parado && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-superficie px-6 text-center">
+            <p className={`font-display font-bold ${grande ? "text-6xl" : "text-xl"}`}>Escucha individual</p>
+            <p className={grande ? "mt-3 text-2xl text-suave" : "text-sm text-suave"}>
+              Cada uno escucha la lista en su móvil. {grande ? "Escanea el QR y añade tus canciones." : "Aquí no suena nada hasta que se desactive."}
+            </p>
+          </div>
+        )}
+        {!sonando && !parado && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-superficie px-6 text-center">
             <p className={`font-display font-bold ${grande ? "text-6xl" : "text-xl"}`}>Añade una canción</p>
             <p className={grande ? "mt-3 text-2xl text-suave" : "text-sm text-suave"}>
@@ -382,7 +408,7 @@ function Reproductor({
             </p>
           </div>
         )}
-        {bloqueado && sonando && (
+        {bloqueado && sonando && !parado && (
           <button
             type="button"
             onClick={() => {

@@ -31,6 +31,8 @@ export function useAjustesSala(salaId: string) {
       nombresOcultos: data.hide_names === true,
       // Sin la migración 0008, la columna no existe: la entrada está abierta.
       entradaBloqueada: data.entry_locked === true,
+      // Sin la migración 0010, la columna no existe: la escucha individual está desactivada.
+      escuchaIndividual: data.solo_listening === true,
       duracionMaximaMin: data.max_duration_min === undefined ? DURACION_MAX_POR_DEFECTO_MIN : data.max_duration_min,
     });
   }, [salaId]);

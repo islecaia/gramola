@@ -8,6 +8,8 @@ import { claseBotonPrincipal, claseInput } from "@/components/estilos";
 import { formatoDuracion, formatoMinutos } from "@/lib/formato";
 import ListaCola from "@/components/ListaCola";
 import MiNombre from "@/components/MiNombre";
+import EscuchaIndividual, { useEscuchaIndividual } from "@/components/EscuchaIndividual";
+import { listaIndividual } from "@/lib/escucha-individual";
 import { textoQuienLaPuso, veNombres } from "@/lib/nombres-ocultos";
 import Miniatura from "@/components/Miniatura";
 import YaSonaron from "@/components/YaSonaron";
@@ -335,6 +337,12 @@ function VistaSala({
   const bloques = modoEstilos ? ordenarPorBloques(enCola, estilos!, tamanoBloque, turno) : null;
   const colaOrdenada = bloques ? bloques.flatMap((b) => b.canciones) : enCola;
 
+  // FR-040: con la escucha individual, cada uno recorre la lista en su dispositivo y la sala no suena.
+  const escuchaIndividual = ajustes?.escuchaIndividual ?? false;
+  const listaEscucha = listaIndividual(sonando, colaOrdenada);
+  const escucha = useEscuchaIndividual(sala.codigo, listaEscucha);
+  const puedeSaltarAhora = puede(yo.rol, "saltar") && !escuchaIndividual;
+
   /** FR-017: anfitrión o admin saltan la canción actual desde cualquier dispositivo. */
   async function saltar() {
     if (!sonando) return;
@@ -534,8 +542,9 @@ function VistaSala({
               proximas={colaOrdenada.slice(0, 3)}
               onCambio={alCambiarReproductor}
               onSesionCaducada={onSesionCaducada}
-              onSaltar={puede(yo.rol, "saltar") ? saltar : undefined}
+              onSaltar={puedeSaltarAhora ? saltar : undefined}
               saltando={saltando}
+              parado={escuchaIndividual}
               mostrarFranja={ajustes?.mostrarFranja ?? true}
               nombresOcultos={nombresOcultos}
               entradaBloqueada={ajustes?.entradaBloqueada ?? false}
@@ -547,14 +556,25 @@ function VistaSala({
         </div>
 
         <div className="flex flex-col gap-5">
-          <SonandoAhora
-            sonando={sonando}
-            yo={yo}
-            verNombres={verNombres}
-            hayCola={enCola.length > 0}
-            onSaltar={puede(yo.rol, "saltar") ? saltar : undefined}
-            saltando={saltando}
-          />
+          {escuchaIndividual ? (
+            <EscuchaIndividual
+              lista={listaEscucha}
+              actual={escucha.actual}
+              escuchadas={escucha.escuchadas}
+              pedido={escucha.pedido}
+              onEscuchar={escucha.escuchar}
+              onTerminar={escucha.terminar}
+            />
+          ) : (
+            <SonandoAhora
+              sonando={sonando}
+              yo={yo}
+              verNombres={verNombres}
+              hayCola={enCola.length > 0}
+              onSaltar={puedeSaltarAhora ? saltar : undefined}
+              saltando={saltando}
+            />
+          )}
 
           <BuscarSeccion
             codigo={sala.codigo}
@@ -610,7 +630,12 @@ function VistaSala({
                 puedeQuitarTodas={puedeQuitarTodas}
                 reordenando={reordenando}
                 onQuitar={quitar}
-                onPonerYa={puede(yo.rol, "saltar") ? ponerYa : undefined}
+                onPonerYa={puedeSaltarAhora ? ponerYa : undefined}
+                escucha={
+                  escuchaIndividual
+                    ? { actual: escucha.actual, escuchadas: escucha.escuchadas, onEscuchar: (c) => escucha.escuchar(c.id) }
+                    : undefined
+                }
                 onCambiarEstilo={cambiarEstilo}
                 onColocar={colocar}
                 onMoverGrupos={moverGrupos}

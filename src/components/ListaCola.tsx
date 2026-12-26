@@ -74,6 +74,8 @@ interface Props {
   onQuitar: (c: CancionCola) => void;
   /** FR-038: solo para anfitrión y admins; hace sonar esta canción ya. */
   onPonerYa?: (c: CancionCola) => void;
+  /** FR-040: con la escucha individual, por dónde va este dispositivo y cuáles ya ha escuchado; el ▶ es personal. */
+  escucha?: { actual: string | null; escuchadas: ReadonlySet<string>; onEscuchar: (c: CancionCola) => void };
   onCambiarEstilo: (c: CancionCola, estiloId: string) => void;
   onColocar: (c: CancionCola, vecinas: { despuesDe: string | null; antesDe: string | null }) => void;
   /** Toda la cola (ids) en el orden nuevo tras mover un grupo. */
@@ -294,8 +296,9 @@ function FilaCancion({
   puedeQuitarTodas,
   onQuitar,
   onPonerYa,
+  escucha,
   onCambiarEstilo,
-}: Pick<Props, "agrupada" | "estilos" | "yo" | "verNombres" | "puedeQuitarTodas" | "onQuitar" | "onPonerYa" | "onCambiarEstilo"> & {
+}: Pick<Props, "agrupada" | "estilos" | "yo" | "verNombres" | "puedeQuitarTodas" | "onQuitar" | "onPonerYa" | "escucha" | "onCambiarEstilo"> & {
   cancion: CancionCola;
   numero: number;
   indiceBloque: number;
@@ -325,7 +328,14 @@ function FilaCancion({
         <Miniatura cancion={cancion} />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="line-clamp-2 break-words text-[15px] font-medium leading-snug">{cancion.titulo}</p>
+        <p className={`line-clamp-2 break-words text-[15px] font-medium leading-snug ${escucha?.actual === cancion.id ? "text-acento" : ""}`}>
+          {escucha?.escuchadas.has(cancion.id) && (
+            <span className="mr-1 text-tenue" aria-label="Escuchada" title="Ya la has escuchado">
+              ✓
+            </span>
+          )}
+          {cancion.titulo}
+        </p>
         {/* Con el modo por estilos, el selector va debajo del título: en el móvil no caben en la misma línea. */}
         <div className={agrupada ? "flex items-center gap-2" : undefined}>
           <p className="min-w-0 flex-1 truncate text-[13px] text-tenue">
@@ -343,7 +353,20 @@ function FilaCancion({
           )}
         </div>
       </div>
-      {onPonerYa && (
+      {escucha && (
+        <button
+          type="button"
+          onClick={() => escucha.onEscuchar(cancion)}
+          aria-label={`Escuchar ${cancion.titulo} en este dispositivo`}
+          title="Escuchar aquí"
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl text-acento"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M7 4.5v15l12.5-7.5z" />
+          </svg>
+        </button>
+      )}
+      {onPonerYa && !escucha && (
         <button
           type="button"
           onClick={() => onPonerYa(cancion)}

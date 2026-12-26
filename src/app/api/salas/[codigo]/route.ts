@@ -1,4 +1,5 @@
 import { abrirSala, abrirSalaConSesion, error, marcarActividad } from "@/lib/api";
+import { pausarParaEscucha } from "@/lib/escucha-individual";
 import { anularPases } from "@/lib/pases";
 import { puede } from "@/lib/permisos";
 import { MENSAJE_RANGO_BLOQUEO, MENSAJE_RANGO_DURACION, validarDuracionMaxima, validarMinutosBloqueo } from "@/lib/reglas-cola";
@@ -16,6 +17,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/salas/[codi
  * o solo { token, mostrarFranja: boolean } para enseñar u ocultar la franja del QR en la pantalla grande (FR-034),
  * o solo { token, nombresOcultos: boolean } para que los invitados no vean quién puso cada canción (FR-037),
  * o solo { token, entradaBloqueada: boolean } para que solo entre alguien nuevo con el pase (FR-039),
+ * o solo { token, escuchaIndividual: boolean } para que cada uno escuche la lista en su dispositivo (FR-040),
  * o solo { token, duracionMaximaMin: 1–180 | null } para la duración máxima de una canción (null = sin límite, FR-021).
  */
 export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[codigo]">) {
@@ -44,6 +46,15 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
     await anularPases(db, sala.id);
     const { error: fallo } = await db.from("rooms").update({ entry_locked: cuerpo.entradaBloqueada }).eq("id", sala.id).eq("status", "active");
     if (fallo) return error("No se pudo cambiar «Bloquear entrada». Inténtalo de nuevo.", 500);
+    marcarActividad(db, sala.id, yo.id);
+    return Response.json({ ok: true });
+  }
+
+  if (typeof cuerpo.escuchaIndividual === "boolean" && cuerpo.modoBloqueo === undefined) {
+    // Al activarla, la canción que suena en la sala se queda en pausa en su segundo; al desactivarla, sigue desde ahí.
+    if (cuerpo.escuchaIndividual) await pausarParaEscucha(db, sala.id, new Date());
+    const { error: fallo } = await db.from("rooms").update({ solo_listening: cuerpo.escuchaIndividual }).eq("id", sala.id).eq("status", "active");
+    if (fallo) return error("No se pudo cambiar «Escucha individual». ¿Falta aplicar la migración 0010 en Supabase?", 500);
     marcarActividad(db, sala.id, yo.id);
     return Response.json({ ok: true });
   }
