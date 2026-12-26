@@ -228,6 +228,14 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Pantalla: «Eres Ana ✎ · Invitado» en la cabecera (`MiNombre.tsx`). El nombre se sigue en directo con `useParticipantes`; la cola y «Ya han sonado» ya se releen cuando cambia `participants`. El nombre nuevo se guarda en la sesión del dispositivo.
 - Sin cambios en la base de datos. Encargo: `gdd/encargos/mi-nombre.md`.
 
+## Bloquear entrada (FR-039, 26/12)
+
+- Migración `0008_bloquear_entrada.sql`: `rooms.entry_locked boolean not null default false` (pública, como el resto de `rooms`) y la tabla `room_passes (room_id, pass)` con RLS y sin políticas, que solo lee el servidor. Sin la migración, `entradaBloqueada` devuelve false y la entrada queda abierta.
+- `src/lib/entrada.ts`: `generarPase` (12 caracteres, Web Crypto), `paseValido`, `puedeEntrarNuevo`, `enlaceDeSala`, `leerPase`, `obtenerPase` y `cambiarPase` (upsert: el anterior deja de valer) y `entradaBloqueada`.
+- `PATCH /api/salas/[codigo]` con `{ token, entradaBloqueada }` (cada vez que se bloquea, pase nuevo). `POST /api/salas/[codigo]/pase` con `{ token[, cambiar] }` devuelve el pase. Las dos requieren la acción `bloquearEntrada` (anfitrión y admins).
+- `unirse`: entrar con un nombre nuevo y la entrada bloqueada exige el `pase` correcto; si no, 403 `{ entradaBloqueada: true }`. Con la sesión (`token`) se entra igual que antes. La página lee `?pase=` de la URL, lo envía al entrar y, ya dentro, lo quita de la barra de direcciones.
+- Interfaz: interruptor en «Gestionar sala»; «Invitar» enseña el enlace y el QR con pase y «Cambiar pase» (sin el código, que solo no deja entrar); a un invitado, solo el aviso. La pantalla grande cambia el QR por «Entrada cerrada». Encargo: `gdd/encargos/bloquear-entrada.md`.
+
 ## Poner ya (FR-038, 26/12)
 
 - `ponerYa` en `src/lib/reproductor.ts`: comprueba que la elegida sigue «en cola» en esta sala (si no, null y no toca nada), marca la que suena como `skipped` con motivo `manual` y pone la elegida a `playing` solo si sigue `queued`. Si no puede (otra petición se adelantó), llama a `pasarALaSiguiente`: nunca se queda sin música.

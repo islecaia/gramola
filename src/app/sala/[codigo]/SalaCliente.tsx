@@ -39,7 +39,7 @@ type Estado =
   /** HU12: a este dispositivo lo han sacado de la sala (hasta null = sin límite). */
   | { tipo: "expulsado"; hasta: string | null; token: string | null; participanteId: string | null };
 
-async function pedirEntrada(codigo: string, cuerpo: { token?: string; alias?: string }) {
+async function pedirEntrada(codigo: string, cuerpo: { token?: string; alias?: string; pase?: string }) {
   const res = await fetch(`/api/salas/${codigo}/unirse`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -48,16 +48,30 @@ async function pedirEntrada(codigo: string, cuerpo: { token?: string; alias?: st
   return { res, datos: await res.json() };
 }
 
+/** FR-039: el pase que trae el enlace de «Invitar» (`?pase=…`), para entrar con la entrada bloqueada. */
+function paseDeLaUrl(): string | undefined {
+  return new URLSearchParams(window.location.search).get("pase") || undefined;
+}
+
+/** Ya dentro, el pase no hace falta: se quita de la barra de direcciones para que no se comparta sin querer. */
+function quitarPaseDeLaUrl() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("pase")) return;
+  url.searchParams.delete("pase");
+  window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+}
+
 export default function SalaCliente({ codigo }: { codigo: string }) {
   const [estado, setEstado] = useState<Estado>({ tipo: "cargando" });
 
   const entrar = useCallback(
-    async (cuerpo: { token?: string; alias?: string }, sala?: SalaPublica) => {
+    async (cuerpo: { token?: string; alias?: string; pase?: string }, sala?: SalaPublica) => {
       const { res, datos } = await pedirEntrada(codigo, cuerpo);
       if (res.ok) {
         const r = datos as RespuestaEntrada;
         guardarSesion(codigo, { token: r.token, participante: r.participante, sala: r.sala });
         borrarExpulsion(codigo);
+        quitarPaseDeLaUrl();
         setEstado({ tipo: "dentro", sala: r.sala, yo: r.participante, token: r.token });
       } else if (datos.expulsado) {
         guardarExpulsion(codigo, datos.hasta ?? null);
@@ -130,7 +144,7 @@ export default function SalaCliente({ codigo }: { codigo: string }) {
       />
     );
   if (estado.tipo === "pedir-alias")
-    return <PedirAlias sala={estado.sala} aviso={estado.aviso} onEnviar={(alias) => entrar({ alias }, estado.sala)} />;
+    return <PedirAlias sala={estado.sala} aviso={estado.aviso} onEnviar={(alias) => entrar({ alias, pase: paseDeLaUrl() }, estado.sala)} />;
   return (
     <VistaSala
       sala={estado.sala}
@@ -524,6 +538,7 @@ function VistaSala({
               saltando={saltando}
               mostrarFranja={ajustes?.mostrarFranja ?? true}
               nombresOcultos={nombresOcultos}
+              entradaBloqueada={ajustes?.entradaBloqueada ?? false}
             />
           )}
 
@@ -618,7 +633,16 @@ function VistaSala({
         </div>
       </div>
 
-      {invitando && <InvitarPanel codigo={sala.codigo} nombre={sala.nombre} onCerrar={() => setInvitando(false)} />}
+      {invitando && (
+        <InvitarPanel
+          codigo={sala.codigo}
+          nombre={sala.nombre}
+          token={token}
+          entradaBloqueada={ajustes?.entradaBloqueada ?? false}
+          puedeVerPase={puede(yo.rol, "bloquearEntrada")}
+          onCerrar={() => setInvitando(false)}
+        />
+      )}
     </main>
   );
 }

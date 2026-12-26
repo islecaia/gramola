@@ -19,6 +19,8 @@ const TABLA: Record<Accion, Record<Rol, boolean>> = {
   importar: { host: true, admin: true, guest: false },
   cerrarSala: { host: true, admin: false, guest: false },
   verNombresOcultos: { host: true, admin: true, guest: false },
+  // Encargo bloquear-entrada (FR-039), escenario 5: solo anfitrión y admins bloquean, ven y cambian el pase.
+  bloquearEntrada: { host: true, admin: true, guest: false },
 };
 
 describe("puede", () => {

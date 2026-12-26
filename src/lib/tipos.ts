@@ -123,6 +123,8 @@ export interface AjustesSala {
   duracionMaximaMin: number | null;
   /** FR-037: «Nombres ocultos» activo (los invitados no ven quién puso cada canción). */
   nombresOcultos: boolean;
+  /** FR-039: «Bloquear entrada» activo (solo entra alguien nuevo con el pase). */
+  entradaBloqueada: boolean;
 }
 
 /** Participante de la lista de «Gestionar sala» (FR-019). */

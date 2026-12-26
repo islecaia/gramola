@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { DUPLICADO, EXPULSADO, abrirSala, aParticipante, error, leerCuerpo, marcarActividad, participanteDelToken } from "@/lib/api";
+import { MENSAJE_ENTRADA_BLOQUEADA, entradaBloqueada, leerPase, puedeEntrarNuevo } from "@/lib/entrada";
 import { expulsionVigente } from "@/lib/expulsion";
 import { supabaseServidor } from "@/lib/supabase-servidor";
 import { MENSAJE_NOMBRE_OCUPADO, nombreLibre } from "@/lib/nombres";
@@ -10,6 +11,7 @@ import type { RespuestaEntrada } from "@/lib/tipos";
  * HU2: entrar en una sala.
  * - Con `token` guardado en el dispositivo: recupera el mismo alias y rol (FR-003).
  * - Con `alias`: crea un invitado nuevo. Si alguien de la sala ya tiene ese nombre, no entra y elige otro.
+ *   Con la entrada bloqueada (FR-039), además hace falta el `pase` de la sala.
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codigo]/unirse">) {
   const cuerpo = await leerCuerpo(request);
@@ -40,6 +42,13 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
 
   const alias = limpiarTexto(cuerpo.alias, 27);
   if (!alias) return error("Escribe tu alias.", 400);
+
+  // Bloquear entrada (FR-039): alguien nuevo solo entra con el pase. Quien ya está dentro entra arriba, con su sesión.
+  if (await entradaBloqueada(db, sala.id)) {
+    const guardado = await leerPase(db, sala.id);
+    if (!puedeEntrarNuevo(true, guardado, cuerpo.pase))
+      return error(MENSAJE_ENTRADA_BLOQUEADA, 403, { entradaBloqueada: true });
+  }
 
   // Mi nombre: en una sala no hay dos personas con el mismo nombre (sin distinguir mayúsculas ni tildes).
   if (!(await nombreLibre(db, sala.id, alias))) return error(MENSAJE_NOMBRE_OCUPADO, 409, { nombreOcupado: true });
