@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import { claseBotonPrincipal, claseBotonSecundario } from "./estilos";
 import { enlaceDeSala } from "@/lib/entrada";
 
-/** FR-039: pide el pase de la sala (o uno nuevo con `cambiar`). Solo lo da a anfitrión y admins. */
-async function pedirPase(codigo: string, token: string, cambiar: boolean): Promise<{ pase: string } | { error: string }> {
+/** FR-039: pide un pase nuevo de un solo uso. Solo lo da a anfitrión y admins. */
+async function pedirPase(codigo: string, token: string): Promise<{ pase: string } | { error: string }> {
   try {
     const res = await fetch(`/api/salas/${codigo}/pase`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(cambiar ? { token, cambiar: true } : { token }),
+      body: JSON.stringify({ token }),
     });
     const datos = await res.json().catch(() => ({}));
     if (res.ok && typeof datos.pase === "string") return { pase: datos.pase };
@@ -41,7 +41,6 @@ export default function InvitarPanel({
 }) {
   const [pase, setPase] = useState<string | null>(null);
   const [avisoPase, setAvisoPase] = useState("");
-  const [cambiando, setCambiando] = useState(false);
   // El QR guarda para qué enlace se hizo: al cambiar el pase no se enseña ni un momento el anterior.
   const [qrHecho, setQrHecho] = useState({ para: "", src: "" });
   const [copiado, setCopiado] = useState(false);
@@ -60,18 +59,12 @@ export default function InvitarPanel({
   useEffect(() => {
     if (!conPase) return;
     let vigente = true;
-    pedirPase(codigo, token, false).then((r) => vigente && aplicar(r));
+    // Cada vez que se abre «Invitar», un pase nuevo: cada uno deja entrar a una sola persona.
+    pedirPase(codigo, token).then((r) => vigente && aplicar(r));
     return () => {
       vigente = false;
     };
   }, [conPase, codigo, token]);
-
-  async function cambiarPase() {
-    setCambiando(true);
-    setAvisoPase("");
-    aplicar(await pedirPase(codigo, token, true));
-    setCambiando(false);
-  }
 
   useEffect(() => {
     if (!enlace) return;
@@ -108,7 +101,7 @@ export default function InvitarPanel({
           <>
             {conPase && (
               <p className="text-center text-sm text-suave">
-                La entrada está bloqueada: este enlace lleva el pase y deja entrar. Compártelo solo con quien quieras.
+                La entrada está bloqueada. Este enlace deja entrar a una sola persona. Para invitar a otra, vuelve a abrir «Invitar».
               </p>
             )}
             {qr ? (
@@ -136,11 +129,6 @@ export default function InvitarPanel({
           {enlace && (
             <button type="button" onClick={copiar} className={`h-12 ${claseBotonSecundario}`}>
               {copiado ? "¡Copiado!" : "Copiar enlace"}
-            </button>
-          )}
-          {conPase && (
-            <button type="button" onClick={cambiarPase} disabled={cambiando} className="min-h-11 text-base font-semibold text-acento disabled:opacity-60">
-              {cambiando ? "Cambiando…" : "Cambiar pase"}
             </button>
           )}
           <button type="button" onClick={onCerrar} className="min-h-11 text-base text-suave">

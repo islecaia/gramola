@@ -228,6 +228,14 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Pantalla: «Eres Ana ✎ · Invitado» en la cabecera (`MiNombre.tsx`). El nombre se sigue en directo con `useParticipantes`; la cola y «Ya han sonado» ya se releen cuando cambia `participants`. El nombre nuevo se guarda en la sesión del dispositivo.
 - Sin cambios en la base de datos. Encargo: `gdd/encargos/mi-nombre.md`.
 
+## Pase de un solo uso (FR-039, 26/12)
+
+- Migración `0009_pase_un_uso.sql`: tabla `room_invites (pass, room_id, created_at, used_at, used_by)` con RLS y sin políticas. `room_passes` (0008) se queda sin uso para no romper la versión anterior; se puede borrar más adelante.
+- `src/lib/pases.ts`: `crearPase`, `estadoPase` (libre / usado / no-vale / error), `gastarPase` (una sola actualización con `used_at is null`, así que de dos a la vez solo gana una), `devolverPase`, `apuntarQuienEntro` y `anularPases` (borra los sin usar).
+- `unirse` con la entrada bloqueada: pase que no vale → 403 `MENSAJE_ENTRADA_BLOQUEADA`; usado → 403 `MENSAJE_PASE_USADO`; nombre cogido → 409 sin gastar el pase; luego `gastarPase` y crear el invitado (si falla, `devolverPase`).
+- `POST /pase` crea siempre un pase nuevo; «Invitar» pide uno cada vez que se abre y ya no tiene «Cambiar pase». `PATCH` con `entradaBloqueada` llama a `anularPases` al bloquear y al desbloquear.
+- `leerPase`, `obtenerPase` y `cambiarPase` de `entrada.ts` ya no se usan; siguen con sus tests sellados hasta que Ismael diga si se borran. Encargo: `gdd/encargos/pase-un-uso.md`.
+
 ## Bloquear entrada (FR-039, 26/12)
 
 - Migración `0008_bloquear_entrada.sql`: `rooms.entry_locked boolean not null default false` (pública, como el resto de `rooms`) y la tabla `room_passes (room_id, pass)` con RLS y sin políticas, que solo lee el servidor. Sin la migración, `entradaBloqueada` devuelve false y la entrada queda abierta.

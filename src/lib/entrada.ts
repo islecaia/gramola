@@ -30,6 +30,9 @@ export function enlaceDeSala(origen: string, codigo: string, pase?: string | nul
   return pase ? `${base}?pase=${encodeURIComponent(pase)}` : base;
 }
 
+// leerPase, obtenerPase y cambiarPase eran del pase único por sala (0008). Desde el pase de un solo uso
+// (src/lib/pases.ts) la app no las usa; se quedan con sus tests sellados hasta que se decida borrarlas.
+
 /** El pase guardado de la sala, o null si aún no tiene. */
 export async function leerPase(db: SupabaseClient, salaId: string): Promise<string | null> {
   const { data } = await db.from("room_passes").select("pass").eq("room_id", salaId).maybeSingle();
