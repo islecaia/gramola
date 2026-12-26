@@ -25,7 +25,7 @@ import { useAjustesSala, useEstilos, useParticipantes } from "@/lib/useSala";
 import { useSinRed } from "@/lib/useConexion";
 
 // Se descargan aparte, después de pintar la sala: no hacen falta para ver la cola y buscar.
-// «Invitar» solo al abrirlo; el reproductor solo para quien puede reproducir; «Gestionar sala» va plegado.
+// «Invitar» y «Fotos» solo al abrirlos; el reproductor solo para quien puede reproducir; «Gestionar sala» va plegado.
 const InvitarPanel = dynamic(() => import("@/components/InvitarPanel"));
 const PanelReproductor = dynamic(() => import("@/components/PanelReproductor"));
 const GestionarSala = dynamic(() => import("@/components/GestionarSala"));
@@ -302,6 +302,8 @@ function VistaSala({
   onSesionCaducada: () => void;
 }) {
   const [invitando, setInvitando] = useState(false);
+  // FR-041: la ventana de fotos se abre con el botón «Fotos» de la cabecera.
+  const [viendoFotos, setViendoFotos] = useState(false);
   const [aviso, setAviso] = useState("");
   const { participantes } = useParticipantes(sala.id);
   const { ajustes } = useAjustesSala(sala.id);
@@ -510,6 +512,18 @@ function VistaSala({
                 Eres <MiNombre codigo={sala.codigo} token={token} alias={yo.alias} onCambiado={nombreCambiado} /> · {NOMBRE_ROL[yo.rol]}
               </div>
             </div>
+            <div className="flex shrink-0 gap-2">
+            <button
+              type="button"
+              onClick={() => setViendoFotos(true)}
+              className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-borde px-3.5 text-base font-medium"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+              Fotos
+            </button>
             <button
               type="button"
               onClick={() => setInvitando(true)}
@@ -523,6 +537,7 @@ function VistaSala({
               </svg>
               Invitar
             </button>
+            </div>
           </header>
 
           {(sinRed || desconectado) && (
@@ -673,19 +688,21 @@ function VistaSala({
             onSesionCaducada={onSesionCaducada}
           />
 
-          {/* FR-041: fotos de la fiesta, para todos los de la sala. */}
-          <FotosSeccion
-            codigo={sala.codigo}
-            salaId={sala.id}
-            token={token}
-            yo={yo}
-            verNombres={verNombres}
-            onSesionCaducada={onSesionCaducada}
-          />
-
           <div className="lg:hidden">{gestion}</div>
         </div>
       </div>
+
+      {viendoFotos && (
+        <FotosSeccion
+          codigo={sala.codigo}
+          salaId={sala.id}
+          token={token}
+          yo={yo}
+          verNombres={verNombres}
+          onSesionCaducada={onSesionCaducada}
+          onCerrar={() => setViendoFotos(false)}
+        />
+      )}
 
       {invitando && (
         <InvitarPanel

@@ -17,6 +17,7 @@ interface Props {
   /** FR-037: con «Nombres ocultos», un invitado solo ve «Tú» en las suyas. */
   verNombres: boolean;
   onSesionCaducada: () => void;
+  onCerrar: () => void;
 }
 
 function guardar(blob: Blob, nombre: string) {
@@ -31,11 +32,11 @@ function guardar(blob: Blob, nombre: string) {
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
 
 /**
- * FR-041: fotos de la fiesta. Cualquiera de la sala sube fotos (galería o cámara, varias a la vez), todos las ven
+ * FR-041: fotos de la fiesta, en una ventana que se abre con el botón «Fotos» de la cabecera. Cualquiera de la sala sube fotos (galería o cámara, varias a la vez), todos las ven
  * al momento en una cuadrícula, la más nueva primero, y cualquiera descarga una o todas en un .zip.
  * Cada uno borra las suyas; anfitrión y administradores, cualquiera.
  */
-export default function FotosSeccion({ codigo, salaId, token, yo, verNombres, onSesionCaducada }: Props) {
+export default function FotosSeccion({ codigo, salaId, token, yo, verNombres, onSesionCaducada, onCerrar }: Props) {
   const { fotos, disponible, leer } = useFotos(codigo, salaId, token, onSesionCaducada);
   const [subiendo, setSubiendo] = useState<{ hecha: number; total: number } | null>(null);
   const [zip, setZip] = useState<{ hecha: number; total: number } | null>(null);
@@ -102,46 +103,44 @@ export default function FotosSeccion({ codigo, salaId, token, yo, verNombres, on
     }
   }
 
-  // Sin la migración 0011 la sala va como siempre; la sección solo avisa.
-  if (!disponible)
-    return (
-      <section className="flex flex-col gap-2">
-        <h2 className="pt-2 font-display text-lg font-bold">Fotos</h2>
-        <p className="text-sm text-tenue">Las fotos aún no están disponibles en esta sala.</p>
-      </section>
-    );
+  // Escape cierra la ventana (si hay una foto en grande, primero se cierra esa).
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && abierta === null) onCerrar();
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [abierta, onCerrar]);
 
   const total = fotos?.length ?? 0;
   const indice = abierta && fotos ? fotos.findIndex((f) => f.id === abierta) : -1;
   const ocupado = subiendo !== null || zip !== null;
 
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="titulo-fotos">
-      <div className="flex items-start justify-between gap-3">
-        <h2 id="titulo-fotos" className="pt-2 font-display text-lg font-bold">
+    <div role="dialog" aria-modal="true" aria-labelledby="titulo-fotos" className={`fixed inset-0 ${CAPA_VENTANA} overflow-y-auto bg-fondo`}>
+    <section className="mx-auto flex w-full max-w-md flex-col gap-3 px-5 pb-10 pt-6 lg:max-w-3xl">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="titulo-fotos" className="font-display text-[22px] font-bold">
           Fotos
-        </h2>
-        <div className="flex items-center gap-2">
           {total > 0 && (
-            <span className="text-[13px] text-tenue">
+            <span className="ml-2 align-middle text-[13px] font-normal text-tenue">
               {total} {total === 1 ? "foto" : "fotos"}
             </span>
           )}
-          {total > 0 && (
-            <button
-              type="button"
-              onClick={descargarTodas}
-              disabled={ocupado}
-              className="min-h-11 rounded-xl border border-borde px-3 text-sm font-medium disabled:opacity-50"
-            >
-              {zip ? `Preparando ${zip.hecha} de ${zip.total}…` : "Descargar todas"}
-            </button>
-          )}
-        </div>
+        </h2>
+        <button type="button" onClick={onCerrar} className="min-h-11 rounded-xl border border-borde px-4 text-base font-medium">
+          Cerrar
+        </button>
       </div>
 
+      {/* Sin la migración 0011 la sala va como siempre; la ventana solo avisa. */}
+      {!disponible ? (
+        <p className="text-sm text-tenue">Las fotos aún no están disponibles en esta sala.</p>
+      ) : (
+      <>
+      <div className="flex gap-2">
       <label
-        className={`flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl bg-acento px-4 text-base font-semibold text-acento-tinta ${
+        className={`flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-acento px-4 text-base font-semibold text-acento-tinta ${
           ocupado ? "pointer-events-none opacity-60" : ""
         }`}
       >
@@ -163,6 +162,17 @@ export default function FotosSeccion({ codigo, salaId, token, yo, verNombres, on
           }}
         />
       </label>
+      {total > 0 && (
+        <button
+          type="button"
+          onClick={descargarTodas}
+          disabled={ocupado}
+          className="min-h-12 shrink-0 rounded-xl border border-borde px-3 text-sm font-medium disabled:opacity-50"
+        >
+          {zip ? `Preparando ${zip.hecha} de ${zip.total}…` : "Descargar todas"}
+        </button>
+      )}
+      </div>
 
       {avisos.length > 0 && (
         <ul role="alert" className="flex flex-col gap-1 text-sm text-acento">
@@ -221,7 +231,10 @@ export default function FotosSeccion({ codigo, salaId, token, yo, verNombres, on
           onSesionCaducada={onSesionCaducada}
         />
       )}
+      </>
+      )}
     </section>
+    </div>
   );
 }
 
