@@ -4,10 +4,6 @@ import { useEffect, useState } from "react";
 import { claseBotonPrincipal, claseBotonSecundario } from "./estilos";
 import { enlaceDeSala } from "@/lib/entrada";
 
-/**
- * HU2 escenario 4 y FR-014: QR, copiar enlace y compartir nativo.
- * FR-039: con la entrada bloqueada, anfitrión y admins comparten el enlace con pase; un invitado no ve ninguno.
- */
 /** FR-039: pide el pase de la sala (o uno nuevo con `cambiar`). Solo lo da a anfitrión y admins. */
 async function pedirPase(codigo: string, token: string, cambiar: boolean): Promise<{ pase: string } | { error: string }> {
   try {
@@ -24,6 +20,10 @@ async function pedirPase(codigo: string, token: string, cambiar: boolean): Promi
   }
 }
 
+/**
+ * HU2 escenario 4 y FR-014: QR, copiar enlace y compartir nativo.
+ * FR-039: con la entrada bloqueada, anfitrión y admins comparten el enlace con pase; un invitado no ve ninguno.
+ */
 export default function InvitarPanel({
   codigo,
   nombre,

@@ -14,7 +14,3 @@ create table if not exists public.room_passes (
   pass text not null check (char_length(pass) between 8 and 64)
 );
 alter table public.room_passes enable row level security;
-
--- Por si el proyecto se creó sin «Grant API access to new tables automatically»: el servidor puede con todas las tablas.
--- (Solo service_role; anon y authenticated no reciben nada nuevo.)
-grant all on all tables in schema public to service_role;

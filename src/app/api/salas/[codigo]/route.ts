@@ -1,5 +1,5 @@
 import { abrirSala, abrirSalaConSesion, error, marcarActividad } from "@/lib/api";
-import { obtenerPase } from "@/lib/entrada";
+import { cambiarPase } from "@/lib/entrada";
 import { puede } from "@/lib/permisos";
 import { MENSAJE_RANGO_BLOQUEO, MENSAJE_RANGO_DURACION, validarDuracionMaxima, validarMinutosBloqueo } from "@/lib/reglas-cola";
 
@@ -40,8 +40,9 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
 
   if (typeof cuerpo.entradaBloqueada === "boolean" && cuerpo.modoBloqueo === undefined) {
     if (!puede(yo.rol, "bloquearEntrada")) return error("Solo el anfitrión o un admin pueden bloquear la entrada.", 403);
-    // Al bloquear, la sala ya tiene su pase para que «Invitar» lo enseñe al momento.
-    if (cuerpo.entradaBloqueada && !(await obtenerPase(db, sala.id)))
+    // Cada vez que se bloquea, pase nuevo: el de un bloqueo anterior puede seguir circulando.
+    // Así «Invitar» lo enseña al momento.
+    if (cuerpo.entradaBloqueada && !(await cambiarPase(db, sala.id)))
       return error("No se pudo bloquear la entrada. ¿Falta aplicar la migración 0008 en Supabase?", 500);
     const { error: fallo } = await db.from("rooms").update({ entry_locked: cuerpo.entradaBloqueada }).eq("id", sala.id).eq("status", "active");
     if (fallo) return error("No se pudo cambiar «Bloquear entrada». Inténtalo de nuevo.", 500);

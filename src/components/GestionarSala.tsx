@@ -582,7 +582,6 @@ function FranjaPantallaGrande({
   );
 }
 
-/** FR-037: «Nombres ocultos». Con él activo, los invitados no ven quién puso cada canción (salvo las suyas). */
 /** FR-039: «Bloquear entrada». Con ella activa, solo entra alguien nuevo con el enlace con pase de «Invitar». */
 function BloquearEntrada({
   codigo,
@@ -637,6 +636,7 @@ function BloquearEntrada({
   );
 }
 
+/** FR-037: «Nombres ocultos». Con él activo, los invitados no ven quién puso cada canción (salvo las suyas). */
 function NombresOcultos({
   codigo,
   token,
