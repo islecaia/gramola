@@ -565,6 +565,7 @@ function VistaSala({
               onEscuchar={escucha.escuchar}
               onTerminar={escucha.terminar}
               onRota={escucha.saltarRota}
+              onEmpezada={escucha.empezada}
             />
           ) : (
             <SonandoAhora

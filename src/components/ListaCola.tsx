@@ -307,6 +307,9 @@ function FilaCancion({
   soloDestinoDe: { tipo: string; bloque: number } | null;
 }) {
   // Una canción solo se suelta en su bloque (con el modo por estilos, dentro de su estilo).
+  // FR-040: en la escucha individual, cuál suena aquí y cuáles ya se han escuchado en este dispositivo.
+  const escuchando = escucha?.actual === cancion.id;
+  const escuchada = escucha?.escuchadas.has(cancion.id) ?? false;
   const otroDestino = soloDestinoDe !== null && (soloDestinoDe.tipo !== CANCION || soloDestinoDe.bloque !== indiceBloque);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: `${CANCION}${cancion.id}`,
@@ -327,13 +330,17 @@ function FilaCancion({
       <div className={agrupada ? "hidden sm:block" : "contents"}>
         <Miniatura cancion={cancion} />
       </div>
-      <div className="min-w-0 flex-1">
-        <p className={`line-clamp-2 break-words text-[15px] font-medium leading-snug ${escucha?.actual === cancion.id ? "text-acento" : ""}`}>
-          {escucha?.escuchadas.has(cancion.id) && (
-            <span className="mr-1 text-tenue" aria-label="Escuchada" title="Ya la has escuchado">
-              ✓
-            </span>
-          )}
+      <div className={`min-w-0 flex-1 ${escuchada && !escuchando ? "opacity-50" : ""}`}>
+        {escuchando ? (
+          <span className="mb-0.5 inline-block rounded-full bg-acento/15 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-acento">
+            Escuchando
+          </span>
+        ) : escuchada ? (
+          <span className="mb-0.5 inline-block rounded-full bg-borde px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-suave">
+            ✓ Escuchada
+          </span>
+        ) : null}
+        <p className={`line-clamp-2 break-words text-[15px] font-medium leading-snug ${escuchando ? "text-acento" : ""}`}>
           {cancion.titulo}
         </p>
         {/* Con el modo por estilos, el selector va debajo del título: en el móvil no caben en la misma línea. */}

@@ -41,10 +41,19 @@ export function useEscuchaIndividual(codigo: string, lista: CancionCola[]) {
   // `pedido` cuenta los toques, para volver a poner a sonar la misma canción si se pulsa otra vez.
   const [pedido, setPedido] = useState(0);
   // Se fija siempre la canción (también con el ▶ general), para que no cambie sola si entra otra antes en la lista.
+  // La que ha llegado a sonar aquí: si se deja para ir a otra (⏭, ⏮ o el ▶ de la lista), cuenta como escuchada.
+  const sonada = useRef<string | null>(null);
+  const empezada = useCallback((id: string) => {
+    sonada.current = id;
+  }, []);
   const escuchar = useCallback(
     (id: string | null) => {
       const elegida = id ?? actual;
-      if (elegida) setEstado((e) => ({ ...e, actual: elegida }));
+      if (elegida)
+        setEstado((e) => {
+          const dejada = e.actual && e.actual !== elegida && sonada.current === e.actual ? marcarEscuchada(e, e.actual) : e;
+          return { ...dejada, actual: elegida };
+        });
       setPedido((n) => n + 1);
     },
     [actual],
@@ -63,7 +72,7 @@ export function useEscuchaIndividual(codigo: string, lista: CancionCola[]) {
     (id: string) => setEstado((e) => ({ ...e, actual: siguienteIndividual(lista, id, e.escuchadas) ?? id })),
     [lista],
   );
-  return { actual, escuchadas, pedido, escuchar, terminar, saltarRota };
+  return { actual, escuchadas, pedido, escuchar, terminar, saltarRota, empezada };
 }
 
 /** FR-040: el reproductor de cada uno. Play, pausa, anterior y siguiente, sin tocar a nadie más. */
@@ -75,6 +84,7 @@ export default function EscuchaIndividual({
   onEscuchar,
   onTerminar,
   onRota,
+  onEmpezada,
 }: {
   lista: CancionCola[];
   actual: string | null;
@@ -84,6 +94,8 @@ export default function EscuchaIndividual({
   onEscuchar: (id: string | null) => void;
   onTerminar: (id: string) => void;
   onRota: (id: string) => void;
+  /** Ha empezado a sonar aquí: al dejarla por otra, cuenta como escuchada. */
+  onEmpezada: (id: string) => void;
 }) {
   const contenedor = useRef<HTMLDivElement>(null);
   const reproductor = useRef<ReproductorYT | null>(null);
@@ -95,15 +107,19 @@ export default function EscuchaIndividual({
   const actualRef = useRef(actual);
   const alTerminar = useRef(onTerminar);
   const alRomperse = useRef(onRota);
+  const alEmpezar = useRef(onEmpezada);
   useEffect(() => {
     actualRef.current = actual;
     alTerminar.current = onTerminar;
     alRomperse.current = onRota;
-  }, [actual, onTerminar, onRota]);
+    alEmpezar.current = onEmpezada;
+  }, [actual, onTerminar, onRota, onEmpezada]);
 
   const cancion = lista.find((c) => c.id === actual) ?? null;
   const anterior = anteriorIndividual(lista, actual);
   const siguiente = siguienteIndividual(lista, actual, [...escuchadas]);
+  const llevas = lista.filter((c) => escuchadas.has(c.id)).length;
+  const faltan = lista.length - llevas;
 
   useEffect(() => {
     let cancelado = false;
@@ -120,6 +136,7 @@ export default function EscuchaIndividual({
             onReady: () => setListo(true),
             onStateChange: (e) => {
               setSonandoAqui(e.data === YT_ESTADO.SONANDO);
+              if (e.data === YT_ESTADO.SONANDO && actualRef.current) alEmpezar.current(actualRef.current);
               if (e.data === YT_ESTADO.TERMINADO && actualRef.current) alTerminar.current(actualRef.current);
             },
             // Si una no se puede reproducir aquí, se pasa a la siguiente.
@@ -170,6 +187,18 @@ export default function EscuchaIndividual({
         <h2 className="font-display text-lg font-bold">Escucha individual</h2>
         <span className="text-[13px] text-tenue">Solo suena en este dispositivo</span>
       </div>
+      {lista.length > 0 && (
+        <div className="flex flex-col gap-1.5" aria-live="polite">
+          <p className="text-sm text-suave">
+            Llevas <span className="font-semibold text-texto">{llevas}</span> de {lista.length}
+            {" · "}
+            {faltan === 0 ? "¡las has escuchado todas!" : `te ${faltan === 1 ? "falta 1" : `faltan ${faltan}`}`}
+          </p>
+          <div className="h-1.5 overflow-hidden rounded-full bg-borde" aria-hidden="true">
+            <div className="h-full rounded-full bg-acento transition-[width]" style={{ width: `${(llevas / lista.length) * 100}%` }} />
+          </div>
+        </div>
+      )}
       <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black">
         <div ref={contenedor} className="size-full" />
         {(!empezado || !cancion) && (
