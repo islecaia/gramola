@@ -30,6 +30,7 @@ const InvitarPanel = dynamic(() => import("@/components/InvitarPanel"));
 const PanelReproductor = dynamic(() => import("@/components/PanelReproductor"));
 const GestionarSala = dynamic(() => import("@/components/GestionarSala"));
 const ExportarLista = dynamic(() => import("@/components/ExportarLista"));
+const FotosSeccion = dynamic(() => import("@/components/FotosSeccion"));
 import { NOMBRE_ROL, segundoActual, type CancionCola, type Participante, type RespuestaEntrada, type SalaPublica } from "@/lib/tipos";
 
 type Estado =
@@ -669,6 +670,16 @@ function VistaSala({
             sonando={sonando}
             enCola={enCola}
             ajustes={ajustes}
+            onSesionCaducada={onSesionCaducada}
+          />
+
+          {/* FR-041: fotos de la fiesta, para todos los de la sala. */}
+          <FotosSeccion
+            codigo={sala.codigo}
+            salaId={sala.id}
+            token={token}
+            yo={yo}
+            verNombres={verNombres}
             onSesionCaducada={onSesionCaducada}
           />
 

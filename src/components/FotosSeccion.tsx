@@ -1,0 +1,374 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { CAPA_VENTANA } from "@/lib/capas";
+import { motivoOrigenNoValido, nombreDescarga, nombreZip, type Foto } from "@/lib/fotos";
+import { textoQuienLaPuso } from "@/lib/nombres-ocultos";
+import { puedeBorrarFoto } from "@/lib/permisos";
+import { reducirFoto } from "@/lib/reducir-foto";
+import type { Participante } from "@/lib/tipos";
+import { useFotos } from "@/lib/useFotos";
+
+interface Props {
+  codigo: string;
+  salaId: string;
+  token: string;
+  yo: Participante;
+  /** FR-037: con «Nombres ocultos», un invitado solo ve «Tú» en las suyas. */
+  verNombres: boolean;
+  onSesionCaducada: () => void;
+}
+
+function guardar(blob: Blob, nombre: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nombre;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+
+/**
+ * FR-041: fotos de la fiesta. Cualquiera de la sala sube fotos (galería o cámara, varias a la vez), todos las ven
+ * al momento en una cuadrícula, la más nueva primero, y cualquiera descarga una o todas en un .zip.
+ * Cada uno borra las suyas; anfitrión y administradores, cualquiera.
+ */
+export default function FotosSeccion({ codigo, salaId, token, yo, verNombres, onSesionCaducada }: Props) {
+  const { fotos, disponible, leer } = useFotos(codigo, salaId, token, onSesionCaducada);
+  const [subiendo, setSubiendo] = useState<{ hecha: number; total: number } | null>(null);
+  const [zip, setZip] = useState<{ hecha: number; total: number } | null>(null);
+  const [avisos, setAvisos] = useState<string[]>([]);
+  const [abierta, setAbierta] = useState<string | null>(null);
+
+  async function subir(archivos: File[]) {
+    if (archivos.length === 0) return;
+    setAvisos([]);
+    const nuevos: string[] = [];
+    for (let i = 0; i < archivos.length; i++) {
+      setSubiendo({ hecha: i + 1, total: archivos.length });
+      const archivo = archivos[i];
+      const motivo = motivoOrigenNoValido(archivo.type, archivo.size);
+      if (motivo) {
+        nuevos.push(`${archivo.name}: ${motivo}`);
+        continue;
+      }
+      try {
+        const { foto, miniatura } = await reducirFoto(archivo);
+        const datos = new FormData();
+        datos.append("token", token);
+        datos.append("foto", foto, "foto.jpg");
+        datos.append("miniatura", miniatura, "miniatura.jpg");
+        const res = await fetch(`/api/salas/${codigo}/fotos`, { method: "POST", body: datos });
+        if (!res.ok) {
+          const r = await res.json().catch(() => ({}));
+          if (r.tokenInvalido) return onSesionCaducada();
+          nuevos.push(r.error ?? "No se pudo subir una foto.");
+          // Sala llena o fotos aún no disponibles: no tiene sentido seguir con las demás.
+          if (res.status === 409 || res.status === 503 || r.expulsado) break;
+        }
+      } catch {
+        nuevos.push(`${archivo.name}: no se pudo leer esta foto.`);
+      }
+    }
+    setSubiendo(null);
+    setAvisos(nuevos);
+    leer();
+  }
+
+  async function descargarTodas() {
+    if (!fotos || fotos.length === 0) return;
+    setAvisos([]);
+    try {
+      const { zipSync } = await import("fflate");
+      const archivos: Record<string, Uint8Array> = {};
+      // De la más antigua a la más nueva, para que los números sigan el orden de la fiesta.
+      const enOrden = [...fotos].reverse();
+      for (let i = 0; i < enOrden.length; i++) {
+        setZip({ hecha: i + 1, total: enOrden.length });
+        const res = await fetch(enOrden[i].url);
+        if (!res.ok) throw new Error();
+        archivos[nombreDescarga(codigo, i + 1)] = new Uint8Array(await res.arrayBuffer());
+      }
+      // Los JPEG ya van comprimidos: se guardan tal cual (nivel 0), que es mucho más rápido.
+      const contenido = zipSync(archivos, { level: 0 });
+      guardar(new Blob([contenido as BlobPart], { type: "application/zip" }), nombreZip(codigo));
+    } catch {
+      setAvisos(["No se pudieron descargar todas. Inténtalo de nuevo."]);
+      leer();
+    } finally {
+      setZip(null);
+    }
+  }
+
+  if (!disponible) return null;
+
+  const total = fotos?.length ?? 0;
+  const indice = abierta && fotos ? fotos.findIndex((f) => f.id === abierta) : -1;
+  const ocupado = subiendo !== null || zip !== null;
+
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="titulo-fotos">
+      <div className="flex items-start justify-between gap-3">
+        <h2 id="titulo-fotos" className="pt-2 font-display text-lg font-bold">
+          Fotos
+        </h2>
+        <div className="flex items-center gap-2">
+          {total > 0 && (
+            <span className="text-[13px] text-tenue">
+              {total} {total === 1 ? "foto" : "fotos"}
+            </span>
+          )}
+          {total > 0 && (
+            <button
+              type="button"
+              onClick={descargarTodas}
+              disabled={ocupado}
+              className="min-h-11 rounded-xl border border-borde px-3 text-sm font-medium disabled:opacity-50"
+            >
+              {zip ? `Preparando ${zip.hecha} de ${zip.total}…` : "Descargar todas"}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <label
+        className={`flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl bg-acento px-4 text-base font-semibold text-acento-tinta ${
+          ocupado ? "pointer-events-none opacity-60" : ""
+        }`}
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+          <circle cx="12" cy="13" r="4" />
+        </svg>
+        {subiendo ? `Subiendo ${subiendo.hecha} de ${subiendo.total}…` : "Subir fotos"}
+        <input
+          type="file"
+          accept="image/*"
+          multiple
+          className="sr-only"
+          disabled={ocupado}
+          onChange={(e) => {
+            const elegidas = Array.from(e.target.files ?? []);
+            e.target.value = "";
+            subir(elegidas);
+          }}
+        />
+      </label>
+
+      {avisos.length > 0 && (
+        <ul role="alert" className="flex flex-col gap-1 text-sm text-acento">
+          {avisos.map((a, i) => (
+            <li key={i}>{a}</li>
+          ))}
+        </ul>
+      )}
+
+      {fotos === null ? (
+        <p className="text-sm text-tenue">Cargando las fotos…</p>
+      ) : total === 0 ? (
+        <p className="text-sm text-tenue">Aún no hay fotos. ¡Sube la primera!</p>
+      ) : (
+        <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+          {fotos.map((f) => (
+            <li key={f.id}>
+              <button
+                type="button"
+                onClick={() => setAbierta(f.id)}
+                className="block aspect-square w-full overflow-hidden rounded-lg bg-borde"
+                aria-label={`Ver la foto de las ${hora(f.cuando)}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={f.urlMiniatura} alt="" loading="lazy" className="size-full object-cover" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {fotos && indice >= 0 && (
+        <VerFoto
+          foto={fotos[indice]}
+          numero={total - indice}
+          codigo={codigo}
+          token={token}
+          yo={yo}
+          verNombres={verNombres}
+          onAnterior={indice > 0 ? () => setAbierta(fotos[indice - 1].id) : undefined}
+          onSiguiente={indice < total - 1 ? () => setAbierta(fotos[indice + 1].id) : undefined}
+          onCerrar={() => setAbierta(null)}
+          onBorrada={() => {
+            setAbierta(null);
+            leer();
+          }}
+          onSesionCaducada={onSesionCaducada}
+        />
+      )}
+    </section>
+  );
+}
+
+/** La foto en grande, con quién la subió, «Descargar» y, si te deja, «Borrar». */
+function VerFoto({
+  foto,
+  numero,
+  codigo,
+  token,
+  yo,
+  verNombres,
+  onAnterior,
+  onSiguiente,
+  onCerrar,
+  onBorrada,
+  onSesionCaducada,
+}: {
+  foto: Foto;
+  /** Su número en la fiesta (1 = la primera que se subió), para el nombre del archivo. */
+  numero: number;
+  codigo: string;
+  token: string;
+  yo: Participante;
+  verNombres: boolean;
+  onAnterior?: () => void;
+  onSiguiente?: () => void;
+  onCerrar: () => void;
+  onBorrada: () => void;
+  onSesionCaducada: () => void;
+}) {
+  const [trabajando, setTrabajando] = useState(false);
+  const [aviso, setAviso] = useState("");
+  const [confirmando, setConfirmando] = useState(false);
+  const quien = textoQuienLaPuso(foto.subidaPor, foto.aliasSubidaPor, { yoId: yo.id, veNombres: verNombres });
+  const borrable = puedeBorrarFoto(yo, foto.subidaPor);
+
+  const teclas = useCallback(
+    (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCerrar();
+      else if (e.key === "ArrowLeft") onAnterior?.();
+      else if (e.key === "ArrowRight") onSiguiente?.();
+    },
+    [onCerrar, onAnterior, onSiguiente],
+  );
+  useEffect(() => {
+    window.addEventListener("keydown", teclas);
+    return () => window.removeEventListener("keydown", teclas);
+  }, [teclas]);
+
+  async function descargar() {
+    setTrabajando(true);
+    setAviso("");
+    try {
+      const res = await fetch(foto.url);
+      if (!res.ok) throw new Error();
+      guardar(await res.blob(), nombreDescarga(codigo, numero));
+    } catch {
+      setAviso("No se pudo descargar. Inténtalo de nuevo.");
+    } finally {
+      setTrabajando(false);
+    }
+  }
+
+  async function borrar() {
+    setTrabajando(true);
+    setAviso("");
+    try {
+      const res = await fetch(`/api/salas/${codigo}/fotos/${foto.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      if (res.ok || res.status === 404) return onBorrada();
+      const r = await res.json().catch(() => ({}));
+      if (r.tokenInvalido) return onSesionCaducada();
+      setAviso(r.error ?? "No se pudo borrar.");
+    } catch {
+      setAviso("No se pudo borrar. Inténtalo de nuevo.");
+    } finally {
+      setTrabajando(false);
+      setConfirmando(false);
+    }
+  }
+
+  const boton = "min-h-11 rounded-xl border border-borde px-4 text-base font-medium disabled:opacity-50";
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Foto"
+      className={`fixed inset-0 ${CAPA_VENTANA} flex flex-col bg-black/90`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onCerrar();
+      }}
+    >
+      <div className="flex items-center justify-between gap-3 px-4 pt-4 text-sm text-suave">
+        <span>
+          {quien ? `${quien} · ` : ""}
+          {hora(foto.cuando)}
+        </span>
+        <button type="button" onClick={onCerrar} className={boton}>
+          Cerrar
+        </button>
+      </div>
+
+      <div
+        className="relative flex min-h-0 flex-1 items-center justify-center p-3"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onCerrar();
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={foto.url} alt="" className="max-h-full max-w-full rounded-lg object-contain" />
+        {onAnterior && (
+          <button
+            type="button"
+            onClick={onAnterior}
+            aria-label="Foto anterior"
+            className="absolute left-2 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-2xl"
+          >
+            ‹
+          </button>
+        )}
+        {onSiguiente && (
+          <button
+            type="button"
+            onClick={onSiguiente}
+            aria-label="Foto siguiente"
+            className="absolute right-2 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-2xl"
+          >
+            ›
+          </button>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2 px-4 pb-6">
+        {aviso && (
+          <p role="alert" className="text-center text-sm text-acento">
+            {aviso}
+          </p>
+        )}
+        <div className="flex justify-center gap-2">
+          <button type="button" onClick={descargar} disabled={trabajando} className={`${boton} border-acento bg-acento font-semibold text-acento-tinta`}>
+            Descargar
+          </button>
+          {borrable &&
+            (confirmando ? (
+              <>
+                <button type="button" onClick={borrar} disabled={trabajando} className={`${boton} text-acento`}>
+                  Sí, borrar
+                </button>
+                <button type="button" onClick={() => setConfirmando(false)} disabled={trabajando} className={boton}>
+                  No
+                </button>
+              </>
+            ) : (
+              <button type="button" onClick={() => setConfirmando(true)} disabled={trabajando} className={boton}>
+                Borrar
+              </button>
+            ))}
+        </div>
+      </div>
+    </div>
+  );
+}

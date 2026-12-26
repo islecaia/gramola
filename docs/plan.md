@@ -228,6 +228,15 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Pantalla: «Eres Ana ✎ · Invitado» en la cabecera (`MiNombre.tsx`). El nombre se sigue en directo con `useParticipantes`; la cola y «Ya han sonado» ya se releen cuando cambia `participants`. El nombre nuevo se guarda en la sesión del dispositivo.
 - Sin cambios en la base de datos. Encargo: `gdd/encargos/mi-nombre.md`.
 
+## Fotos de la fiesta (FR-041, 26/12)
+
+- Migración `0011_fotos.sql`: tabla `room_photos (id, room_id, participant_id, path, thumb_path, created_at)` con lectura pública y en `supabase_realtime`, y bucket **privado** `fotos` (solo `image/jpeg`, 1 MB). Sin políticas en `storage.objects`: solo el servidor lee y escribe.
+- `src/lib/fotos.ts` (puro, con tests): límites (2000 px, 400 px, 15 MB de origen, 1 MB por foto, 200 KB por miniatura, 300 por sala), `medidasReducidas`, `motivoOrigenNoValido`, `esJpeg`, `motivoSubidaNoValida`, `rutasFoto` (todo bajo `salaId/`), `nombreDescarga`, `nombreZip`. `permisos.ts`: `borrarCualquierFoto` y `puedeBorrarFoto`.
+- `src/lib/reducir-foto.ts` (navegador): `createImageBitmap` con `imageOrientation: "from-image"` y canvas a JPEG, bajando la calidad hasta caber; al redibujar se pierden EXIF y GPS.
+- `src/lib/fotos-servidor.ts`: `fotosDeSala` (enlaces firmados de 1 hora), `contarFotos`, `borrarFotosDeSala` (carpeta del bucket y filas) y `limpiarFotosDeSalasTerminadas`. Se borran al cerrar la sala (`DELETE /api/salas/[codigo]`), al detectar que caducó (`buscarSalaActiva`) y, por si nadie vuelve a abrirla, al crear una sala nueva.
+- Rutas: `POST /api/salas/[codigo]/fotos` (multipart: `token`, `foto`, `miniatura`), `POST …/fotos/lista` (`{ token }`; es POST y no GET para que el token no quede en ninguna URL ni en los registros) y `DELETE …/fotos/[id]` (`{ token }`).
+- Interfaz: `FotosSeccion.tsx` al final de la columna de canciones: «Subir fotos» (galería o cámara, varias), cuadrícula de miniaturas con la más nueva primero, vista en grande (`CAPA_VENTANA`) con quién la subió (`textoQuienLaPuso`), «Descargar» y «Borrar», y «Descargar todas» en un .zip hecho en el navegador con `fflate` (nivel 0). `useFotos` relee la lista ante INSERT/DELETE en `room_photos` y renueva los enlaces cada 45 min. Sin la migración, la sección no aparece. Encargo: `gdd/encargos/fotos.md`.
+
 ## Capas de la pantalla (26/12)
 
 - `src/lib/capas.ts`: `CAPA_VENTANA` (`z-60`) para las ventanas modales y `CAPAS_REPRODUCTOR` (`z-10`, `z-20`, `z-50`). La ventana de «Invitar» usa `CAPA_VENTANA`, así queda por encima del vídeo, de sus avisos y de la pantalla grande. `capas.test.ts` comprueba el orden leyendo los componentes. Encargo: `gdd/encargos/invitar-encima.md`.
