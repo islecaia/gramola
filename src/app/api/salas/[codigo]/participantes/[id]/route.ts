@@ -65,8 +65,10 @@ async function traspasar({ db, sala, yo }: Exclude<Awaited<ReturnType<typeof abr
     // Sin la función (migración 0012 sin aplicar), PostgREST responde PGRST202; Postgres, 42883.
     if (fallo.code === "PGRST202" || fallo.code === "42883")
       return error("Falta aplicar la migración 0012 en Supabase: no ha cambiado nada.", 503);
-    // La función se deshace entera si esa persona ya no vale (salió o la sacaron a la vez).
-    return error("No se pudo pasar el anfitrión: esa persona ya no puede serlo. No ha cambiado nada.", 409);
+    // La función se deshace entera (raise exception, código P0001) si esa persona ya no vale: la sacaron a la vez.
+    if (fallo.code === "P0001")
+      return error("No se pudo pasar el anfitrión: esa persona ya no puede serlo. No ha cambiado nada.", 409);
+    return error("No se pudo pasar el anfitrión. Inténtalo de nuevo: no ha cambiado nada.", 500);
   }
   if (hecho !== true) return error("Ya no eres el anfitrión: no ha cambiado nada.", 409);
   marcarActividad(db, sala.id, yo.id);
