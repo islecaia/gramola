@@ -227,6 +227,13 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Pantalla: «Eres Ana ✎ · Invitado» en la cabecera (`MiNombre.tsx`). El nombre se sigue en directo con `useParticipantes`; la cola y «Ya han sonado» ya se releen cuando cambia `participants`. El nombre nuevo se guarda en la sesión del dispositivo.
 - Sin cambios en la base de datos. Encargo: `gdd/encargos/mi-nombre.md`.
 
+## Nombres ocultos (FR-037, 26/12)
+
+- Migración `0007_nombres_ocultos.sql`: `rooms.hide_names boolean not null default false`. Sin ella, `useAjustesSala` lee `false` y todo se ve como antes.
+- `PATCH /api/salas/[codigo]` con `{ token, nombresOcultos }`; lo permite `cambiarAjustes` (anfitrión y admins).
+- `src/lib/nombres-ocultos.ts`: `veNombres(rol, ocultos)` (acción `verNombresOcultos` en `permisos.ts`), `textoQuienLaPuso` («Tú» en las mías, null si no se ven los nombres) y `sinNombres` para exportar. Lo usan «Sonando ahora», `ListaCola`, `YaSonaron`, `ExportarLista` y la pantalla grande (`PanelReproductor`, con `yoId: null`: allí no se ven aunque la controle el anfitrión).
+- Opción A: se oculta en pantalla; la cola se sigue leyendo con `participants(alias)`. Encargo: `gdd/encargos/nombres-ocultos.md`.
+
 ## Icono (24/12)
 
 - Disco oscuro con un play rosa sobre fondo rosa #FF6B93 (opción «A4 · Fondo rosa», elegida por Ismael). Fuente: `src/app/icon.svg`; de ella salen `favicon.ico` (16, 32 y 48 px), `apple-icon.png` (180 px, cuadrado entero en rosa: iOS redondea las esquinas) y `public/icon-192.png`, `icon-512.png` e `icon-maskable-512.png` (Android, con margen de seguridad). `src/app/manifest.ts` permite instalar la web como app. En la portada, el mismo icono (44 px) sustituye a la nota musical junto al nombre. La app se llama «Gramola» (antes «GramolaIsleca»; el importador sigue aceptando copias de antes y de GramolaILC).

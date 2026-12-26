@@ -8,6 +8,7 @@ import { claseBotonPrincipal, claseInput } from "@/components/estilos";
 import { formatoDuracion, formatoMinutos } from "@/lib/formato";
 import ListaCola from "@/components/ListaCola";
 import MiNombre from "@/components/MiNombre";
+import { textoQuienLaPuso, veNombres } from "@/lib/nombres-ocultos";
 import Miniatura from "@/components/Miniatura";
 import YaSonaron from "@/components/YaSonaron";
 import { BLOQUE_POR_DEFECTO, ordenarPorBloques, turnoActual } from "@/lib/estilos";
@@ -300,6 +301,9 @@ function VistaSala({
   // Mi nombre: el nombre también se sigue en directo (lo cambio yo desde aquí o llega por Realtime).
   const [aliasGuardado, setAliasGuardado] = useState(yoAlEntrar.alias);
   const yo: Participante = { ...yoAlEntrar, rol: rolVivo, alias: yoEnLista?.alias ?? aliasGuardado };
+  // FR-037: con «Nombres ocultos», los invitados no ven quién puso cada canción (salvo las suyas).
+  const nombresOcultos = ajustes?.nombresOcultos ?? false;
+  const verNombres = veNombres(yo.rol, nombresOcultos);
   const nombreCambiado = (alias: string) => {
     setAliasGuardado(alias);
     guardarSesion(sala.codigo, { token, participante: { ...yoAlEntrar, alias }, sala });
@@ -501,6 +505,7 @@ function VistaSala({
               onSaltar={puede(yo.rol, "saltar") ? saltar : undefined}
               saltando={saltando}
               mostrarFranja={ajustes?.mostrarFranja ?? true}
+              nombresOcultos={nombresOcultos}
             />
           )}
 
@@ -512,6 +517,7 @@ function VistaSala({
           <SonandoAhora
             sonando={sonando}
             yo={yo}
+            verNombres={verNombres}
             hayCola={enCola.length > 0}
             onSaltar={puede(yo.rol, "saltar") ? saltar : undefined}
             saltando={saltando}
@@ -542,6 +548,7 @@ function VistaSala({
                     sonando={sonando}
                     cola={colaOrdenada}
                     estilos={estilos}
+                    verNombres={verNombres}
                   />
                 )}
               </div>
@@ -566,6 +573,7 @@ function VistaSala({
                 turno={turno}
                 tamanoBloque={tamanoBloque}
                 yo={yo}
+                verNombres={verNombres}
                 puedeQuitarTodas={puedeQuitarTodas}
                 reordenando={reordenando}
                 onQuitar={quitar}
@@ -600,18 +608,24 @@ function VistaSala({
 function SonandoAhora({
   sonando,
   yo,
+  verNombres,
   hayCola,
   onSaltar,
   saltando,
 }: {
   sonando: CancionCola | null;
   yo: Participante;
+  verNombres: boolean;
   hayCola: boolean;
   /** Solo para anfitrión y admins (FR-017). */
   onSaltar?: () => void;
   saltando: boolean;
 }) {
   const ahora = useAhora(1000);
+  const quienSonando =
+    sonando && (sonando.aliasAnadidaPor || sonando.anadidaPor === yo.id)
+      ? textoQuienLaPuso(sonando.anadidaPor, sonando.aliasAnadidaPor, { yoId: yo.id, veNombres: verNombres })
+      : null;
   const segundo = sonando ? segundoActual(sonando, ahora) : null;
   const transcurrido = segundo === null ? null : Math.floor(segundo);
 
@@ -626,7 +640,7 @@ function SonandoAhora({
               <p className="line-clamp-2 font-display text-lg font-bold leading-snug">{sonando.titulo}</p>
               <p className="truncate text-sm text-suave">
                 {sonando.canal}
-                {sonando.aliasAnadidaPor && ` · la puso ${sonando.anadidaPor === yo.id ? "tú" : sonando.aliasAnadidaPor}`}
+                {quienSonando && ` · la puso ${quienSonando === "Tú" ? "tú" : quienSonando}`}
               </p>
             </div>
           </div>

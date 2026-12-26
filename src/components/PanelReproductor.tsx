@@ -1,5 +1,6 @@
 "use client";
 
+import { textoQuienLaPuso } from "@/lib/nombres-ocultos";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { claseBotonPrincipal, claseBotonSecundario } from "./estilos";
 import { puede } from "@/lib/permisos";
@@ -26,6 +27,8 @@ interface Props {
   saltando?: boolean;
   /** FR-034: si la pantalla grande enseña la franja con el QR y «A continuación» (ajuste de la sala). */
   mostrarFranja?: boolean;
+  /** FR-037: con «Nombres ocultos», la pantalla grande (la mira todo el mundo) no dice quién puso cada canción. */
+  nombresOcultos?: boolean;
 }
 
 async function llamar(codigo: string, cuerpo: Record<string, unknown>) {
@@ -133,6 +136,7 @@ function Reproductor({
   onSaltar,
   saltando,
   mostrarFranja = true,
+  nombresOcultos = false,
   dispositivo,
 }: Props & { dispositivo: string }) {
   const contenedor = useRef<HTMLDivElement>(null);
@@ -334,7 +338,7 @@ function Reproductor({
       >
       <div className={grande ? "relative min-w-0 flex-1 bg-black" : "relative aspect-video w-full overflow-hidden rounded-[20px] bg-black"}>
         <div ref={contenedor} className="size-full" />
-        {grande && sonando && <InfoSonando cancion={sonando} />}
+        {grande && sonando && <InfoSonando cancion={sonando} nombresOcultos={nombresOcultos} />}
         {grande && !mostrarFranja && (
           // FR-034: sin franja, el vídeo ocupa toda la pantalla (YouTube lo encaja sin estirarlo, con bandas negras
           // si la pantalla no es 16:9). Quedan «Siguiente» y «Salir» en una esquina, pequeños y semitransparentes:
@@ -402,6 +406,7 @@ function Reproductor({
         <LateralPantallaGrande
           codigo={codigo}
           proximas={proximas}
+          nombresOcultos={nombresOcultos}
           onSalir={salirPantallaGrande}
           onSaltar={onSaltar && sonando ? onSaltar : undefined}
           saltando={saltando}
@@ -447,7 +452,9 @@ function Reproductor({
 }
 
 /** Pantalla grande: título grande, quién la puso y barra de progreso, sobre el vídeo (diseño, pantalla 5). */
-function InfoSonando({ cancion }: { cancion: CancionCola }) {
+function InfoSonando({ cancion, nombresOcultos }: { cancion: CancionCola; nombresOcultos: boolean }) {
+  // Como antes: si no se sabe quién la puso, no se dice nada.
+  const quien = cancion.aliasAnadidaPor && textoQuienLaPuso(cancion.anadidaPor, cancion.aliasAnadidaPor, { yoId: null, veNombres: !nombresOcultos });
   const ahora = useAhora(1000);
   const transcurrido = segundoActual(cancion, ahora);
   return (
@@ -456,10 +463,10 @@ function InfoSonando({ cancion }: { cancion: CancionCola }) {
       <p className="line-clamp-2 font-display text-6xl font-bold leading-tight tracking-tight">{cancion.titulo}</p>
       <p className="text-2xl text-texto/85">
         {cancion.canal}
-        {cancion.aliasAnadidaPor && (
+        {quien && (
           <>
             {" · la puso "}
-            <span className="font-semibold text-texto">{cancion.aliasAnadidaPor}</span>
+            <span className="font-semibold text-texto">{quien}</span>
           </>
         )}
       </p>
@@ -476,12 +483,14 @@ function InfoSonando({ cancion }: { cancion: CancionCola }) {
 function LateralPantallaGrande({
   codigo,
   proximas,
+  nombresOcultos,
   onSalir,
   onSaltar,
   saltando,
 }: {
   codigo: string;
   proximas: CancionCola[];
+  nombresOcultos: boolean;
   onSalir: () => void;
   /** Solo anfitrión y admins, y solo mientras suena algo. */
   onSaltar?: () => void;
@@ -525,7 +534,7 @@ function LateralPantallaGrande({
                 <span className="font-display text-[clamp(1.125rem,3.3vh,1.5rem)] font-bold text-acento">{i + 1}</span>
                 <div className="min-w-0">
                   <p className="truncate text-[clamp(1.125rem,3.3vh,1.5rem)] font-semibold">{c.titulo}</p>
-                  {c.aliasAnadidaPor && <p className="truncate text-[clamp(0.875rem,2.5vh,1.125rem)] text-tenue">la puso {c.aliasAnadidaPor}</p>}
+                  {!nombresOcultos && c.aliasAnadidaPor && <p className="truncate text-[clamp(0.875rem,2.5vh,1.125rem)] text-tenue">la puso {c.aliasAnadidaPor}</p>}
                 </div>
               </li>
             ))}

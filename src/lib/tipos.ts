@@ -121,6 +121,8 @@ export interface AjustesSala {
   mostrarFranja: boolean;
   /** FR-021: minutos que puede durar una canción, o null si no hay límite. */
   duracionMaximaMin: number | null;
+  /** FR-037: «Nombres ocultos» activo (los invitados no ven quién puso cada canción). */
+  nombresOcultos: boolean;
 }
 
 /** Participante de la lista de «Gestionar sala» (FR-019). */
