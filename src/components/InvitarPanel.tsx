@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { claseBotonPrincipal, claseBotonSecundario } from "./estilos";
 import { enlaceDeSala } from "@/lib/entrada";
+import { CAPA_VENTANA } from "@/lib/capas";
 
 /** FR-039: pide un pase nuevo de un solo uso. Solo lo da a anfitrión y admins. */
 async function pedirPase(codigo: string, token: string): Promise<{ pase: string } | { error: string }> {
@@ -92,7 +93,7 @@ export default function InvitarPanel({
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Invitar a la sala" className="fixed inset-0 z-10 flex items-end justify-center bg-black/60 sm:items-center" onClick={onCerrar}>
+    <div role="dialog" aria-modal="true" aria-label="Invitar a la sala" className={`fixed inset-0 ${CAPA_VENTANA} flex items-end justify-center bg-black/60 sm:items-center`} onClick={onCerrar}>
       <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-t-[24px] bg-superficie p-6 sm:rounded-[24px]" onClick={(e) => e.stopPropagation()}>
         <h2 className="font-display text-xl font-bold">Invita a la fiesta</h2>
         {entradaBloqueada && !puedeVerPase ? (

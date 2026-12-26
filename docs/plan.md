@@ -228,6 +228,10 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Pantalla: «Eres Ana ✎ · Invitado» en la cabecera (`MiNombre.tsx`). El nombre se sigue en directo con `useParticipantes`; la cola y «Ya han sonado» ya se releen cuando cambia `participants`. El nombre nuevo se guarda en la sesión del dispositivo.
 - Sin cambios en la base de datos. Encargo: `gdd/encargos/mi-nombre.md`.
 
+## Capas de la pantalla (26/12)
+
+- `src/lib/capas.ts`: `CAPA_VENTANA` (`z-60`) para las ventanas modales y `CAPAS_REPRODUCTOR` (`z-10`, `z-20`, `z-50`). La ventana de «Invitar» usa `CAPA_VENTANA`, así queda por encima del vídeo, de sus avisos y de la pantalla grande. `capas.test.ts` comprueba el orden leyendo los componentes. Encargo: `gdd/encargos/invitar-encima.md`.
+
 ## Escucha individual (FR-040, 26/12)
 
 - Migración `0010_escucha_individual.sql`: `rooms.solo_listening boolean not null default false`. Sin ella, `useAjustesSala` lee `false`.
