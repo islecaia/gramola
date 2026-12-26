@@ -232,7 +232,8 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 
 - Migración `0010_escucha_individual.sql`: `rooms.solo_listening boolean not null default false`. Sin ella, `useAjustesSala` lee `false`.
 - `src/lib/escucha-individual.ts`: `listaIndividual` (la que sonaba + la cola en su orden), `inicioIndividual`, `siguienteIndividual`, `anteriorIndividual`, `marcarEscuchada`, `leerEstadoEscucha`/`claveEscucha` (estado por dispositivo en localStorage, `gramola:escucha:CODIGO`) y `pausarParaEscucha` (deja en pausa la que suena con `cambiosPosicion`, que pasa a `src/lib/posicion.ts` para poder usarse en el navegador; `reproductor.ts` la reexporta).
-- `PATCH /api/salas/[codigo]` con `{ token, escuchaIndividual }` (`cambiarAjustes`): al activarla, `pausarParaEscucha`.
+- `PATCH /api/salas/[codigo]` con `{ token, escuchaIndividual }` (`cambiarAjustes`): primero guarda `solo_listening` y, al activarla, `pausarParaEscucha`.
+- `reproductor/route.ts` lee `escuchaActiva`: con la escucha activa, «siguiente», «saltar» y «ponerYa» devuelven 409 y «posicion» guarda siempre en pausa (así un «sigue sonando» que llegue tarde no reanuda la sala).
 - Interfaz: `EscuchaIndividual.tsx` (hook `useEscuchaIndividual` + reproductor de YouTube propio, sin sonar hasta el primer toque) sustituye a «Sonando ahora»; `ListaCola` recibe `escucha` (▶ personal, ✓ y la actual en rosa) y deja de enseñar «Poner ya»; «Saltar» se oculta. `PanelReproductor` recibe `parado`: apunta en pausa el segundo real, para el vídeo, no pasa canciones y enseña «Escucha individual» (con QR y lista en la pantalla grande). Encargo: `gdd/encargos/escucha-individual.md`.
 
 ## Pase de un solo uso (FR-039, 26/12)
