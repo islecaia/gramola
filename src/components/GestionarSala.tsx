@@ -489,6 +489,10 @@ function Ajustes({
 
       {puedeCambiar && <NombresOcultos codigo={codigo} token={token} ocultos={ajustes.nombresOcultos} onAviso={onAviso} onError={onError} />}
 
+      {puedeCambiar && (
+        <EscuchaIndividualAjuste codigo={codigo} token={token} activa={ajustes.escuchaIndividual} onAviso={onAviso} onError={onError} />
+      )}
+
       {puedeCambiar && <FranjaPantallaGrande codigo={codigo} token={token} mostrar={ajustes.mostrarFranja} onAviso={onAviso} onError={onError} />}
 
       <DuracionMaxima
@@ -631,6 +635,60 @@ function BloquearEntrada({
         className={`relative h-11 w-[66px] shrink-0 rounded-full p-1.5 transition-colors disabled:opacity-60 ${bloqueada ? "bg-acento" : "bg-borde"}`}
       >
         <span className={`block size-8 rounded-full bg-white transition-transform ${bloqueada ? "translate-x-[22px]" : ""}`} />
+      </button>
+    </section>
+  );
+}
+
+/** FR-040: «Escucha individual». Con ella activa, cada uno escucha la lista en su dispositivo y la sala se para. */
+function EscuchaIndividualAjuste({
+  codigo,
+  token,
+  activa,
+  onAviso,
+  onError,
+}: {
+  codigo: string;
+  token: string;
+  activa: boolean;
+  onAviso: (t: string) => void;
+  onError: AlError;
+}) {
+  const [guardando, setGuardando] = useState(false);
+
+  async function cambiar() {
+    setGuardando(true);
+    onAviso("");
+    try {
+      const { res, datos } = await pedir(`/api/salas/${codigo}`, "PATCH", { token, escuchaIndividual: !activa });
+      if (!res.ok) onError(datos, "No se pudo cambiar «Escucha individual».");
+    } catch {
+      onAviso("No hay conexión: no ha cambiado nada.");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <section className="flex items-center justify-between gap-4 rounded-[20px] bg-superficie p-4">
+      <div className="min-w-0">
+        <h3 className="font-display text-base font-bold">Escucha individual</h3>
+        <p className="text-[13px] text-tenue">
+          {activa
+            ? "Cada uno escucha la lista en su dispositivo, a su ritmo. La sala no suena; al desactivarla, sigue donde estaba."
+            : "La música suena para todos en el reproductor de la sala."}
+        </p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={activa}
+        aria-label="Escucha individual"
+        disabled={guardando}
+        onClick={cambiar}
+        className={`relative h-11 w-[66px] shrink-0 rounded-full p-1.5 transition-colors disabled:opacity-60 ${activa ? "bg-acento" : "bg-borde"}`}
+      >
+        <span className={`block size-8 rounded-full bg-white transition-transform ${activa ? "translate-x-[22px]" : ""}`} />
       </button>
     </section>
   );

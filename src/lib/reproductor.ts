@@ -42,16 +42,8 @@ export async function aliasDe(db: SupabaseClient, participanteId: string | null)
   return data?.alias ?? null;
 }
 
-/**
- * Posición del vídeo (FR-022): started_at = ahora − segundos; mientras está parada, played_at = ahora
- * marca la pausa (la barra se queda fija en played_at − started_at). Al reanudar, played_at vuelve a null.
- */
-export function cambiosPosicion(segundos: number, pausada: boolean, ahora: Date) {
-  return {
-    started_at: new Date(ahora.getTime() - Math.floor(segundos) * 1000).toISOString(),
-    played_at: pausada ? ahora.toISOString() : null,
-  };
-}
+/** Posición del vídeo (FR-022): ver `posicion.ts`. */
+export { cambiosPosicion } from "./posicion";
 
 /**
  * FR-038 «Poner ya»: anfitrión o admin hacen sonar al momento una canción de la cola. La que sonaba queda saltada

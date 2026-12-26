@@ -125,6 +125,8 @@ export interface AjustesSala {
   nombresOcultos: boolean;
   /** FR-039: «Bloquear entrada» activo (solo entra alguien nuevo con el pase). */
   entradaBloqueada: boolean;
+  /** FR-040: «Escucha individual» activa (cada uno escucha la lista en su dispositivo; la sala se para). */
+  escuchaIndividual: boolean;
 }
 
 /** Participante de la lista de «Gestionar sala» (FR-019). */

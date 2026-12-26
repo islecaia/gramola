@@ -228,6 +228,14 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Pantalla: «Eres Ana ✎ · Invitado» en la cabecera (`MiNombre.tsx`). El nombre se sigue en directo con `useParticipantes`; la cola y «Ya han sonado» ya se releen cuando cambia `participants`. El nombre nuevo se guarda en la sesión del dispositivo.
 - Sin cambios en la base de datos. Encargo: `gdd/encargos/mi-nombre.md`.
 
+## Escucha individual (FR-040, 26/12)
+
+- Migración `0010_escucha_individual.sql`: `rooms.solo_listening boolean not null default false`. Sin ella, `useAjustesSala` lee `false`.
+- `src/lib/escucha-individual.ts`: `listaIndividual` (la que sonaba + la cola en su orden), `inicioIndividual`, `siguienteIndividual`, `anteriorIndividual`, `marcarEscuchada`, `leerEstadoEscucha`/`claveEscucha` (estado por dispositivo en localStorage, `gramola:escucha:CODIGO`) y `pausarParaEscucha` (deja en pausa la que suena con `cambiosPosicion`, que pasa a `src/lib/posicion.ts` para poder usarse en el navegador; `reproductor.ts` la reexporta).
+- `PATCH /api/salas/[codigo]` con `{ token, escuchaIndividual }` (`cambiarAjustes`): primero guarda `solo_listening` y, al activarla, `pausarParaEscucha`.
+- `reproductor/route.ts` lee `escuchaActiva`: con la escucha activa, «siguiente», «saltar» y «ponerYa» devuelven 409 y «posicion» guarda siempre en pausa (así un «sigue sonando» que llegue tarde no reanuda la sala).
+- Interfaz: `EscuchaIndividual.tsx` (hook `useEscuchaIndividual` + reproductor de YouTube propio, sin sonar hasta el primer toque) sustituye a «Sonando ahora»; `ListaCola` recibe `escucha` (▶ personal, «Escuchando» en la actual y «✓ Escuchada» atenuada; una canción cuenta como escuchada al terminar o al dejarla por otra después de sonar; el reproductor muestra «Llevas X de Y · te faltan Z» con una barra). La que sonaba en la sala sale como primera fila («En pausa en la sala», `FilaSalaEnPausa` en `SalaCliente`), para que el total cuadre con las filas y deja de enseñar «Poner ya»; «Saltar» se oculta. `PanelReproductor` recibe `parado`: apunta en pausa el segundo real, para el vídeo, no pasa canciones y enseña «Escucha individual» (con QR y lista en la pantalla grande). Encargo: `gdd/encargos/escucha-individual.md`.
+
 ## Pase de un solo uso (FR-039, 26/12)
 
 - Migración `0009_pase_un_uso.sql`: tabla `room_invites (pass, room_id, created_at, used_at, used_by)` con RLS y sin políticas. `room_passes` (0008) se queda sin uso para no romper la versión anterior; se puede borrar más adelante.
