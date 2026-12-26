@@ -453,7 +453,8 @@ function Reproductor({
 
 /** Pantalla grande: título grande, quién la puso y barra de progreso, sobre el vídeo (diseño, pantalla 5). */
 function InfoSonando({ cancion, nombresOcultos }: { cancion: CancionCola; nombresOcultos: boolean }) {
-  const quien = textoQuienLaPuso(cancion.anadidaPor, cancion.aliasAnadidaPor, { yoId: null, veNombres: !nombresOcultos });
+  // Como antes: si no se sabe quién la puso, no se dice nada.
+  const quien = cancion.aliasAnadidaPor && textoQuienLaPuso(cancion.anadidaPor, cancion.aliasAnadidaPor, { yoId: null, veNombres: !nombresOcultos });
   const ahora = useAhora(1000);
   const transcurrido = segundoActual(cancion, ahora);
   return (

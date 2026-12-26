@@ -31,7 +31,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
 
   if (typeof cuerpo.nombresOcultos === "boolean" && cuerpo.modoBloqueo === undefined) {
     const { error: fallo } = await db.from("rooms").update({ hide_names: cuerpo.nombresOcultos }).eq("id", sala.id).eq("status", "active");
-    if (fallo) return error("No se pudo cambiar «Nombres ocultos». ¿Está aplicada la migración 0007?", 500);
+    if (fallo) return error("No se pudo cambiar «Nombres ocultos». Inténtalo de nuevo.", 500);
     marcarActividad(db, sala.id, yo.id);
     return Response.json({ ok: true });
   }
