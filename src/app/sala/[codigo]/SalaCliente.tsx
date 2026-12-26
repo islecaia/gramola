@@ -352,6 +352,24 @@ function VistaSala({
   // FR-017: anfitrión y admins pueden arrastrar siempre canciones y, con el modo por estilos, grupos.
   const reordenando = puede(yo.rol, "reordenar") && enCola.length > 1;
 
+  /** FR-038: anfitrión o admin hacen sonar ya una canción de la cola; la que sonaba queda saltada. */
+  async function ponerYa(cancion: CancionCola) {
+    setAviso("");
+    try {
+      const res = await fetch(`/api/salas/${sala.codigo}/reproductor`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, accion: "ponerYa", cancion: cancion.id }),
+      });
+      const datos = await res.json().catch(() => ({}));
+      if (datos.tokenInvalido) onSesionCaducada();
+      else if (!res.ok) setAviso(datos.error ?? "No se pudo poner la canción.");
+      recargar();
+    } catch {
+      setAviso("No hay conexión: la canción no se ha puesto.");
+    }
+  }
+
   async function quitar(cancion: CancionCola) {
     setAviso("");
     try {
@@ -577,6 +595,7 @@ function VistaSala({
                 puedeQuitarTodas={puedeQuitarTodas}
                 reordenando={reordenando}
                 onQuitar={quitar}
+                onPonerYa={puede(yo.rol, "saltar") ? ponerYa : undefined}
                 onCambiarEstilo={cambiarEstilo}
                 onColocar={colocar}
                 onMoverGrupos={moverGrupos}

@@ -1,6 +1,6 @@
 import { SALA_NO_EXISTE, abrirSalaConSesion, error } from "@/lib/api";
 import { puede } from "@/lib/permisos";
-import { aliasDe, cambiosPosicion, mensajeOcupado, pasarALaSiguiente, situacionReproductor, type EstadoReproductor } from "@/lib/reproductor";
+import { aliasDe, cambiosPosicion, mensajeOcupado, pasarALaSiguiente, ponerYa, situacionReproductor, type EstadoReproductor } from "@/lib/reproductor";
 import { limpiarTexto } from "@/lib/sala";
 import { MOTIVO_MANUAL } from "@/lib/tipos";
 
@@ -17,6 +17,8 @@ import { MOTIVO_MANUAL } from "@/lib/tipos";
  * - saltar { cancion }: anfitrión o admin, desde cualquier dispositivo (FR-017). La canción queda
  *   saltada con motivo «manual» (no cuenta para el bloqueo tras sonar) y empieza la siguiente.
  *   El reproductor se entera por Realtime.
+ * - ponerYa { cancion }: anfitrión o admin, desde cualquier dispositivo (FR-038). La que suena queda saltada
+ *   (motivo «manual») y empieza la elegida, que tiene que seguir en la cola.
  * - posicion { cancion, segundos, pausada }: el reproductor dice en qué segundo va el vídeo, una vez
  *   al quedarse parado y otra al volver a sonar (ver `cambiosPosicion`).
  *
@@ -39,6 +41,16 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
   if (cuerpo.accion === "saltar") {
     if (typeof cuerpo.cancion !== "string" || !cuerpo.cancion) return error("Falta la canción que saltar.", 400);
     return siguiente({ terminada: cuerpo.cancion, motivo: MOTIVO_MANUAL }, new Date());
+  }
+
+  // Poner ya una canción de la cola: mismo permiso que saltar (FR-017, FR-038), desde cualquier dispositivo.
+  if (cuerpo.accion === "ponerYa") {
+    if (!puede(yo.rol, "saltar")) return error("Solo el anfitrión o un admin pueden poner una canción ya.", 403);
+    if (typeof cuerpo.cancion !== "string" || !cuerpo.cancion) return error("Falta la canción que poner.", 400);
+    const sonando = await ponerYa(db, sala.id, yo.id, cuerpo.cancion, new Date());
+    if (sonando === null) return error("Esa canción ya no está en la cola.", 404);
+    if (sonando === undefined) return error("No se pudo poner la canción. Inténtalo de nuevo.", 500);
+    return Response.json({ sonando });
   }
 
   const dispositivo = limpiarTexto(cuerpo.dispositivo, 64);
