@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Miniatura from "./Miniatura";
 import { calcularBloqueos, etiquetaBloqueo } from "@/lib/bloqueo";
+import { textoQuienLaPuso, veNombres } from "@/lib/nombres-ocultos";
 import { puede } from "@/lib/permisos";
 import { useAhora } from "@/lib/useAhora";
 import type { AjustesSala, CancionCola, CancionSonada, Participante } from "@/lib/tipos";
@@ -41,6 +42,8 @@ export default function YaSonaron({ codigo, token, yo, historial, sonando, enCol
       )
     : new Map();
   const puedeSaltar = puede(yo.rol, "saltarBloqueo");
+  // FR-037: con «Nombres ocultos», un invitado solo ve «Tú» en las suyas.
+  const verNombres = veNombres(yo.rol, ajustes?.nombresOcultos ?? false);
 
   async function otraVez(c: CancionSonada, admitir = false) {
     setPoniendo(c.id);
@@ -109,8 +112,12 @@ export default function YaSonaron({ codigo, token, yo, historial, sonando, enCol
               <div className="min-w-0 flex-1">
                 <p className={`truncate font-medium ${c.saltada ? "text-suave" : ""}`}>{c.titulo}</p>
                 <p className="truncate text-[13px] text-tenue">
-                  {c.anadidaPor === yo.id ? "Tú" : (c.aliasAnadidaPor ?? "Alguien")} ·{" "}
-                  {new Date(c.cuando).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}
+                  {[
+                    textoQuienLaPuso(c.anadidaPor, c.aliasAnadidaPor, { yoId: yo.id, veNombres: verNombres }),
+                    new Date(c.cuando).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                   {c.saltada && " · saltada"}
                 </p>
                 {!yaEsta && bloqueo && <p className="truncate text-[12px] text-tenue">{etiquetaBloqueo(bloqueo)}</p>}

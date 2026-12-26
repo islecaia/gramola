@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { Estilo } from "@/lib/estilos";
+import { sinNombres } from "@/lib/nombres-ocultos";
 import { aCsv, aJson, cancionesDeParte, nombreArchivo, type CancionExportada, type ParteLista } from "@/lib/exportar";
 import { supabase } from "@/lib/supabase";
 import type { CancionCola } from "@/lib/tipos";
@@ -12,6 +13,8 @@ interface Props {
   /** La cola en el orden en que va a sonar. */
   cola: CancionCola[];
   estilos: Estilo[] | null;
+  /** FR-037: con «Nombres ocultos», un invitado exporta sin la columna «Puesta por». */
+  verNombres: boolean;
 }
 
 const PARTES: { valor: ParteLista; texto: string }[] = [
@@ -33,7 +36,7 @@ function descargar(contenido: string, nombre: string, tipo: string) {
  * HU14 / FR-035: «Exportar» la lista de la sala, para cualquiera de la sala. En Excel (.csv) o como copia (.json)
  * para importarla en otra sala. Las que ya sonaron se leen todas (la lista «Ya sonaron» solo enseña las últimas).
  */
-export default function ExportarLista({ sala, sonando, cola, estilos }: Props) {
+export default function ExportarLista({ sala, sonando, cola, estilos, verNombres }: Props) {
   const [abierto, setAbierto] = useState(false);
   const [parte, setParte] = useState<ParteLista>("todo");
   const [trabajando, setTrabajando] = useState(false);
@@ -77,11 +80,12 @@ export default function ExportarLista({ sala, sonando, cola, estilos }: Props) {
     setTrabajando(true);
     setAviso("");
     try {
-      const canciones = cancionesDeParte(parte, {
+      const todas = cancionesDeParte(parte, {
         sonando: sonando ? deCola(sonando, "sonando") : null,
         cola: cola.map((c) => deCola(c, "cola")),
         sonadas: parte === "cola" ? [] : await leerSonadas(),
       });
+      const canciones = verNombres ? todas : sinNombres(todas);
       if (canciones.length === 0) {
         setAviso("No hay canciones que exportar.");
         return;

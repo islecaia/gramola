@@ -13,6 +13,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/salas/[codi
  * HU8: ajustes de la sala. Solo anfitrión y administradores (FR-017); un invitado los ve pero no los cambia.
  * Cuerpo: { token, modoBloqueo: "minutes" | "permanent", minutosBloqueo?: 0–240 } (FR-012),
  * o solo { token, mostrarFranja: boolean } para enseñar u ocultar la franja del QR en la pantalla grande (FR-034),
+ * o solo { token, nombresOcultos: boolean } para que los invitados no vean quién puso cada canción (FR-037),
  * o solo { token, duracionMaximaMin: 1–180 | null } para la duración máxima de una canción (null = sin límite, FR-021).
  */
 export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[codigo]">) {
@@ -24,6 +25,13 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
   if (typeof cuerpo.mostrarFranja === "boolean" && cuerpo.modoBloqueo === undefined) {
     const { error: fallo } = await db.from("rooms").update({ show_sidebar: cuerpo.mostrarFranja }).eq("id", sala.id).eq("status", "active");
     if (fallo) return error("No se pudo cambiar la pantalla grande.", 500);
+    marcarActividad(db, sala.id, yo.id);
+    return Response.json({ ok: true });
+  }
+
+  if (typeof cuerpo.nombresOcultos === "boolean" && cuerpo.modoBloqueo === undefined) {
+    const { error: fallo } = await db.from("rooms").update({ hide_names: cuerpo.nombresOcultos }).eq("id", sala.id).eq("status", "active");
+    if (fallo) return error("No se pudo cambiar «Nombres ocultos». ¿Está aplicada la migración 0007?", 500);
     marcarActividad(db, sala.id, yo.id);
     return Response.json({ ok: true });
   }

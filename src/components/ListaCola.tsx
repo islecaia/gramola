@@ -18,6 +18,7 @@ import { CSS } from "@dnd-kit/utilities";
 import Miniatura from "./Miniatura";
 import { colaTrasMoverGrupos, colorEstilo, ordenarPorBloques, type Bloque, type Estilo, type Turno } from "@/lib/estilos";
 import { formatoDuracion } from "@/lib/formato";
+import { textoQuienLaPuso } from "@/lib/nombres-ocultos";
 import { puedeCambiarEstilo } from "@/lib/permisos";
 import { vecinasAlSoltar } from "@/lib/reglas-cola";
 import type { CancionCola, Participante } from "@/lib/tipos";
@@ -65,6 +66,8 @@ interface Props {
   /** Canciones por bloque (FR-027), para enseñar al momento cómo quedan los grupos al soltar. */
   tamanoBloque: number;
   yo: Participante;
+  /** FR-037: con «Nombres ocultos», un invitado solo ve «Tú» en las suyas. */
+  verNombres: boolean;
   puedeQuitarTodas: boolean;
   /** FR-017: anfitrión y admins pueden arrastrar siempre (con 2 canciones o más). */
   reordenando: boolean;
@@ -285,10 +288,11 @@ function FilaCancion({
   agrupada,
   estilos,
   yo,
+  verNombres,
   puedeQuitarTodas,
   onQuitar,
   onCambiarEstilo,
-}: Pick<Props, "agrupada" | "estilos" | "yo" | "puedeQuitarTodas" | "onQuitar" | "onCambiarEstilo"> & {
+}: Pick<Props, "agrupada" | "estilos" | "yo" | "verNombres" | "puedeQuitarTodas" | "onQuitar" | "onCambiarEstilo"> & {
   cancion: CancionCola;
   numero: number;
   indiceBloque: number;
@@ -303,8 +307,6 @@ function FilaCancion({
     data: { bloque: indiceBloque },
     disabled: { draggable: !arrastrable, droppable: !arrastrable || otroDestino },
   });
-  const esMia = cancion.anadidaPor === yo.id;
-
   return (
     <li
       ref={setNodeRef}
@@ -324,8 +326,9 @@ function FilaCancion({
         {/* Con el modo por estilos, el selector va debajo del título: en el móvil no caben en la misma línea. */}
         <div className={agrupada ? "flex items-center gap-2" : undefined}>
           <p className="min-w-0 flex-1 truncate text-[13px] text-tenue">
-            {esMia ? "Tú" : (cancion.aliasAnadidaPor ?? "Alguien")}
-            {cancion.duracionS > 0 && ` · ${formatoDuracion(cancion.duracionS)}`}
+            {[textoQuienLaPuso(cancion.anadidaPor, cancion.aliasAnadidaPor, { yoId: yo.id, veNombres: verNombres }), cancion.duracionS > 0 ? formatoDuracion(cancion.duracionS) : null]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
           {agrupada && puedeCambiarEstilo(yo, cancion.anadidaPor) && (
             <SelectorEstilo
@@ -337,7 +340,7 @@ function FilaCancion({
           )}
         </div>
       </div>
-      {(esMia || puedeQuitarTodas) && (
+      {(cancion.anadidaPor === yo.id || puedeQuitarTodas) && (
         <button
           type="button"
           onClick={() => onQuitar(cancion)}

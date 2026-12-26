@@ -27,6 +27,8 @@ export function useAjustesSala(salaId: string) {
       modoEstilos: data.style_mode,
       tamanoBloque: data.block_size,
       mostrarFranja: data.show_sidebar ?? true,
+      // Sin la migración 0007, la columna no existe: se comporta como apagado.
+      nombresOcultos: data.hide_names === true,
       duracionMaximaMin: data.max_duration_min === undefined ? DURACION_MAX_POR_DEFECTO_MIN : data.max_duration_min,
     });
   }, [salaId]);
