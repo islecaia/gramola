@@ -618,8 +618,22 @@ function VistaSala({
               <p className="text-sm text-tenue">La cola en directo aún no está configurada.</p>
             ) : cargando ? (
               <p className="text-sm text-tenue">Cargando la cola…</p>
-            ) : enCola.length === 0 ? (
-              <p className="text-sm text-tenue">La cola está vacía. ¡Añade la primera canción!</p>
+            ) : (
+              <>
+              {/* FR-040: la que sonaba en la sala al activar la escucha es la primera de la lista personal. */}
+              {escuchaIndividual && sonando && (
+                <FilaSalaEnPausa
+                  cancion={sonando}
+                  escuchando={escucha.actual === sonando.id}
+                  escuchada={escucha.escuchadas.has(sonando.id)}
+                  quien={textoQuienLaPuso(sonando.anadidaPor, sonando.aliasAnadidaPor, { yoId: yo.id, veNombres: verNombres })}
+                  onEscuchar={() => escucha.escuchar(sonando.id)}
+                />
+              )}
+              {enCola.length === 0 ? (
+              <p className="text-sm text-tenue">
+                {escuchaIndividual && sonando ? "No hay más canciones. ¡Añade otra!" : "La cola está vacía. ¡Añade la primera canción!"}
+              </p>
             ) : (
               <ListaCola
                 bloques={bloques ?? [{ estiloId: "", canciones: enCola }]}
@@ -642,6 +656,8 @@ function VistaSala({
                 onColocar={colocar}
                 onMoverGrupos={moverGrupos}
               />
+            )}
+              </>
             )}
           </section>
 
@@ -752,5 +768,53 @@ function SonandoAhora({
         <p className="text-suave">Añade una canción y empezará a sonar.</p>
       )}
     </section>
+  );
+}
+
+/** FR-040: la canción que sonaba en la sala, en pausa durante la escucha individual, como primera fila de la lista. */
+function FilaSalaEnPausa({
+  cancion,
+  escuchando,
+  escuchada,
+  quien,
+  onEscuchar,
+}: {
+  cancion: CancionCola;
+  escuchando: boolean;
+  escuchada: boolean;
+  quien: string | null;
+  onEscuchar: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-2.5 border-b border-borde/60 py-2.5">
+      <span className="w-5 shrink-0 text-center text-sm text-tenue">0</span>
+      <Miniatura cancion={cancion} />
+      <div className={`min-w-0 flex-1 ${escuchada && !escuchando ? "opacity-50" : ""}`}>
+        {escuchando ? (
+          <span className="mb-0.5 inline-block rounded-full bg-acento/15 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-acento">
+            Escuchando
+          </span>
+        ) : escuchada ? (
+          <span className="mb-0.5 inline-block rounded-full bg-borde px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-suave">
+            ✓ Escuchada
+          </span>
+        ) : null}
+        <p className={`line-clamp-2 break-words text-[15px] font-medium leading-snug ${escuchando ? "text-acento" : ""}`}>{cancion.titulo}</p>
+        <p className="truncate text-[13px] text-tenue">
+          {["En pausa en la sala", quien, cancion.duracionS > 0 ? formatoDuracion(cancion.duracionS) : null].filter(Boolean).join(" · ")}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={onEscuchar}
+        aria-label={`Escuchar ${cancion.titulo} en este dispositivo`}
+        title="Escuchar aquí"
+        className="flex size-11 shrink-0 items-center justify-center rounded-xl text-acento"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M7 4.5v15l12.5-7.5z" />
+        </svg>
+      </button>
+    </div>
   );
 }
