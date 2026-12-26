@@ -29,6 +29,8 @@ interface Props {
   mostrarFranja?: boolean;
   /** FR-037: con «Nombres ocultos», la pantalla grande (la mira todo el mundo) no dice quién puso cada canción. */
   nombresOcultos?: boolean;
+  /** FR-039: con la entrada bloqueada, la pantalla grande no enseña el QR (el pase no sale en la tele). */
+  entradaBloqueada?: boolean;
 }
 
 async function llamar(codigo: string, cuerpo: Record<string, unknown>) {
@@ -137,6 +139,7 @@ function Reproductor({
   saltando,
   mostrarFranja = true,
   nombresOcultos = false,
+  entradaBloqueada = false,
   dispositivo,
 }: Props & { dispositivo: string }) {
   const contenedor = useRef<HTMLDivElement>(null);
@@ -407,6 +410,7 @@ function Reproductor({
           codigo={codigo}
           proximas={proximas}
           nombresOcultos={nombresOcultos}
+          entradaBloqueada={entradaBloqueada}
           onSalir={salirPantallaGrande}
           onSaltar={onSaltar && sonando ? onSaltar : undefined}
           saltando={saltando}
@@ -484,6 +488,7 @@ function LateralPantallaGrande({
   codigo,
   proximas,
   nombresOcultos,
+  entradaBloqueada,
   onSalir,
   onSaltar,
   saltando,
@@ -491,6 +496,7 @@ function LateralPantallaGrande({
   codigo: string;
   proximas: CancionCola[];
   nombresOcultos: boolean;
+  entradaBloqueada: boolean;
   onSalir: () => void;
   /** Solo anfitrión y admins, y solo mientras suena algo. */
   onSaltar?: () => void;
@@ -510,18 +516,25 @@ function LateralPantallaGrande({
 
   return (
     <aside className="flex w-[min(34vw,460px)] shrink-0 flex-col gap-[3vh] overflow-hidden bg-[#0A090D] px-10 py-[4vh]">
-      <div className="flex flex-col items-center gap-[2.5vh] text-center">
-        <h2 className="font-display text-[clamp(1.5rem,4.5vh,2.25rem)] font-bold leading-tight">Escanea y pon tu canción</h2>
-        {qr ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={qr} alt={`QR para entrar en la sala ${codigo}`} className="aspect-square w-full max-w-[min(320px,28vh)] rounded-3xl bg-white p-3" />
-        ) : (
-          <div className="aspect-square w-full max-w-[min(320px,28vh)] rounded-3xl bg-borde" />
-        )}
-        <p className="text-[clamp(1rem,2.8vh,1.25rem)] text-suave">
-          o entra con el código <span className="font-display font-bold tracking-[4px] text-texto">{codigo}</span>
-        </p>
-      </div>
+      {entradaBloqueada ? (
+        <div className="flex flex-col items-center gap-[1.5vh] text-center">
+          <h2 className="font-display text-[clamp(1.5rem,4.5vh,2.25rem)] font-bold leading-tight">Entrada cerrada</h2>
+          <p className="text-[clamp(1rem,2.8vh,1.25rem)] text-suave">Para entrar, pide un pase al anfitrión.</p>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-[2.5vh] text-center">
+          <h2 className="font-display text-[clamp(1.5rem,4.5vh,2.25rem)] font-bold leading-tight">Escanea y pon tu canción</h2>
+          {qr ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={qr} alt={`QR para entrar en la sala ${codigo}`} className="aspect-square w-full max-w-[min(320px,28vh)] rounded-3xl bg-white p-3" />
+          ) : (
+            <div className="aspect-square w-full max-w-[min(320px,28vh)] rounded-3xl bg-borde" />
+          )}
+          <p className="text-[clamp(1rem,2.8vh,1.25rem)] text-suave">
+            o entra con el código <span className="font-display font-bold tracking-[4px] text-texto">{codigo}</span>
+          </p>
+        </div>
+      )}
       {/* La lista cede sitio si la pantalla es baja: los botones de abajo siempre caben. */}
       <div className="flex min-h-0 flex-1 flex-col gap-[1.5vh] overflow-hidden">
         <h3 className="text-[clamp(0.8rem,2.2vh,1rem)] font-semibold uppercase tracking-[3px] text-suave">A continuación</h3>

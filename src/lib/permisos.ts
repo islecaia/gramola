@@ -28,6 +28,8 @@ export type Accion =
   | "importar"
   /** Ver quién puso cada canción con «Nombres ocultos» activo (FR-037). */
   | "verNombresOcultos"
+  /** Bloquear o abrir la entrada y ver o cambiar el pase de la sala (FR-039). */
+  | "bloquearEntrada"
   /** Cambiar los ajustes de la sala (HU8). */
   | "cambiarAjustes"
   /** Cerrar la sala (FR-023). */
@@ -46,6 +48,7 @@ const QUIEN_PUEDE: Record<Accion, readonly Rol[]> = {
   saltarBloqueo: ["host", "admin"],
   importar: ["host", "admin"],
   verNombresOcultos: ["host", "admin"],
+  bloquearEntrada: ["host", "admin"],
   cerrarSala: ["host"],
 };
 

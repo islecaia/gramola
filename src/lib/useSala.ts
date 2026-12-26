@@ -29,6 +29,8 @@ export function useAjustesSala(salaId: string) {
       mostrarFranja: data.show_sidebar ?? true,
       // Sin la migración 0007, la columna no existe: se comporta como apagado.
       nombresOcultos: data.hide_names === true,
+      // Sin la migración 0008, la columna no existe: la entrada está abierta.
+      entradaBloqueada: data.entry_locked === true,
       duracionMaximaMin: data.max_duration_min === undefined ? DURACION_MAX_POR_DEFECTO_MIN : data.max_duration_min,
     });
   }, [salaId]);
