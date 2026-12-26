@@ -72,6 +72,8 @@ interface Props {
   /** FR-017: anfitrión y admins pueden arrastrar siempre (con 2 canciones o más). */
   reordenando: boolean;
   onQuitar: (c: CancionCola) => void;
+  /** FR-038: solo para anfitrión y admins; hace sonar esta canción ya. */
+  onPonerYa?: (c: CancionCola) => void;
   onCambiarEstilo: (c: CancionCola, estiloId: string) => void;
   onColocar: (c: CancionCola, vecinas: { despuesDe: string | null; antesDe: string | null }) => void;
   /** Toda la cola (ids) en el orden nuevo tras mover un grupo. */
@@ -291,8 +293,9 @@ function FilaCancion({
   verNombres,
   puedeQuitarTodas,
   onQuitar,
+  onPonerYa,
   onCambiarEstilo,
-}: Pick<Props, "agrupada" | "estilos" | "yo" | "verNombres" | "puedeQuitarTodas" | "onQuitar" | "onCambiarEstilo"> & {
+}: Pick<Props, "agrupada" | "estilos" | "yo" | "verNombres" | "puedeQuitarTodas" | "onQuitar" | "onPonerYa" | "onCambiarEstilo"> & {
   cancion: CancionCola;
   numero: number;
   indiceBloque: number;
@@ -340,6 +343,19 @@ function FilaCancion({
           )}
         </div>
       </div>
+      {onPonerYa && (
+        <button
+          type="button"
+          onClick={() => onPonerYa(cancion)}
+          aria-label={`Poner ya ${cancion.titulo}`}
+          title="Poner ya"
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl text-acento"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M7 4.5v15l12.5-7.5z" />
+          </svg>
+        </button>
+      )}
       {(cancion.anadidaPor === yo.id || puedeQuitarTodas) && (
         <button
           type="button"

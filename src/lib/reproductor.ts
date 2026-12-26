@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { primeraEnCola } from "./modo-estilos";
 import { limpiarTexto } from "./sala";
-import { REPRODUCTOR_CADUCA_MS } from "./tipos";
+import { MOTIVO_MANUAL, REPRODUCTOR_CADUCA_MS } from "./tipos";
 
 /**
  * HU4: lógica del dispositivo reproductor y del paso de una canción a otra, separada de la ruta
@@ -51,6 +51,51 @@ export function cambiosPosicion(segundos: number, pausada: boolean, ahora: Date)
     started_at: new Date(ahora.getTime() - Math.floor(segundos) * 1000).toISOString(),
     played_at: pausada ? ahora.toISOString() : null,
   };
+}
+
+/**
+ * FR-038 «Poner ya»: anfitrión o admin hacen sonar al momento una canción de la cola. La que sonaba queda saltada
+ * con motivo «manual» (no cuenta para el bloqueo, como «Saltar») y empieza la elegida. Devuelve el id de la que suena,
+ * null si la elegida ya no está en la cola de esta sala (no se toca nada) o `undefined` si no se pudo.
+ * Si otra petición se adelanta y la elegida no puede empezar, suena la siguiente como siempre: la música no se para.
+ */
+export async function ponerYa(
+  db: SupabaseClient,
+  salaId: string,
+  participanteId: string,
+  cancionId: string,
+  ahora: Date,
+): Promise<string | null | undefined> {
+  const marca = ahora.toISOString();
+  const { data: elegida, error: falloLectura } = await db
+    .from("queue_items")
+    .select("id")
+    .eq("id", cancionId)
+    .eq("room_id", salaId)
+    .eq("status", "queued")
+    .maybeSingle();
+  if (falloLectura) return undefined;
+  if (!elegida) return null;
+
+  await db
+    .from("queue_items")
+    .update({ status: "skipped", played_at: marca, skip_reason: MOTIVO_MANUAL })
+    .eq("room_id", salaId)
+    .eq("status", "playing");
+
+  const { data: empezada } = await db
+    .from("queue_items")
+    .update({ status: "playing", started_at: marca })
+    .eq("id", cancionId)
+    .eq("room_id", salaId)
+    .eq("status", "queued")
+    .select("id")
+    .maybeSingle();
+  if (!empezada) return pasarALaSiguiente(db, salaId, participanteId, {}, ahora);
+
+  await db.from("rooms").update({ last_activity_at: marca, player_seen_at: marca }).eq("id", salaId);
+  await db.from("participants").update({ last_seen_at: marca }).eq("id", participanteId);
+  return empezada.id;
 }
 
 /**

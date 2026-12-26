@@ -228,6 +228,12 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Pantalla: «Eres Ana ✎ · Invitado» en la cabecera (`MiNombre.tsx`). El nombre se sigue en directo con `useParticipantes`; la cola y «Ya han sonado» ya se releen cuando cambia `participants`. El nombre nuevo se guarda en la sesión del dispositivo.
 - Sin cambios en la base de datos. Encargo: `gdd/encargos/mi-nombre.md`.
 
+## Poner ya (FR-038, 26/12)
+
+- `ponerYa` en `src/lib/reproductor.ts`: comprueba que la elegida sigue «en cola» en esta sala (si no, null y no toca nada), marca la que suena como `skipped` con motivo `manual` y pone la elegida a `playing` solo si sigue `queued`. Si no puede (otra petición se adelantó), llama a `pasarALaSiguiente`: nunca se queda sin música.
+- `POST /api/salas/[codigo]/reproductor` con `{ accion: "ponerYa", cancion }`, desde cualquier dispositivo, con el permiso de `saltar`. El reproductor cambia de vídeo por Realtime, igual que al saltar.
+- Botón ▶ en cada fila de `ListaCola` (prop `onPonerYa`, solo para quien puede saltar). Encargo: `gdd/encargos/poner-ya.md`.
+
 ## Nombres ocultos (FR-037, 26/12)
 
 - Migración `0007_nombres_ocultos.sql`: `rooms.hide_names boolean not null default false`. Sin ella, `useAjustesSala` lee `false` y todo se ve como antes.
