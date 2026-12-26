@@ -228,6 +228,13 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Pantalla: «Eres Ana ✎ · Invitado» en la cabecera (`MiNombre.tsx`). El nombre se sigue en directo con `useParticipantes`; la cola y «Ya han sonado» ya se releen cuando cambia `participants`. El nombre nuevo se guarda en la sesión del dispositivo.
 - Sin cambios en la base de datos. Encargo: `gdd/encargos/mi-nombre.md`.
 
+## Pasar el anfitrión (FR-042, 26/12)
+
+- Migración `0012_traspasar_anfitrion.sql`: función `traspasar_anfitrion(p_sala, p_antiguo, p_nuevo)` (plpgsql, `security definer`, solo `service_role`). En una transacción pasa al antiguo de `host` a `admin` y al nuevo a `host` si es de la sala y no está expulsado; si no, `raise exception` y se deshace todo. El índice `participants_one_host_idx` no se puede diferir (es parcial), por eso el orden: primero quitar, después poner.
+- `permisos.ts`: acción `traspasarAnfitrion` (solo `host`) y `motivoNoTraspasar`.
+- `PATCH /api/salas/[codigo]/participantes/[id]` con `{ token, anfitrion: true }` llama a la función con `rpc`. Sin la migración responde 503 («Falta aplicar la migración 0012»).
+- Interfaz: «Hacer anfitrión» en Personas (`GestionarSala`), con confirmación en la fila. Los roles se siguen en directo con `useParticipantes`, así que todos lo ven al momento. Encargo: `gdd/encargos/traspasar-anfitrion.md`.
+
 ## Fotos de la fiesta (FR-041, 26/12)
 
 - Migración `0011_fotos.sql`: tabla `room_photos (id, room_id, participant_id, path, thumb_path, created_at)` con lectura pública y en `supabase_realtime`, y bucket **privado** `fotos` (solo `image/jpeg`, 1 MB). Sin políticas en `storage.objects`: solo el servidor lee y escribe.
