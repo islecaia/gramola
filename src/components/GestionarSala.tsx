@@ -5,7 +5,7 @@ import { claseInput } from "./estilos";
 import ModoEstilos from "./ModoEstilos";
 import type { Bloque, Estilo } from "@/lib/estilos";
 import { EXPULSION_MAX, EXPULSION_MIN, EXPULSION_POR_DEFECTO, estaFuera, leerMinutosExpulsion, nombreDuracion } from "@/lib/expulsion";
-import { motivoNoCambiarRol, motivoNoExpulsar, puede } from "@/lib/permisos";
+import { motivoNoCambiarRol, motivoNoExpulsar, motivoNoTraspasar, puede } from "@/lib/permisos";
 import { leerCopia } from "@/lib/exportar";
 import { useAhora } from "@/lib/useAhora";
 import { MENSAJE_RANGO_BLOQUEO, validarDuracionMaxima, validarMinutosBloqueo } from "@/lib/reglas-cola";
@@ -132,6 +132,8 @@ function ListaParticipantes({
   const [cambiando, setCambiando] = useState<string | null>(null);
   // HU12: a quién se le están enseñando las opciones de «Sacar de la sala».
   const [eligiendo, setEligiendo] = useState<string | null>(null);
+  // FR-042: a quién se le está pidiendo confirmar «Hacer anfitrión».
+  const [pasandoA, setPasandoA] = useState<string | null>(null);
   const [minutosTexto, setMinutosTexto] = useState(String(EXPULSION_POR_DEFECTO));
   const minutos = leerMinutosExpulsion(minutosTexto);
   const sumar = (d: number) =>
@@ -151,6 +153,21 @@ function ListaParticipantes({
     } finally {
       setCambiando(null);
       setEligiendo(null);
+    }
+  }
+
+  async function hacerAnfitrion(p: ParticipanteSala) {
+    setCambiando(p.id);
+    onAviso("");
+    try {
+      const { res, datos } = await pedir(`/api/salas/${codigo}/participantes/${p.id}`, "PATCH", { token, anfitrion: true });
+      if (!res.ok) onError(datos, "No se pudo pasar el anfitrión.");
+      else onAviso(`${p.alias} es ahora el anfitrión. Tú pasas a ser administrador.`);
+    } catch {
+      onAviso("No hay conexión: no ha cambiado nada.");
+    } finally {
+      setCambiando(null);
+      setPasandoA(null);
     }
   }
 
@@ -182,6 +199,8 @@ function ListaParticipantes({
           const puedeQuitarAdmin = !soyYo && p.rol === "admin" && !motivoNoCambiarRol(yo, p, "guest");
           // HU12: el anfitrión saca a invitados y admins; un admin, solo a invitados.
           const puedeSacar = !motivoNoExpulsar(yo, p);
+          // FR-042: solo el anfitrión, a otra persona que está dentro (la lista «dentro» ya deja fuera a los expulsados).
+          const puedePasar = !motivoNoTraspasar(yo, { id: p.id, rol: p.rol, fuera: false });
           return (
             <li key={p.id} className="flex flex-wrap items-center gap-3 border-b border-borde/60 py-2.5 last:border-b-0">
               <span
@@ -218,12 +237,44 @@ function ListaParticipantes({
                   Quitar admin
                 </button>
               )}
+              {puedePasar && pasandoA !== p.id && (
+                <button
+                  type="button"
+                  disabled={cambiando === p.id}
+                  onClick={() => {
+                    setEligiendo(null);
+                    setPasandoA(p.id);
+                  }}
+                  className="min-h-11 shrink-0 rounded-xl border border-borde px-3.5 text-sm font-semibold text-suave disabled:opacity-60"
+                >
+                  Hacer anfitrión
+                </button>
+              )}
+              {puedePasar && pasandoA === p.id && (
+                <div className="flex w-full flex-wrap items-center gap-2 pl-[52px]" role="group" aria-label={`Pasar el anfitrión a ${p.alias}`}>
+                  <p className="w-full text-sm">
+                    ¿Pasar el anfitrión a <span className="font-semibold">{p.alias}</span>? Tú pasarás a ser administrador.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={cambiando === p.id}
+                    onClick={() => hacerAnfitrion(p)}
+                    className="min-h-11 rounded-xl bg-acento px-3.5 text-sm font-semibold text-acento-tinta disabled:opacity-60"
+                  >
+                    Sí, pasarlo
+                  </button>
+                  <button type="button" disabled={cambiando === p.id} onClick={() => setPasandoA(null)} className="min-h-11 px-2 text-sm font-medium text-suave">
+                    Cancelar
+                  </button>
+                </div>
+              )}
               {puedeSacar && eligiendo !== p.id && (
                 <button
                   type="button"
                   disabled={cambiando === p.id}
                   onClick={() => {
                   setMinutosTexto(String(EXPULSION_POR_DEFECTO));
+                  setPasandoA(null);
                   setEligiendo(p.id);
                 }}
                   aria-label={`Sacar a ${p.alias} de la sala`}

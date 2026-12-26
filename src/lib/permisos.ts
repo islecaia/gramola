@@ -35,7 +35,9 @@ export type Accion =
   /** Borrar fotos de otros (FR-041); las propias las borra cualquiera. */
   | "borrarCualquierFoto"
   /** Cerrar la sala (FR-023). */
-  | "cerrarSala";
+  | "cerrarSala"
+  /** Pasar el anfitrión a otra persona; quien lo era pasa a administrador (FR-042). */
+  | "traspasarAnfitrion";
 
 const QUIEN_PUEDE: Record<Accion, readonly Rol[]> = {
   reproducir: ["host", "admin"],
@@ -53,6 +55,7 @@ const QUIEN_PUEDE: Record<Accion, readonly Rol[]> = {
   bloquearEntrada: ["host", "admin"],
   borrarCualquierFoto: ["host", "admin"],
   cerrarSala: ["host"],
+  traspasarAnfitrion: ["host"],
 };
 
 export function puede(rol: Rol, accion: Accion): boolean {
@@ -86,6 +89,17 @@ export function motivoNoCambiarRol(
   if (otro.rol === "host") return "Al anfitrión no se le puede cambiar el rol.";
   if (nuevo === "admin" && !puede(yo.rol, "hacerAdmin")) return "Solo el anfitrión o un admin pueden hacer admin a alguien.";
   if (nuevo === "guest" && !puede(yo.rol, "quitarAdmin")) return "Solo el anfitrión puede quitar permisos de admin.";
+  return null;
+}
+
+/**
+ * FR-042: si `yo` puede pasar el anfitrión a `otro` (`fuera`: expulsado ahora mismo).
+ * Devuelve el motivo si no se puede, o null si se puede.
+ */
+export function motivoNoTraspasar(yo: Participante, otro: { id: string; rol: Rol; fuera: boolean }): string | null {
+  if (!puede(yo.rol, "traspasarAnfitrion")) return "Solo el anfitrión puede pasar el anfitrión.";
+  if (otro.id === yo.id) return "Ya eres el anfitrión.";
+  if (otro.fuera) return "No puedes pasar el anfitrión a alguien que está fuera de la sala.";
   return null;
 }
 

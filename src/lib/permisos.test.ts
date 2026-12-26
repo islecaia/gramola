@@ -23,6 +23,8 @@ const TABLA: Record<Accion, Record<Rol, boolean>> = {
   bloquearEntrada: { host: true, admin: true, guest: false },
   // Encargo fotos (FR-041), escenario 4: anfitrión y admins borran cualquier foto; un invitado, solo las suyas.
   borrarCualquierFoto: { host: true, admin: true, guest: false },
+  // Encargo traspasar-anfitrion (FR-042), escenario 2: solo el anfitrión pasa el anfitrión.
+  traspasarAnfitrion: { host: true, admin: false, guest: false },
 };
 
 describe("puede", () => {
@@ -131,5 +133,71 @@ describe("escenario 4 de fotos (borrar): borrarCualquierFoto (FR-041)", () => {
     expect(puede("host", accion)).toBe(true);
     expect(puede("admin", accion)).toBe(true);
     expect(puede("guest", accion)).toBe(false);
+  });
+});
+
+/**
+ * Encargo `gdd/encargos/traspasar-anfitrion.md` (FR-042):
+ * `motivoNoTraspasar(yo: Participante, otro: { id: string; rol: Rol; fuera: boolean }): string | null` en `permisos.ts`.
+ * Se busca dentro de cada test para que, mientras no exista, fallen solo estos.
+ */
+type OtroTraspaso = { id: string; rol: Rol; fuera: boolean };
+const noTraspasar = async () => {
+  const m = (await import("./permisos")) as unknown as {
+    motivoNoTraspasar?: (yo: Participante, otro: OtroTraspaso) => string | null;
+  };
+  expect(typeof m.motivoNoTraspasar, "permisos.ts exporta motivoNoTraspasar").toBe("function");
+  return m.motivoNoTraspasar!;
+};
+
+const SOLO_ANFITRION = "Solo el anfitrión puede pasar el anfitrión.";
+const YA_ERES = "Ya eres el anfitrión.";
+const FUERA = "No puedes pasar el anfitrión a alguien que está fuera de la sala.";
+
+describe("traspasar-anfitrion, escenario 2 (solo el anfitrión): acción traspasarAnfitrion (FR-042)", () => {
+  it("solo el anfitrión puede traspasarAnfitrion; un admin o un invitado no", () => {
+    const accion = "traspasarAnfitrion" as Accion;
+    expect(puede("host", accion)).toBe(true);
+    expect(puede("admin", accion)).toBe(false);
+    expect(puede("guest", accion)).toBe(false);
+  });
+});
+
+describe("traspasar-anfitrion: motivoNoTraspasar (FR-042)", () => {
+  const host = { id: "h", alias: "Laura", rol: "host" as const };
+  const admin = { id: "a", alias: "Ana", rol: "admin" as const };
+  const invitado = { id: "g", alias: "Luis", rol: "guest" as const };
+
+  it("escenario 1 (pasarlo con confirmación): el anfitrión puede pasarlo a un invitado o a un admin que están dentro", async () => {
+    const motivoNoTraspasar = await noTraspasar();
+    expect(motivoNoTraspasar(host, { id: "g", rol: "guest", fuera: false })).toBeNull();
+    expect(motivoNoTraspasar(host, { id: "a", rol: "admin", fuera: false })).toBeNull();
+  });
+
+  it("escenario 2 (solo el anfitrión): un admin o un invitado reciben el motivo 1", async () => {
+    const motivoNoTraspasar = await noTraspasar();
+    expect(motivoNoTraspasar(admin, { id: "g", rol: "guest", fuera: false })).toBe(SOLO_ANFITRION);
+    expect(motivoNoTraspasar(invitado, { id: "a", rol: "admin", fuera: false })).toBe(SOLO_ANFITRION);
+    expect(motivoNoTraspasar(admin, { id: "h", rol: "host", fuera: false })).toBe(SOLO_ANFITRION);
+  });
+
+  it("escenario 3 (ni a sí mismo): el anfitrión no se lo pasa a sí mismo (motivo 2)", async () => {
+    const motivoNoTraspasar = await noTraspasar();
+    expect(motivoNoTraspasar(host, { id: "h", rol: "host", fuera: false })).toBe(YA_ERES);
+  });
+
+  it("escenario 3 (ni a un expulsado): no se pasa a alguien que está fuera de la sala (motivo 3)", async () => {
+    const motivoNoTraspasar = await noTraspasar();
+    expect(motivoNoTraspasar(host, { id: "g", rol: "guest", fuera: true })).toBe(FUERA);
+    expect(motivoNoTraspasar(host, { id: "a", rol: "admin", fuera: true })).toBe(FUERA);
+  });
+
+  it("escenario 3 (orden de los motivos): primero «solo el anfitrión», después «ya eres», después «fuera»", async () => {
+    const motivoNoTraspasar = await noTraspasar();
+    // Quien no es anfitrión recibe el motivo 1 aunque el otro sea él mismo o esté fuera.
+    expect(motivoNoTraspasar(admin, { id: "a", rol: "admin", fuera: true })).toBe(SOLO_ANFITRION);
+    expect(motivoNoTraspasar(invitado, { id: "x", rol: "guest", fuera: true })).toBe(SOLO_ANFITRION);
+    // El anfitrión consigo mismo recibe el motivo 2 aunque venga marcado como fuera.
+    expect(motivoNoTraspasar(host, { id: "h", rol: "host", fuera: true })).toBe(YA_ERES);
   });
 });

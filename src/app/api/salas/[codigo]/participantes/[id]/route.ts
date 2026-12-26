@@ -1,6 +1,6 @@
 import { abrirSalaConSesion, error, marcarActividad } from "@/lib/api";
-import { finExpulsion, validarDuracionExpulsion } from "@/lib/expulsion";
-import { motivoNoCambiarRol, motivoNoExpulsar } from "@/lib/permisos";
+import { expulsionVigente, finExpulsion, validarDuracionExpulsion } from "@/lib/expulsion";
+import { motivoNoCambiarRol, motivoNoExpulsar, motivoNoTraspasar } from "@/lib/permisos";
 import type { Rol } from "@/lib/tipos";
 
 /**
@@ -16,6 +16,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
   if (abierta instanceof Response) return abierta;
   const { db, sala, cuerpo, yo } = abierta;
   if (cuerpo.expulsar !== undefined || cuerpo.readmitir !== undefined) return expulsar(abierta, id);
+  if (cuerpo.anfitrion === true) return traspasar(abierta, id);
 
   const nuevo = cuerpo.rol;
   if (nuevo !== "admin" && nuevo !== "guest") return error("Rol no válido.", 400);
@@ -39,6 +40,37 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
     .eq("id", otro.id)
     .eq("role", otro.role);
   if (fallo) return error("No se pudo cambiar el rol.", 500);
+  marcarActividad(db, sala.id, yo.id);
+  return Response.json({ ok: true });
+}
+
+/**
+ * FR-042: pasar el anfitrión a otra persona (`{ token, anfitrion: true }`). Solo el anfitrión, a alguien de la sala
+ * que no esté expulsado (`motivoNoTraspasar`). Quien lo era pasa a administrador. Lo hace la función
+ * `traspasar_anfitrion` (migración 0012) en una sola transacción: nunca hay cero ni dos anfitriones.
+ */
+async function traspasar({ db, sala, yo }: Exclude<Awaited<ReturnType<typeof abrirSalaConSesion>>, Response>, id: string) {
+  const { data: otro } = await db
+    .from("participants")
+    .select("id, role, expelled_at, expelled_until")
+    .eq("id", id)
+    .eq("room_id", sala.id)
+    .maybeSingle<{ id: string; role: Rol; expelled_at: string | null; expelled_until: string | null }>();
+  if (!otro) return error("Esa persona ya no está en la sala.", 404);
+  const motivo = motivoNoTraspasar(yo, { id: otro.id, rol: otro.role, fuera: expulsionVigente(otro, Date.now()) !== null });
+  if (motivo) return error(motivo, 403);
+
+  const { data: hecho, error: fallo } = await db.rpc("traspasar_anfitrion", { p_sala: sala.id, p_antiguo: yo.id, p_nuevo: otro.id });
+  if (fallo) {
+    // Sin la función (migración 0012 sin aplicar), PostgREST responde PGRST202; Postgres, 42883.
+    if (fallo.code === "PGRST202" || fallo.code === "42883")
+      return error("Falta aplicar la migración 0012 en Supabase: no ha cambiado nada.", 503);
+    // La función se deshace entera (raise exception, código P0001) si esa persona ya no vale: la sacaron a la vez.
+    if (fallo.code === "P0001")
+      return error("No se pudo pasar el anfitrión: esa persona ya no puede serlo. No ha cambiado nada.", 409);
+    return error("No se pudo pasar el anfitrión. Inténtalo de nuevo: no ha cambiado nada.", 500);
+  }
+  if (hecho !== true) return error("Ya no eres el anfitrión: no ha cambiado nada.", 409);
   marcarActividad(db, sala.id, yo.id);
   return Response.json({ ok: true });
 }
