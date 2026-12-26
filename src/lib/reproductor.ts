@@ -67,13 +67,14 @@ export async function ponerYa(
   ahora: Date,
 ): Promise<string | null | undefined> {
   const marca = ahora.toISOString();
-  const { data: elegida } = await db
+  const { data: elegida, error: falloLectura } = await db
     .from("queue_items")
     .select("id")
     .eq("id", cancionId)
     .eq("room_id", salaId)
     .eq("status", "queued")
     .maybeSingle();
+  if (falloLectura) return undefined;
   if (!elegida) return null;
 
   await db
@@ -86,6 +87,7 @@ export async function ponerYa(
     .from("queue_items")
     .update({ status: "playing", started_at: marca })
     .eq("id", cancionId)
+    .eq("room_id", salaId)
     .eq("status", "queued")
     .select("id")
     .maybeSingle();
