@@ -18,6 +18,7 @@ const TABLA: Record<Accion, Record<Rol, boolean>> = {
   saltarBloqueo: { host: true, admin: true, guest: false },
   importar: { host: true, admin: true, guest: false },
   cerrarSala: { host: true, admin: false, guest: false },
+  verNombresOcultos: { host: true, admin: true, guest: false },
 };
 
 describe("puede", () => {
