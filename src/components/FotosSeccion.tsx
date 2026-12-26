@@ -102,7 +102,14 @@ export default function FotosSeccion({ codigo, salaId, token, yo, verNombres, on
     }
   }
 
-  if (!disponible) return null;
+  // Sin la migración 0011 la sala va como siempre; la sección solo avisa.
+  if (!disponible)
+    return (
+      <section className="flex flex-col gap-2">
+        <h2 className="pt-2 font-display text-lg font-bold">Fotos</h2>
+        <p className="text-sm text-tenue">Las fotos aún no están disponibles en esta sala.</p>
+      </section>
+    );
 
   const total = fotos?.length ?? 0;
   const indice = abierta && fotos ? fotos.findIndex((f) => f.id === abierta) : -1;
@@ -171,19 +178,28 @@ export default function FotosSeccion({ codigo, salaId, token, yo, verNombres, on
         <p className="text-sm text-tenue">Aún no hay fotos. ¡Sube la primera!</p>
       ) : (
         <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
-          {fotos.map((f) => (
-            <li key={f.id}>
-              <button
-                type="button"
-                onClick={() => setAbierta(f.id)}
-                className="block aspect-square w-full overflow-hidden rounded-lg bg-borde"
-                aria-label={`Ver la foto de las ${hora(f.cuando)}`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={f.urlMiniatura} alt="" loading="lazy" className="size-full object-cover" />
-              </button>
-            </li>
-          ))}
+          {fotos.map((f) => {
+            // FR-037: con «Nombres ocultos», un invitado solo ve «Tú» en las suyas.
+            const quien = textoQuienLaPuso(f.subidaPor, f.aliasSubidaPor, { yoId: yo.id, veNombres: verNombres });
+            return (
+              <li key={f.id}>
+                <button
+                  type="button"
+                  onClick={() => setAbierta(f.id)}
+                  className="relative block aspect-square w-full overflow-hidden rounded-lg bg-borde"
+                  aria-label={quien ? `Ver la foto de ${quien}, de las ${hora(f.cuando)}` : `Ver la foto de las ${hora(f.cuando)}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={f.urlMiniatura} alt="" loading="lazy" className="size-full object-cover" />
+                  {quien && (
+                    <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/80 to-transparent px-1.5 pb-1 pt-4 text-left text-[12px] font-medium text-white">
+                      {quien}
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
 

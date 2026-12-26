@@ -61,7 +61,7 @@ export function nombreZip(codigo: string): string {
   return `gramola-${codigo}-fotos.zip`;
 }
 
-/** Una foto tal y como la ve la sala (lo que devuelve GET /api/salas/[codigo]/fotos). */
+/** Una foto tal y como la ve la sala (lo que devuelve POST /api/salas/[codigo]/fotos/lista). */
 export interface Foto {
   id: string;
   subidaPor: string | null;
