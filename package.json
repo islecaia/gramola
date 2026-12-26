@@ -19,6 +19,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@supabase/supabase-js": "^2.120.0",
+    "fflate": "^0.8.4",
     "next": "16.5.1",
     "qrcode": "^1.5.4",
     "react": "19.3.1",

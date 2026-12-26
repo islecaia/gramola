@@ -21,6 +21,8 @@ const TABLA: Record<Accion, Record<Rol, boolean>> = {
   verNombresOcultos: { host: true, admin: true, guest: false },
   // Encargo bloquear-entrada (FR-039), escenario 5: solo anfitrión y admins bloquean, ven y cambian el pase.
   bloquearEntrada: { host: true, admin: true, guest: false },
+  // Encargo fotos (FR-041), escenario 4: anfitrión y admins borran cualquier foto; un invitado, solo las suyas.
+  borrarCualquierFoto: { host: true, admin: true, guest: false },
 };
 
 describe("puede", () => {
@@ -87,5 +89,47 @@ describe("motivoNoExpulsar (HU12, FR-032)", () => {
     expect(motivoNoExpulsar(admin, host)).not.toBeNull();
     expect(motivoNoExpulsar(host, host)).not.toBeNull();
     expect(motivoNoExpulsar(invitado, { id: "x", rol: "guest" })).not.toBeNull();
+  });
+});
+
+/**
+ * Encargo `gdd/encargos/fotos.md` (FR-041), escenario 4: `puedeBorrarFoto(yo, subidaPor)` en `permisos.ts`.
+ * Se busca dentro de cada test para que, mientras no exista, fallen solo estos.
+ */
+const borrarFoto = async () => {
+  const m = (await import("./permisos")) as unknown as {
+    puedeBorrarFoto?: (yo: Participante, subidaPor: string | null) => boolean;
+  };
+  expect(typeof m.puedeBorrarFoto, "permisos.ts exporta puedeBorrarFoto").toBe("function");
+  return m.puedeBorrarFoto!;
+};
+
+describe("escenario 4 de fotos (borrar): puedeBorrarFoto (FR-041)", () => {
+  it("quien subió una foto la borra, sea cual sea su rol", async () => {
+    const puedeBorrarFoto = await borrarFoto();
+    expect(puedeBorrarFoto(yo("guest"), "yo")).toBe(true);
+    expect(puedeBorrarFoto(yo("admin"), "yo")).toBe(true);
+    expect(puedeBorrarFoto(yo("host"), "yo")).toBe(true);
+  });
+  it("un invitado no borra la de otro, ni una sin autor", async () => {
+    const puedeBorrarFoto = await borrarFoto();
+    expect(puedeBorrarFoto(yo("guest"), "otro")).toBe(false);
+    expect(puedeBorrarFoto(yo("guest"), null)).toBe(false);
+  });
+  it("anfitrión y admins borran cualquiera, también las de alguien que ya no está", async () => {
+    const puedeBorrarFoto = await borrarFoto();
+    expect(puedeBorrarFoto(yo("host"), "otro")).toBe(true);
+    expect(puedeBorrarFoto(yo("admin"), "otro")).toBe(true);
+    expect(puedeBorrarFoto(yo("host"), null)).toBe(true);
+    expect(puedeBorrarFoto(yo("admin"), null)).toBe(true);
+  });
+});
+
+describe("escenario 4 de fotos (borrar): borrarCualquierFoto (FR-041)", () => {
+  it("anfitrión y admins pueden borrar cualquier foto; un invitado no", () => {
+    const accion = "borrarCualquierFoto" as Accion;
+    expect(puede("host", accion)).toBe(true);
+    expect(puede("admin", accion)).toBe(true);
+    expect(puede("guest", accion)).toBe(false);
   });
 });

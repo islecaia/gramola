@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
 import { expulsionVigente, textoExpulsion } from "./expulsion";
+import { borrarFotosDeSala } from "./fotos-servidor";
 import { esCodigoValido, hashToken, normalizarCodigo } from "./sala";
 import { supabaseServidor } from "./supabase-servidor";
 import { CADUCIDAD_SALA_MS, DURACION_MAX_POR_DEFECTO_MIN, type Participante, type Rol, type SalaPublica } from "./tipos";
@@ -31,6 +32,8 @@ export async function buscarSalaActiva(db: SupabaseClient, codigo: string): Prom
   if (!data) return null;
   if (Date.now() - new Date(data.last_activity_at).getTime() > CADUCIDAD_SALA_MS) {
     await db.from("rooms").update({ status: "closed" }).eq("id", data.id).eq("status", "active");
+    // FR-041: con la sala se van sus fotos. Pasa una sola vez por sala y nunca falla.
+    await borrarFotosDeSala(db, data.id);
     return null;
   }
   return { id: data.id, codigo: data.code, nombre: data.name };

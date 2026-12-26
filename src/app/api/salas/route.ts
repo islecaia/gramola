@@ -7,7 +7,9 @@ import {
   hashToken,
   limpiarTexto,
 } from "@/lib/sala";
+import { limpiarFotosDeSalasTerminadas } from "@/lib/fotos-servidor";
 import { supabaseServidor } from "@/lib/supabase-servidor";
+import { after } from "next/server";
 import type { RespuestaEntrada } from "@/lib/tipos";
 
 /** HU1: crea una sala y deja a quien la crea como anfitrión. */
@@ -56,5 +58,7 @@ export async function POST(request: Request) {
     token,
     participante: aParticipante(anfitrion),
   };
+  // FR-041: por si nadie vuelve a abrir una sala que terminó, sus fotos se borran ahora (después de responder).
+  after(() => limpiarFotosDeSalasTerminadas(db));
   return Response.json(respuesta, { status: 201 });
 }

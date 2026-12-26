@@ -1,6 +1,8 @@
 import { abrirSala, abrirSalaConSesion, error, marcarActividad } from "@/lib/api";
 import { pausarParaEscucha } from "@/lib/escucha-individual";
+import { borrarFotosDeSala } from "@/lib/fotos-servidor";
 import { anularPases } from "@/lib/pases";
+import { after } from "next/server";
 import { puede } from "@/lib/permisos";
 import { MENSAJE_RANGO_BLOQUEO, MENSAJE_RANGO_DURACION, validarDuracionMaxima, validarMinutosBloqueo } from "@/lib/reglas-cola";
 
@@ -97,5 +99,7 @@ export async function DELETE(request: Request, ctx: RouteContext<"/api/salas/[co
     .update({ status: "closed", player_participant_id: null, player_device_id: null, player_seen_at: null })
     .eq("id", sala.id);
   if (fallo) return error("No se pudo cerrar la sala.", 500);
+  // FR-041: al cerrar la sala se borran sus fotos (después de responder).
+  after(() => borrarFotosDeSala(db, sala.id));
   return new Response(null, { status: 204 });
 }

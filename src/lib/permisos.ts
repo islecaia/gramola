@@ -32,6 +32,8 @@ export type Accion =
   | "bloquearEntrada"
   /** Cambiar los ajustes de la sala (HU8). */
   | "cambiarAjustes"
+  /** Borrar fotos de otros (FR-041); las propias las borra cualquiera. */
+  | "borrarCualquierFoto"
   /** Cerrar la sala (FR-023). */
   | "cerrarSala";
 
@@ -49,6 +51,7 @@ const QUIEN_PUEDE: Record<Accion, readonly Rol[]> = {
   importar: ["host", "admin"],
   verNombresOcultos: ["host", "admin"],
   bloquearEntrada: ["host", "admin"],
+  borrarCualquierFoto: ["host", "admin"],
   cerrarSala: ["host"],
 };
 
@@ -59,6 +62,11 @@ export function puede(rol: Rol, accion: Accion): boolean {
 /** FR-017 / FR-018: cada uno quita las suyas; anfitrión y admins, cualquiera. */
 export function puedeQuitarCancion(yo: Participante, anadidaPor: string | null): boolean {
   return anadidaPor === yo.id || puede(yo.rol, "quitarCualquiera");
+}
+
+/** FR-041: cada uno borra sus fotos; anfitrión y admins, cualquiera. */
+export function puedeBorrarFoto(yo: Participante, subidaPor: string | null): boolean {
+  return (subidaPor !== null && subidaPor === yo.id) || puede(yo.rol, "borrarCualquierFoto");
 }
 
 /** FR-025b / FR-029: quien añadió la canción corrige su estilo; anfitrión y admins, el de cualquiera. */
