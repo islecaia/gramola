@@ -129,6 +129,8 @@ export interface AjustesSala {
   escuchaIndividual: boolean;
   /** FR-043: desde cuándo pueden subir fotos los invitados (ISO), o null si no hay bloqueo. */
   fotosDesde: string | null;
+  /** FR-044: «Repartir turnos» activo (las canciones nuevas entran en su ronda; con estilos, bloques variados). */
+  repartirTurnos: boolean;
 }
 
 /** Participante de la lista de «Gestionar sala» (FR-019). */

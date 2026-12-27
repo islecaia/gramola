@@ -1,5 +1,6 @@
 import { abrirSala, abrirSalaConSesion, error, marcarActividad } from "@/lib/api";
 import { pausarParaEscucha } from "@/lib/escucha-individual";
+import { repartirCola } from "@/lib/modo-estilos";
 import { validarFotosDesde } from "@/lib/fotos";
 import { borrarFotosDeSala } from "@/lib/fotos-servidor";
 import { anularPases } from "@/lib/pases";
@@ -21,6 +22,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/salas/[codi
  * o solo { token, nombresOcultos: boolean } para que los invitados no vean quién puso cada canción (FR-037),
  * o solo { token, entradaBloqueada: boolean } para que solo entre alguien nuevo con el pase (FR-039),
  * o solo { token, escuchaIndividual: boolean } para que cada uno escuche la lista en su dispositivo (FR-040),
+ * o solo { token, repartirTurnos: boolean } para repartir las canciones por rondas entre quienes las añaden (FR-044),
  * o solo { token, fotosDesde: string | null } para que los invitados no suban fotos hasta esa hora (null = sin bloqueo, FR-043),
  * o solo { token, duracionMaximaMin: 1–180 | null } para la duración máxima de una canción (null = sin límite, FR-021).
  */
@@ -60,6 +62,15 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
     // Al activarla, la canción que suena en la sala se queda en pausa en su segundo; al desactivarla, sigue desde ahí.
     // Va después: si no se pudo activar, la sala sigue sonando como estaba.
     if (cuerpo.escuchaIndividual) await pausarParaEscucha(db, sala.id, new Date());
+    marcarActividad(db, sala.id, yo.id);
+    return Response.json({ ok: true });
+  }
+
+  if (typeof cuerpo.repartirTurnos === "boolean" && cuerpo.modoBloqueo === undefined) {
+    const { error: fallo } = await db.from("rooms").update({ share_turns: cuerpo.repartirTurnos }).eq("id", sala.id).eq("status", "active");
+    if (fallo) return error("No se pudo cambiar «Repartir turnos». ¿Falta aplicar la migración 0014 en Supabase?", 500);
+    // Al activarlo, la cola que espera se reparte una vez; al desactivarlo se queda como está (lo arrastrado no se pierde).
+    if (cuerpo.repartirTurnos && !(await repartirCola(db, sala.id))) return error("Se activó, pero no se pudo reordenar la cola. Vuelve a intentarlo.", 500);
     marcarActividad(db, sala.id, yo.id);
     return Response.json({ ok: true });
   }
