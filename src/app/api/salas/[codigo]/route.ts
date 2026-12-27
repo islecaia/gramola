@@ -67,10 +67,13 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
   }
 
   if (typeof cuerpo.repartirTurnos === "boolean" && cuerpo.modoBloqueo === undefined) {
+    // Solo se reparte al pasar de apagado a encendido: si ya estaba activo, lo arrastrado no se pierde.
+    const { data: antes } = await db.from("rooms").select("*").eq("id", sala.id).maybeSingle();
+    const yaActivo = antes?.share_turns === true;
     const { error: fallo } = await db.from("rooms").update({ share_turns: cuerpo.repartirTurnos }).eq("id", sala.id).eq("status", "active");
     if (fallo) return error("No se pudo cambiar «Repartir turnos». ¿Falta aplicar la migración 0014 en Supabase?", 500);
     // Al activarlo, la cola que espera se reparte una vez; al desactivarlo se queda como está (lo arrastrado no se pierde).
-    if (cuerpo.repartirTurnos && !(await repartirCola(db, sala.id))) return error("Se activó, pero no se pudo reordenar la cola. Vuelve a intentarlo.", 500);
+    if (cuerpo.repartirTurnos && !yaActivo && !(await repartirCola(db, sala.id))) return error("Se activó, pero no se pudo reordenar la cola. Vuelve a intentarlo.", 500);
     marcarActividad(db, sala.id, yo.id);
     return Response.json({ ok: true });
   }
