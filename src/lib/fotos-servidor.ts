@@ -112,3 +112,14 @@ export async function limpiarFotosDeSalasTerminadas(db: SupabaseClient, ahora = 
     // Sin tabla: nada que limpiar.
   }
 }
+
+/** FR-043: desde cuándo pueden subir fotos los invitados en la sala, o null. Sin la migración 0013, null: no hay bloqueo. */
+export async function fotosDesdeDeSala(db: SupabaseClient, salaId: string): Promise<string | null> {
+  try {
+    const { data, error } = await db.from("rooms").select("photos_from").eq("id", salaId).maybeSingle();
+    if (error || !data) return null;
+    return typeof data.photos_from === "string" ? data.photos_from : null;
+  } catch {
+    return null;
+  }
+}

@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CAPA_VENTANA } from "@/lib/capas";
-import { motivoOrigenNoValido, nombreDescarga, nombreZip, type Foto } from "@/lib/fotos";
+import { fotosBloqueadasPara, mensajeFotosBloqueadas, motivoOrigenNoValido, nombreDescarga, nombreZip, type Foto } from "@/lib/fotos";
 import { textoQuienLaPuso } from "@/lib/nombres-ocultos";
 import { puedeBorrarFoto } from "@/lib/permisos";
 import { reducirFoto } from "@/lib/reducir-foto";
 import type { Participante } from "@/lib/tipos";
+import { useAhora } from "@/lib/useAhora";
 import { useFotos } from "@/lib/useFotos";
 
 interface Props {
@@ -16,6 +17,8 @@ interface Props {
   yo: Participante;
   /** FR-037: con «Nombres ocultos», un invitado solo ve «Tú» en las suyas. */
   verNombres: boolean;
+  /** FR-043: «Fotos a partir de» (ISO), o null si no hay bloqueo. */
+  fotosDesde: string | null;
   onSesionCaducada: () => void;
   onCerrar: () => void;
 }
@@ -36,7 +39,7 @@ const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-ES", { hour: 
  * al momento en una cuadrícula, la más nueva primero, y cualquiera descarga una o todas en un .zip.
  * Cada uno borra las suyas; anfitrión y administradores, cualquiera.
  */
-export default function FotosSeccion({ codigo, salaId, token, yo, verNombres, onSesionCaducada, onCerrar }: Props) {
+export default function FotosSeccion({ codigo, salaId, token, yo, verNombres, fotosDesde, onSesionCaducada, onCerrar }: Props) {
   const { fotos, disponible, leer } = useFotos(codigo, salaId, token, onSesionCaducada);
   const [subiendo, setSubiendo] = useState<{ hecha: number; total: number } | null>(null);
   const [zip, setZip] = useState<{ hecha: number; total: number } | null>(null);
@@ -65,7 +68,8 @@ export default function FotosSeccion({ codigo, salaId, token, yo, verNombres, on
         if (!res.ok) {
           const r = await res.json().catch(() => ({}));
           if (r.tokenInvalido) return onSesionCaducada();
-          nuevos.push(r.error ?? "No se pudo subir una foto.");
+          // FR-043: si el reloj del móvil va adelantado, el servidor manda la hora buena.
+          nuevos.push(typeof r.fotosDesde === "string" ? `${mensajeFotosBloqueadas(r.fotosDesde)}.` : (r.error ?? "No se pudo subir una foto."));
           // Sala llena o fotos aún no disponibles: no tiene sentido seguir con las demás.
           if (res.status === 409 || res.status === 503 || r.expulsado) break;
         }
@@ -115,6 +119,9 @@ export default function FotosSeccion({ codigo, salaId, token, yo, verNombres, on
   const total = fotos?.length ?? 0;
   const indice = abierta && fotos ? fotos.findIndex((f) => f.id === abierta) : -1;
   const ocupado = subiendo !== null || zip !== null;
+  // FR-043: el invitado espera a la hora; cuando llega, «Subir fotos» aparece solo (se mira cada 15 s).
+  const ahora = useAhora(15_000);
+  const bloqueadas = fotosBloqueadasPara(yo.rol, fotosDesde, ahora);
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="titulo-fotos" className={`fixed inset-0 ${CAPA_VENTANA} overflow-y-auto bg-fondo`}>
@@ -139,6 +146,11 @@ export default function FotosSeccion({ codigo, salaId, token, yo, verNombres, on
       ) : (
       <>
       <div className="flex gap-2">
+      {bloqueadas && fotosDesde ? (
+        <p role="status" className="flex min-h-12 flex-1 items-center rounded-xl border border-borde px-4 text-sm text-suave">
+          {mensajeFotosBloqueadas(fotosDesde)}.
+        </p>
+      ) : (
       <label
         className={`flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-acento px-4 text-base font-semibold text-acento-tinta ${
           ocupado ? "pointer-events-none opacity-60" : ""
@@ -162,6 +174,7 @@ export default function FotosSeccion({ codigo, salaId, token, yo, verNombres, on
           }}
         />
       </label>
+      )}
       {total > 0 && (
         <button
           type="button"

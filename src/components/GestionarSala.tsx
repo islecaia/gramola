@@ -7,6 +7,7 @@ import type { Bloque, Estilo } from "@/lib/estilos";
 import { EXPULSION_MAX, EXPULSION_MIN, EXPULSION_POR_DEFECTO, estaFuera, leerMinutosExpulsion, nombreDuracion } from "@/lib/expulsion";
 import { motivoNoCambiarRol, motivoNoExpulsar, motivoNoTraspasar, puede } from "@/lib/permisos";
 import { leerCopia } from "@/lib/exportar";
+import { mensajeFotosBloqueadas } from "@/lib/fotos";
 import { useAhora } from "@/lib/useAhora";
 import { MENSAJE_RANGO_BLOQUEO, validarDuracionMaxima, validarMinutosBloqueo } from "@/lib/reglas-cola";
 import { BLOQUEO_MIN_MAX, DURACION_MAX_POR_DEFECTO_MIN, DURACION_MAX_TOPE_MIN, NOMBRE_ROL, type AjustesSala, type ModoBloqueo, type Participante, type ParticipanteSala, type Rol } from "@/lib/tipos";
@@ -544,6 +545,8 @@ function Ajustes({
         <EscuchaIndividualAjuste codigo={codigo} token={token} activa={ajustes.escuchaIndividual} onAviso={onAviso} onError={onError} />
       )}
 
+      {puedeCambiar && <FotosAPartirDe codigo={codigo} token={token} desde={ajustes.fotosDesde} onAviso={onAviso} onError={onError} />}
+
       {puedeCambiar && <FranjaPantallaGrande codigo={codigo} token={token} mostrar={ajustes.mostrarFranja} onAviso={onAviso} onError={onError} />}
 
       <DuracionMaxima
@@ -579,6 +582,98 @@ function Ajustes({
           </button>
         ))}
     </div>
+  );
+}
+
+/** De una fecha ISO al valor de un <input type="datetime-local"> en la hora del dispositivo (AAAA-MM-DDTHH:MM). */
+function aHoraLocal(iso: string): string {
+  const f = new Date(iso);
+  const dos = (n: number) => String(n).padStart(2, "0");
+  return `${f.getFullYear()}-${dos(f.getMonth() + 1)}-${dos(f.getDate())}T${dos(f.getHours())}:${dos(f.getMinutes())}`;
+}
+
+/**
+ * FR-043: «Fotos a partir de». Hasta ese día y hora, los invitados no suben fotos (sí las ven y descargan);
+ * anfitrión y admins, siempre. Vacío = sin bloqueo.
+ */
+function FotosAPartirDe({
+  codigo,
+  token,
+  desde,
+  onAviso,
+  onError,
+}: {
+  codigo: string;
+  token: string;
+  desde: string | null;
+  onAviso: (t: string) => void;
+  onError: AlError;
+}) {
+  const [texto, setTexto] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const ahora = useAhora(30_000);
+  const pasada = desde !== null && Date.parse(desde) <= ahora;
+  const valor = texto ?? (desde ? aHoraLocal(desde) : "");
+  const cambiado = texto !== null && texto !== (desde ? aHoraLocal(desde) : "");
+
+  async function guardar(nuevo: string | null) {
+    setGuardando(true);
+    onAviso("");
+    try {
+      // El navegador lee la fecha en su hora local; al servidor llega en ISO (UTC).
+      const fotosDesde = nuevo ? new Date(nuevo).toISOString() : null;
+      const { res, datos } = await pedir(`/api/salas/${codigo}`, "PATCH", { token, fotosDesde });
+      if (!res.ok) onError(datos, "No se pudo cambiar «Fotos a partir de».");
+      else setTexto(null);
+    } catch {
+      onAviso("No hay conexión: no ha cambiado nada.");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-[20px] bg-superficie p-4">
+      <div className="min-w-0">
+        <h3 className="font-display text-base font-bold">Fotos a partir de</h3>
+        <p className="text-[13px] text-tenue">
+          {pasada
+            ? "La hora ya ha llegado: todos pueden subir fotos."
+            : desde
+            ? `${mensajeFotosBloqueadas(desde).replace("Podréis subir fotos a partir del", "Los invitados podrán subir fotos a partir del")}. Tú y los administradores, siempre.`
+            : "Sin bloqueo: todos pueden subir fotos ya."}
+        </p>
+      </div>
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="text-suave">Día y hora</span>
+        <input
+          type="datetime-local"
+          value={valor}
+          onChange={(e) => setTexto(e.target.value)}
+          className={`${claseInput} min-h-11`}
+        />
+      </label>
+      <div className="flex gap-3">
+        <button
+          type="button"
+          disabled={guardando || !cambiado || valor === ""}
+          onClick={() => guardar(valor)}
+          className="min-h-11 flex-1 rounded-xl bg-acento px-4 text-base font-semibold text-acento-tinta disabled:opacity-50"
+        >
+          {guardando ? "Guardando…" : "Guardar"}
+        </button>
+        {desde && (
+          <button
+            type="button"
+            disabled={guardando}
+            onClick={() => guardar(null)}
+            className="min-h-11 flex-1 rounded-xl border border-borde px-4 text-base font-semibold disabled:opacity-50"
+          >
+            Quitar
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 
