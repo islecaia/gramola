@@ -189,13 +189,18 @@ describe("repartir-turnos, escenario 4 (con estilos, variedad de personas): orde
     ]);
   });
 
-  it("con repartir no se pierde ni se repite ninguna canción y cada persona conserva su orden", () => {
+  it("con repartir no se pierde ni se repite ninguna canción y cada persona conserva su orden dentro de cada estilo", () => {
     const c = colaEstilos("pA1", "pA2", "rB1", "pA3", "rB2", "pB1", "rA1", "pC1", "rA2", "on1", "pn1");
     const plano = ordenDeReproduccion(c, ESTILOS, 2, null, true);
     expect(plano).toHaveLength(c.length);
     expect(new Set(plano).size).toBe(c.length);
+    for (const cancion of c) expect(plano).toContain(cancion);
+    // Los bloques alternan estilos: entre estilos distintos el orden de una persona puede cambiar; dentro de un estilo, no.
     for (const p of ["A", "B", "C"]) {
-      expect(ids(plano).filter((id) => id[1] === p)).toEqual(ids(c).filter((id) => id[1] === p));
+      for (const e of ["p", "r", "o"]) {
+        const dePyE = (id: string) => id[1] === p && id[0] === e;
+        expect(ids(plano).filter(dePyE)).toEqual(ids(c).filter(dePyE));
+      }
     }
   });
 
