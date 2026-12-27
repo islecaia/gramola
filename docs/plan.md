@@ -228,6 +228,13 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Pantalla: «Eres Ana ✎ · Invitado» en la cabecera (`MiNombre.tsx`). El nombre se sigue en directo con `useParticipantes`; la cola y «Ya han sonado» ya se releen cuando cambia `participants`. El nombre nuevo se guarda en la sesión del dispositivo.
 - Sin cambios en la base de datos. Encargo: `gdd/encargos/mi-nombre.md`.
 
+## Repartir turnos (FR-044, 27/12)
+
+- Migración `0014_repartir_turnos.sql`: columna `rooms.share_turns boolean not null default false`.
+- `reparto.ts` (puro): `ordenPorRondas` (la k-ésima canción de cada persona, por rondas) e `indiceAlAnadir` (una canción nueva va al final de su ronda). El reparto se guarda en `position`, no se calcula al leer: así lo que se arrastra se queda donde se suelta.
+- `PATCH /api/salas/[codigo]` con `{ token, repartirTurnos }`: al activarlo, `repartirCola` reordena una vez la cola que espera reutilizando sus `position`; al desactivarlo no se toca nada. `POST /cola` usa `posicionRepartida` (`posicionEntre` de sus vecinas). La importación sigue entrando al final.
+- Con el modo por estilos, `ordenarPorBloques(…, repartir)` elige las canciones de cada bloque por rondas de personas y las deja en el orden de la cola. `leerModoEstilos` lee `rooms` con `*` para que sin la columna no falle. Encargo: `gdd/encargos/repartir-turnos.md`.
+
 ## Fotos a partir de una hora (FR-043, 27/12)
 
 - Migración `0013_fotos_bloqueadas.sql`: columna `rooms.photos_from timestamptz` (null = sin bloqueo).

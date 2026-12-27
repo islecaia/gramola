@@ -4,6 +4,8 @@
  * Así lo que se ve y lo que suena no pueden dejar de coincidir.
  */
 
+import { ordenPorRondas } from "./reparto";
+
 /** El estilo de reserva: lo que se asigna si no se reconoce (FR-025b). No se puede borrar. */
 export const ESTILO_OTROS = "Otros";
 
@@ -126,12 +128,15 @@ export function turnoActual(recientes: readonly ConEstilo[], estilos: readonly E
  * Si solo quedan canciones del mismo estilo, sigue con ellas. Dentro de cada bloque, en el orden de la cola.
  * Si hay `turno`, primero se completa el bloque en curso. Las canciones sin estilo o con un estilo que ya no existe
  * cuentan como «Otros».
+ * FR-044: con `repartir`, cada bloque coge primero una canción de cada persona distinta de ese estilo (por rondas)
+ * y solo después repite persona; las elegidas siguen en el orden de la cola, así lo arrastrado dentro del bloque se queda.
  */
-export function ordenarPorBloques<T extends ConEstilo>(
+export function ordenarPorBloques<T extends ConEstilo & { anadidaPor?: string | null }>(
   cola: readonly T[],
   estilos: readonly Estilo[],
   tamanoBloque: number,
   turno: Turno | null,
+  repartir = false,
 ): Bloque<T>[] {
   if (estilos.length === 0) return cola.length ? [{ estiloId: "", canciones: [...cola] }] : [];
   const n = Math.max(1, Math.floor(tamanoBloque));
@@ -142,11 +147,12 @@ export function ordenarPorBloques<T extends ConEstilo>(
   const bloques: Bloque<T>[] = [];
   /** Saca de `pendientes` hasta `cuantas` canciones de un estilo, en orden, como un bloque. */
   const sacar = (estilo: string, cuantas: number) => {
-    const canciones: T[] = [];
-    for (let i = 0; i < pendientes.length && canciones.length < cuantas; ) {
-      if (pendientes[i].estilo === estilo) canciones.push(pendientes.splice(i, 1)[0].c);
-      else i++;
-    }
+    const delEstilo = pendientes.filter((p) => p.estilo === estilo);
+    const elegidas = new Set(
+      (repartir ? ordenPorRondas(delEstilo.map((p) => ({ p, anadidaPor: p.c.anadidaPor ?? null }))).map((x) => x.p) : delEstilo).slice(0, cuantas),
+    );
+    const canciones = pendientes.filter((p) => elegidas.has(p)).map((p) => p.c);
+    for (let i = pendientes.length - 1; i >= 0; i--) if (elegidas.has(pendientes[i])) pendientes.splice(i, 1);
     if (canciones.length) bloques.push({ estiloId: estilo, canciones });
   };
 
@@ -186,13 +192,14 @@ export function estilosQueSalenDeLaCola(
 }
 
 /** La cola en el orden en que va a sonar, como lista plana. */
-export function ordenDeReproduccion<T extends ConEstilo>(
+export function ordenDeReproduccion<T extends ConEstilo & { anadidaPor?: string | null }>(
   cola: readonly T[],
   estilos: readonly Estilo[],
   tamanoBloque: number,
   turno: Turno | null,
+  repartir = false,
 ): T[] {
-  return ordenarPorBloques(cola, estilos, tamanoBloque, turno).flatMap((b) => b.canciones);
+  return ordenarPorBloques(cola, estilos, tamanoBloque, turno, repartir).flatMap((b) => b.canciones);
 }
 
 /** Colores de los estilos (pantalla 6 del diseño), por posición en la lista de la sala. */

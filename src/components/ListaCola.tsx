@@ -65,6 +65,8 @@ interface Props {
   turno: Turno | null;
   /** Canciones por bloque (FR-027), para enseñar al momento cómo quedan los grupos al soltar. */
   tamanoBloque: number;
+  /** FR-044: «Repartir turnos» (para enseñar al momento cómo quedan los bloques al mover un grupo). */
+  repartir?: boolean;
   yo: Participante;
   /** FR-037: con «Nombres ocultos», un invitado solo ve «Tú» en las suyas. */
   verNombres: boolean;
@@ -88,7 +90,7 @@ interface Props {
  * bloque) y los grupos de estilo por su cabecera (mueve sus canciones en la cola, FR-026). También con teclado.
  */
 export default function ListaCola(props: Props) {
-  const { bloques: bloquesProps, agrupada, estilos, turno, tamanoBloque, reordenando, onColocar, onMoverGrupos } = props;
+  const { bloques: bloquesProps, agrupada, estilos, turno, tamanoBloque, repartir = false, reordenando, onColocar, onMoverGrupos } = props;
   // Lo soltado se enseña al momento, hasta que llega la cola nueva por Realtime (entonces cambia la clave).
   const clave = bloquesProps.map((b) => `${b.estiloId}:${b.canciones.map((c) => c.id).join(",")}`).join("|");
   const [optimista, setOptimista] = useState<{ base: string; bloques: Bloque<CancionCola>[] } | null>(null);
@@ -146,7 +148,7 @@ export default function ListaCola(props: Props) {
       const nuevo = arrayMove(indices, ids.indexOf(a.slice(2)), ids.indexOf(o.slice(2)));
       // Se mueven las canciones de esos grupos en la cola; se enseña al momento cómo quedará.
       const cola = colaTrasMoverGrupos(bloques, nuevo, fijoDelante);
-      setOptimista({ base: clave, bloques: ordenarPorBloques(cola, estilos, tamanoBloque, turno) });
+      setOptimista({ base: clave, bloques: ordenarPorBloques(cola, estilos, tamanoBloque, turno, repartir) });
       onMoverGrupos(cola.map((c) => c.id));
       return;
     }

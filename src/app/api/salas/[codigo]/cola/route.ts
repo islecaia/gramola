@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { DUPLICADO, abrirSalaConSesion, error, leerDuracionMaxima, marcarActividad } from "@/lib/api";
 import { detectarEstilo } from "@/lib/deteccion-estilo";
 import { avisoEstiloNoAdmitido, estiloReserva } from "@/lib/estilos";
-import { leerModoEstilos, ordenEnCola } from "@/lib/modo-estilos";
+import { leerModoEstilos, ordenEnCola, posicionRepartida } from "@/lib/modo-estilos";
 import { textoNoAnadible, motivoNoAnadible, posicionesReordenadas } from "@/lib/reglas-cola";
 import { puede } from "@/lib/permisos";
 import { ErrorYoutube, extraerIdYoutube, obtenerVideo } from "@/lib/youtube";
@@ -64,9 +64,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
     deteccion = { estilo: estiloReserva(modo.estilos), fuente: "otros" };
   }
 
+  // FR-044: con «Repartir turnos», la canción nueva entra al final de su ronda en vez de al final de la cola.
+  const posicion = modo.repartir ? await posicionRepartida(db, sala.id, yo.id) : null;
   const { data: cancion, error: fallo } = await db
     .from("queue_items")
     .insert({
+      ...(posicion !== null ? { position: posicion } : {}),
       room_id: sala.id,
       youtube_id: video.youtubeId,
       title: video.titulo.slice(0, 200),

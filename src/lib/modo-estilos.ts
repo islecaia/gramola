@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { detectarEstilo } from "./deteccion-estilo";
 import { RECIENTES_PARA_TURNO, estiloReserva, ordenDeReproduccion, turnoActual, type Estilo } from "./estilos";
+import { posicionEntre } from "./reglas-cola";
+import { indiceAlAnadir, ordenPorRondas } from "./reparto";
 
 /**
  * HU9 en el servidor: leer el modo por estilos de una sala y decidir qué canción suena después (FR-028).
@@ -12,6 +14,8 @@ export interface ModoEstilos {
   activo: boolean;
   tamanoBloque: number;
   estilos: Estilo[];
+  /** FR-044: «Repartir turnos» (sin la migración 0014, false). */
+  repartir: boolean;
 }
 
 export async function leerEstilos(db: SupabaseClient, salaId: string): Promise<Estilo[]> {
@@ -21,10 +25,11 @@ export async function leerEstilos(db: SupabaseClient, salaId: string): Promise<E
 
 export async function leerModoEstilos(db: SupabaseClient, salaId: string): Promise<ModoEstilos> {
   const [{ data: sala }, estilos] = await Promise.all([
-    db.from("rooms").select("style_mode, block_size").eq("id", salaId).maybeSingle(),
+    // «*»: sin la columna share_turns (migración 0014) la consulta no falla y el modo por estilos sigue igual.
+    db.from("rooms").select("*").eq("id", salaId).maybeSingle(),
     leerEstilos(db, salaId),
   ]);
-  return { activo: Boolean(sala?.style_mode), tamanoBloque: sala?.block_size ?? 5, estilos };
+  return { activo: Boolean(sala?.style_mode), tamanoBloque: sala?.block_size ?? 5, estilos, repartir: sala?.share_turns === true };
 }
 
 /**
@@ -39,7 +44,7 @@ export async function primeraEnCola(db: SupabaseClient, salaId: string): Promise
 export async function ordenEnCola(db: SupabaseClient, salaId: string): Promise<string[]> {
   const [modo, { data: cola }] = await Promise.all([
     leerModoEstilos(db, salaId),
-    db.from("queue_items").select("id, style_id").eq("room_id", salaId).eq("status", "queued").order("position"),
+    db.from("queue_items").select("id, style_id, added_by").eq("room_id", salaId).eq("status", "queued").order("position"),
   ]);
   if (!cola?.length) return [];
   if (!modo.activo || modo.estilos.length === 0) return cola.map((f) => f.id as string);
@@ -60,10 +65,11 @@ export async function ordenEnCola(db: SupabaseClient, salaId: string): Promise<s
   const recientes = [...(sonando ?? []), ...(terminadas ?? [])].map((f) => ({ estiloId: f.style_id as string | null }));
   const turno = turnoActual(recientes, modo.estilos, modo.tamanoBloque);
   const orden = ordenDeReproduccion(
-    cola.map((f) => ({ id: f.id as string, estiloId: f.style_id as string | null })),
+    cola.map((f) => ({ id: f.id as string, estiloId: f.style_id as string | null, anadidaPor: f.added_by as string | null })),
     modo.estilos,
     modo.tamanoBloque,
     turno,
+    modo.repartir,
   );
   return orden.map((c) => c.id);
 }
@@ -92,4 +98,28 @@ export async function clasificarColaSinEstilo(db: SupabaseClient, salaId: string
         : reserva;
     await db.from("queue_items").update({ style_id: (estilo ?? reserva).id }).eq("id", f.id).is("style_id", null);
   }
+}
+
+/**
+ * FR-044: al activar «Repartir turnos», la cola que espera se reordena una vez por rondas. Reutiliza sus position,
+ * de menor a mayor, como al arrastrar. La que suena no se toca.
+ */
+export async function repartirCola(db: SupabaseClient, salaId: string): Promise<boolean> {
+  const { data, error } = await db.from("queue_items").select("id, position, added_by").eq("room_id", salaId).eq("status", "queued").order("position");
+  if (error) return false;
+  const cola = (data ?? []).map((f) => ({ id: f.id as string, position: f.position as number, anadidaPor: f.added_by as string | null }));
+  const posiciones = cola.map((c) => c.position);
+  const nuevas = ordenPorRondas(cola).map((c, i) => ({ id: c.id, position: posiciones[i], antes: c.position }));
+  const cambios = nuevas.filter((c) => c.position !== c.antes);
+  const resultados = await Promise.all(cambios.map((c) => db.from("queue_items").update({ position: c.position }).eq("id", c.id).eq("status", "queued")));
+  return resultados.every((r) => !r.error);
+}
+
+/** FR-044: la position de una canción nueva de «participanteId» con el reparto activo: al final de su ronda. null = al final de la cola. */
+export async function posicionRepartida(db: SupabaseClient, salaId: string, participanteId: string): Promise<number | null> {
+  const { data, error } = await db.from("queue_items").select("position, added_by").eq("room_id", salaId).eq("status", "queued").order("position");
+  if (error || !data?.length) return null;
+  const i = indiceAlAnadir(data.map((f) => ({ anadidaPor: f.added_by as string | null })), participanteId);
+  if (i >= data.length) return null;
+  return posicionEntre(i > 0 ? (data[i - 1].position as number) : null, data[i].position as number);
 }

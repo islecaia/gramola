@@ -337,7 +337,9 @@ function VistaSala({
   const tamanoBloque = ajustes?.tamanoBloque ?? BLOQUE_POR_DEFECTO;
   const modoEstilos = Boolean(ajustes?.modoEstilos && estilos?.length);
   const turno = modoEstilos ? turnoActual([...(sonando ? [sonando] : []), ...historial], estilos!, tamanoBloque) : null;
-  const bloques = modoEstilos ? ordenarPorBloques(enCola, estilos!, tamanoBloque, turno) : null;
+  // FR-044: con «Repartir turnos», cada bloque coge primero una canción de cada persona.
+  const repartir = ajustes?.repartirTurnos ?? false;
+  const bloques = modoEstilos ? ordenarPorBloques(enCola, estilos!, tamanoBloque, turno, repartir) : null;
   const colaOrdenada = bloques ? bloques.flatMap((b) => b.canciones) : enCola;
 
   // FR-040: con la escucha individual, cada uno recorre la lista en su dispositivo y la sala no suena.
@@ -657,6 +659,7 @@ function VistaSala({
                 estilos={estilos ?? []}
                 turno={turno}
                 tamanoBloque={tamanoBloque}
+                repartir={repartir}
                 yo={yo}
                 verNombres={verNombres}
                 puedeQuitarTodas={puedeQuitarTodas}

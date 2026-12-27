@@ -539,6 +539,8 @@ function Ajustes({
         <BloquearEntrada codigo={codigo} token={token} bloqueada={ajustes.entradaBloqueada} onAviso={onAviso} onError={onError} />
       )}
 
+      {puedeCambiar && <RepartirTurnos codigo={codigo} token={token} activo={ajustes.repartirTurnos} onAviso={onAviso} onError={onError} />}
+
       {puedeCambiar && <NombresOcultos codigo={codigo} token={token} ocultos={ajustes.nombresOcultos} onAviso={onAviso} onError={onError} />}
 
       {puedeCambiar && (
@@ -673,6 +675,63 @@ function FotosAPartirDe({
           </button>
         )}
       </div>
+    </section>
+  );
+}
+
+/**
+ * FR-044: «Repartir turnos». Al activarlo, la cola se reparte por rondas entre quienes añadieron canciones; las nuevas
+ * entran en su ronda. Lo que se arrastra se queda donde se suelta, y al desactivarlo la cola se queda como está.
+ */
+function RepartirTurnos({
+  codigo,
+  token,
+  activo,
+  onAviso,
+  onError,
+}: {
+  codigo: string;
+  token: string;
+  activo: boolean;
+  onAviso: (t: string) => void;
+  onError: AlError;
+}) {
+  const [guardando, setGuardando] = useState(false);
+
+  async function cambiar() {
+    setGuardando(true);
+    onAviso("");
+    try {
+      const { res, datos } = await pedir(`/api/salas/${codigo}`, "PATCH", { token, repartirTurnos: !activo });
+      if (!res.ok) onError(datos, "No se pudo cambiar «Repartir turnos».");
+    } catch {
+      onAviso("No hay conexión: no ha cambiado nada.");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <section className="flex items-center justify-between gap-4 rounded-[20px] bg-superficie p-4">
+      <div className="min-w-0">
+        <h3 className="font-display text-base font-bold">Repartir turnos</h3>
+        <p className="text-[13px] text-tenue">
+          {activo
+            ? "Suena una canción de cada persona por ronda. Lo que arrastres se queda donde lo sueltes."
+            : "Las canciones suenan en el orden de la cola."}
+        </p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={activo}
+        aria-label="Repartir turnos"
+        disabled={guardando}
+        onClick={cambiar}
+        className={`relative h-11 w-[66px] shrink-0 rounded-full p-1.5 transition-colors disabled:opacity-60 ${activo ? "bg-acento" : "bg-borde"}`}
+      >
+        <span className={`block size-8 rounded-full bg-white transition-transform ${activo ? "translate-x-[22px]" : ""}`} />
+      </button>
     </section>
   );
 }

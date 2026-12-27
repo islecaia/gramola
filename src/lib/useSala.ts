@@ -35,6 +35,8 @@ export function useAjustesSala(salaId: string) {
       escuchaIndividual: data.solo_listening === true,
       // Sin la migración 0013, la columna no existe: nadie tiene bloqueo de fotos.
       fotosDesde: typeof data.photos_from === "string" ? data.photos_from : null,
+      // Sin la migración 0014, la columna no existe: el reparto está desactivado.
+      repartirTurnos: data.share_turns === true,
       duracionMaximaMin: data.max_duration_min === undefined ? DURACION_MAX_POR_DEFECTO_MIN : data.max_duration_min,
     });
   }, [salaId]);
