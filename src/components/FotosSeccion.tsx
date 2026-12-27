@@ -68,7 +68,8 @@ export default function FotosSeccion({ codigo, salaId, token, yo, verNombres, fo
         if (!res.ok) {
           const r = await res.json().catch(() => ({}));
           if (r.tokenInvalido) return onSesionCaducada();
-          nuevos.push(r.error ?? "No se pudo subir una foto.");
+          // FR-043: si el reloj del móvil va adelantado, el servidor manda la hora buena.
+          nuevos.push(typeof r.fotosDesde === "string" ? `${mensajeFotosBloqueadas(r.fotosDesde)}.` : (r.error ?? "No se pudo subir una foto."));
           // Sala llena o fotos aún no disponibles: no tiene sentido seguir con las demás.
           if (res.status === 409 || res.status === 503 || r.expulsado) break;
         }
