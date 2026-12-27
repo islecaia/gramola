@@ -23,6 +23,7 @@ const TABLA: Record<Accion, Record<Rol, boolean>> = {
   bloquearEntrada: { host: true, admin: true, guest: false },
   // Encargo fotos (FR-041), escenario 4: anfitrión y admins borran cualquier foto; un invitado, solo las suyas.
   borrarCualquierFoto: { host: true, admin: true, guest: false },
+  subirFotosSiempre: { host: true, admin: true, guest: false },
   // Encargo traspasar-anfitrion (FR-042), escenario 2: solo el anfitrión pasa el anfitrión.
   traspasarAnfitrion: { host: true, admin: false, guest: false },
 };
