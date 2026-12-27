@@ -33,6 +33,8 @@ export function useAjustesSala(salaId: string) {
       entradaBloqueada: data.entry_locked === true,
       // Sin la migración 0010, la columna no existe: la escucha individual está desactivada.
       escuchaIndividual: data.solo_listening === true,
+      // Sin la migración 0013, la columna no existe: nadie tiene bloqueo de fotos.
+      fotosDesde: typeof data.photos_from === "string" ? data.photos_from : null,
       duracionMaximaMin: data.max_duration_min === undefined ? DURACION_MAX_POR_DEFECTO_MIN : data.max_duration_min,
     });
   }, [salaId]);

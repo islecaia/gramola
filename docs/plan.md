@@ -228,6 +228,13 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Pantalla: «Eres Ana ✎ · Invitado» en la cabecera (`MiNombre.tsx`). El nombre se sigue en directo con `useParticipantes`; la cola y «Ya han sonado» ya se releen cuando cambia `participants`. El nombre nuevo se guarda en la sesión del dispositivo.
 - Sin cambios en la base de datos. Encargo: `gdd/encargos/mi-nombre.md`.
 
+## Fotos a partir de una hora (FR-043, 27/12)
+
+- Migración `0013_fotos_bloqueadas.sql`: columna `rooms.photos_from timestamptz` (null = sin bloqueo).
+- `fotos.ts`: `fotosBloqueadasPara`, `validarFotosDesde` y `mensajeFotosBloqueadas` (puras, las usan el navegador y el servidor). `permisos.ts`: acción `subirFotosSiempre` (`host` y `admin`).
+- `PATCH /api/salas/[codigo]` con `{ token, fotosDesde: string | null }` (`cambiarAjustes`). `POST …/fotos` lee `photos_from` (`fotosDesdeDeSala`) y responde 409 a un invitado antes de la hora. Sin la columna, nadie tiene bloqueo.
+- Interfaz: «Fotos a partir de» en Ajustes (`<input type="datetime-local">`, en la hora del dispositivo; llega en ISO). En «Fotos», el invitado ve el aviso en lugar de «Subir fotos»; se mira cada 15 s (`useAhora`), así que el botón aparece solo al llegar la hora. Encargo: `gdd/encargos/fotos-bloqueadas.md`.
+
 ## Pasar el anfitrión (FR-042, 26/12)
 
 - Migración `0012_traspasar_anfitrion.sql`: función `traspasar_anfitrion(p_sala, p_antiguo, p_nuevo)` (plpgsql, `security definer`, solo `service_role`). En una transacción pasa al antiguo de `host` a `admin` y al nuevo a `host` si es de la sala y no está expulsado; si no, `raise exception` y se deshace todo. El índice `participants_one_host_idx` no se puede diferir (es parcial), por eso el orden: primero quitar, después poner.

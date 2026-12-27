@@ -1,7 +1,7 @@
 import { EXPULSADO, SIN_SESION, abrirSala, aParticipante, error, marcarActividad, participanteDelToken } from "@/lib/api";
 import { expulsionVigente } from "@/lib/expulsion";
-import { MAX_BYTES_FOTO, MAX_FOTOS_SALA, motivoSubidaNoValida, rutasFoto } from "@/lib/fotos";
-import { BUCKET_FOTOS, contarFotos } from "@/lib/fotos-servidor";
+import { MAX_BYTES_FOTO, MAX_FOTOS_SALA, fotosBloqueadasPara, motivoSubidaNoValida, rutasFoto } from "@/lib/fotos";
+import { BUCKET_FOTOS, contarFotos, fotosDesdeDeSala } from "@/lib/fotos-servidor";
 
 const NO_DISPONIBLE = () => error("Las fotos aún no están disponibles en esta sala. ¿Falta aplicar la migración 0011 en Supabase?", 503);
 
@@ -26,6 +26,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
   const expulsion = expulsionVigente(fila, Date.now());
   if (expulsion) return EXPULSADO(expulsion.hasta);
   const yo = aParticipante(fila);
+
+  // FR-043: antes de «Fotos a partir de», los invitados aún no suben fotos (anfitrión y admins, siempre).
+  const fotosDesde = await fotosDesdeDeSala(db, sala.id);
+  if (fotosBloqueadasPara(yo.rol, fotosDesde, Date.now()))
+    return error("Todavía no se pueden subir fotos en esta sala.", 409, { fotosDesde });
 
   const archivoFoto = formulario.get("foto");
   const archivoMiniatura = formulario.get("miniatura");

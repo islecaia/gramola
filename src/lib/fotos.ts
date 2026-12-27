@@ -3,6 +3,9 @@
  * y el servidor (antes de guardar). Así los dos lados no pueden dejar de coincidir.
  */
 
+import { puede } from "./permisos";
+import type { Rol } from "./tipos";
+
 /** Lado mayor de la foto guardada, en píxeles. */
 export const MAX_LADO_FOTO = 2000;
 /** Lado mayor de la miniatura de la cuadrícula. */
@@ -59,6 +62,33 @@ export function nombreDescarga(codigo: string, n: number): string {
 /** Nombre del .zip con todas las fotos de la sala. */
 export function nombreZip(codigo: string): string {
   return `gramola-${codigo}-fotos.zip`;
+}
+
+/**
+ * FR-043: si las fotos están bloqueadas para este rol. Solo los invitados esperan: anfitrión y admins suben siempre.
+ * Sin fecha (null, vacía o no válida) no hay bloqueo.
+ */
+export function fotosBloqueadasPara(rol: Rol, desde: string | null, ahora: number): boolean {
+  if (puede(rol, "subirFotosSiempre") || !desde) return false;
+  const hora = Date.parse(desde);
+  return Number.isFinite(hora) && ahora < hora;
+}
+
+/** FR-043: la fecha de «Fotos a partir de» que llega a la API: null para quitarla, ISO si vale, undefined si no. */
+export function validarFotosDesde(valor: unknown): string | null | undefined {
+  if (valor === null || valor === "") return null;
+  if (typeof valor !== "string") return undefined;
+  const hora = Date.parse(valor);
+  return Number.isFinite(hora) ? new Date(hora).toISOString() : undefined;
+}
+
+/** FR-043: «Podréis subir fotos a partir del viernes 1 de enero a las 22:00», en la hora del dispositivo (o la zona indicada). */
+export function mensajeFotosBloqueadas(desde: string, zonaHoraria?: string): string {
+  const fecha = new Date(desde);
+  const dia = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: zonaHoraria }).formatToParts(fecha);
+  const parte = (t: string) => dia.find((p) => p.type === t)?.value ?? "";
+  const hora = new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zonaHoraria }).format(fecha);
+  return `Podréis subir fotos a partir del ${parte("weekday")} ${parte("day")} de ${parte("month")} a las ${hora}`;
 }
 
 /** Una foto tal y como la ve la sala (lo que devuelve POST /api/salas/[codigo]/fotos/lista). */

@@ -699,6 +699,7 @@ function VistaSala({
           token={token}
           yo={yo}
           verNombres={verNombres}
+          fotosDesde={ajustes?.fotosDesde ?? null}
           onSesionCaducada={onSesionCaducada}
           onCerrar={() => setViendoFotos(false)}
         />

@@ -127,6 +127,8 @@ export interface AjustesSala {
   entradaBloqueada: boolean;
   /** FR-040: «Escucha individual» activa (cada uno escucha la lista en su dispositivo; la sala se para). */
   escuchaIndividual: boolean;
+  /** FR-043: desde cuándo pueden subir fotos los invitados (ISO), o null si no hay bloqueo. */
+  fotosDesde: string | null;
 }
 
 /** Participante de la lista de «Gestionar sala» (FR-019). */
