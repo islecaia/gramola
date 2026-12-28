@@ -145,11 +145,20 @@ export async function DELETE(request: Request, ctx: RouteContext<"/api/salas/[co
     const vaciadoEl = new Date().toISOString();
     const { error: fallo } = await db.from("rooms").update({ history_cleared_at: vaciadoEl }).eq("id", sala.id);
     if (fallo) return error("No se pudo vaciar «Ya han sonado». ¿Falta la migración 0015?", 500);
+    marcarActividad(db, sala.id, yo.id);
     return Response.json({ vaciadoEl });
   }
 
   let consulta = db.from("queue_items").update({ status: "removed" }).eq("room_id", sala.id).eq("status", "queued");
-  if (peticion.estiloId !== null) consulta = consulta.eq("style_id", peticion.estiloId);
+  if (peticion.estiloId !== null) {
+    const { estilos } = await leerModoEstilos(db, sala.id);
+    if (!estilos.some((e) => e.id === peticion.estiloId)) return error("Ese estilo ya no existe en la sala.", 400);
+    // El bloque de reserva («Otros») también enseña las que aún no tienen estilo: se quitan con él.
+    consulta =
+      estiloReserva(estilos)?.id === peticion.estiloId
+        ? consulta.or(`style_id.eq.${peticion.estiloId},style_id.is.null`)
+        : consulta.eq("style_id", peticion.estiloId);
+  }
   const { data, error: fallo } = await consulta.select("id");
   if (fallo) return error("No se pudo vaciar la cola. Vuelve a intentarlo.", 500);
   marcarActividad(db, sala.id, yo.id);

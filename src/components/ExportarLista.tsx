@@ -36,7 +36,8 @@ function descargar(contenido: string, nombre: string, tipo: string) {
 
 /**
  * HU14 / FR-035: «Exportar» la lista de la sala, para cualquiera de la sala. En Excel (.csv) o como copia (.json)
- * para importarla en otra sala. Las que ya sonaron se leen todas (la lista «Ya sonaron» solo enseña las últimas).
+ * para importarla en otra sala. Las que ya sonaron se leen todas (la lista «Ya sonaron» solo enseña las últimas), salvo las de antes de vaciar
+ * «Ya sonaron» (FR-048).
  */
 export default function ExportarLista({ sala, sonando, cola, estilos, verNombres, historialVaciadoEl = null }: Props) {
   const [abierto, setAbierto] = useState(false);
