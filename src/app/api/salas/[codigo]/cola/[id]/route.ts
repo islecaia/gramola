@@ -84,7 +84,9 @@ async function colocar(db: SupabaseClient, sala: SalaPublica, yo: Participante, 
 
   const nueva = posicionEntre(despues, antes);
   if (nueva === null) return Response.json({ ok: true });
-  await db.from("queue_items").update({ position: nueva }).eq("id", id).eq("status", "queued");
+  // FR-049: queda marcada como movida a mano, y «Mezclar» la deja en su puesto. Sin la migración 0016, se coloca sin marca.
+  const { error: fallo } = await db.from("queue_items").update({ position: nueva, moved_by_hand: true }).eq("id", id).eq("status", "queued");
+  if (fallo) await db.from("queue_items").update({ position: nueva }).eq("id", id).eq("status", "queued");
   marcarActividad(db, sala.id, yo.id);
   return Response.json({ ok: true });
 }

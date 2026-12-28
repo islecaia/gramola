@@ -228,6 +228,12 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Pantalla: «Eres Ana ✎ · Invitado» en la cabecera (`MiNombre.tsx`). El nombre se sigue en directo con `useParticipantes`; la cola y «Ya han sonado» ya se releen cuando cambia `participants`. El nombre nuevo se guarda en la sesión del dispositivo.
 - Sin cambios en la base de datos. Encargo: `gdd/encargos/mi-nombre.md`.
 
+## Mezclar la cola (FR-049, 28/12)
+
+- `mezclar.ts` (puro): `mezclarCola` (las movidas a mano conservan su índice; las demás se barajan en los huecos libres, por estilo si hay modo por estilos) y `textoConfirmarMezcla`.
+- `POST /api/salas/[codigo]/cola/mezclar` (acción `mezclarCola`): lee las `queued` con `select("*")`, mezcla, reparte las mismas `position` (`posicionesReordenadas`) y apaga `share_turns`.
+- `queue_items.moved_by_hand` (migración 0016): la pone a true colocar una canción arrastrándola (PATCH `/cola/[id]`); sin la columna, se coloca sin marca. Mover un grupo no marca. Botón: `BotonMezclar`. Encargo: `gdd/encargos/mezclar.md`.
+
 ## Vaciar y borrar (FR-048, 28/12)
 
 - `vaciar.ts` (puro): `validarVaciado`, `textoConfirmarVaciado` e `historialVisible`.

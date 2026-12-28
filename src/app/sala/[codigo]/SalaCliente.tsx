@@ -16,6 +16,7 @@ import YaSonaron from "@/components/YaSonaron";
 import { BLOQUE_POR_DEFECTO, ordenarPorBloques, turnoActual } from "@/lib/estilos";
 import { puede } from "@/lib/permisos";
 import BotonAleatorias from "@/components/BotonAleatorias";
+import BotonMezclar from "@/components/BotonMezclar";
 import BotonVaciar from "@/components/BotonVaciar";
 import { historialVisible } from "@/lib/vaciar";
 import { borrarExpulsion, borrarSesion, guardarExpulsion, guardarSesion, leerAliasRecordado, leerExpulsion, leerSesion } from "@/lib/sesion";
@@ -613,13 +614,22 @@ function VistaSala({
 
           <section className="flex flex-col gap-2">
             <div className="flex items-start justify-between gap-3">
-              <h2 className="pt-2 font-display text-lg font-bold">A continuación</h2>
-              <div className="flex items-start gap-1">
+              <h2 className="shrink-0 pt-2 font-display text-lg font-bold">A continuación</h2>
+              <div className="flex flex-wrap items-start justify-end gap-1">
                 {enCola.length > 0 && (
                   <span className="pt-3 text-[13px] text-tenue">
                     {enCola.length} {enCola.length === 1 ? "canción" : "canciones"}
                     {totalS > 0 && ` · ${formatoMinutos(totalS)}`}
                   </span>
+                )}
+                {puede(yo.rol, "mezclarCola") && enCola.length >= 2 && (
+                  <BotonMezclar
+                    codigo={sala.codigo}
+                    token={token}
+                    n={enCola.length}
+                    repartirActivo={repartir}
+                    onSesionCaducada={onSesionCaducada}
+                  />
                 )}
                 {puedeVaciar && enCola.length > 0 && (
                   <BotonVaciar
