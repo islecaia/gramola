@@ -108,8 +108,9 @@ export default function GestionarSala({ codigo, token, yo, participantes, ajuste
 
         {actual === "personas" ? (
           <>
-            <ListaParticipantes codigo={codigo} token={token} yo={yo} participantes={participantes} onAviso={setAviso} onError={tratarError} />
+            {/* Primero las opciones de entrada y nombres, después las personas (lo pidió Ismael el 28/12). */}
             <Ajustes parte="personas" codigo={codigo} token={token} yo={yo} ajustes={ajustes} onAviso={setAviso} onError={tratarError} />
+            <ListaParticipantes codigo={codigo} token={token} yo={yo} participantes={participantes} onAviso={setAviso} onError={tratarError} />
           </>
         ) : actual === "sala" ? (
           <Ajustes parte="sala" codigo={codigo} token={token} yo={yo} ajustes={ajustes} onAviso={setAviso} onError={tratarError} />
