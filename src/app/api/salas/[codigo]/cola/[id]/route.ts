@@ -86,7 +86,10 @@ async function colocar(db: SupabaseClient, sala: SalaPublica, yo: Participante, 
   if (nueva === null) return Response.json({ ok: true });
   // FR-049: queda marcada como movida a mano, y «Mezclar» la deja en su puesto. Sin la migración 0016, se coloca sin marca.
   const { error: fallo } = await db.from("queue_items").update({ position: nueva, moved_by_hand: true }).eq("id", id).eq("status", "queued");
-  if (fallo) await db.from("queue_items").update({ position: nueva }).eq("id", id).eq("status", "queued");
+  // 42703 (Postgres) o PGRST204 (PostgREST): la columna no existe todavía.
+  if (fallo && (fallo.code === "42703" || fallo.code === "PGRST204"))
+    await db.from("queue_items").update({ position: nueva }).eq("id", id).eq("status", "queued");
+  else if (fallo) return error("No se pudo mover la canción. Vuelve a intentarlo.", 500);
   marcarActividad(db, sala.id, yo.id);
   return Response.json({ ok: true });
 }

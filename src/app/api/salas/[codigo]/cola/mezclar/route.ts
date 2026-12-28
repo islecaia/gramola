@@ -33,10 +33,14 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
   const nuevas = posicionesReordenadas(mezclada.map((c) => c.id), cola)!;
   const cambian = cola.filter((c) => nuevas.get(c.id) !== c.position);
   // Una a una, solo si sigue en la cola: si alguien la quitó o empezó a sonar mientras tanto, no se toca.
-  await Promise.all(
+  const resultados = await Promise.all(
     cambian.map((c) => db.from("queue_items").update({ position: nuevas.get(c.id)! }).eq("id", c.id).eq("status", "queued")),
   );
-  if (modo.repartir) await db.from("rooms").update({ share_turns: false }).eq("id", sala.id);
+  if (resultados.some((r) => r.error)) return error("La cola se ha mezclado solo a medias. Vuelve a pulsar «Mezclar».", 500);
+  if (modo.repartir) {
+    const { error: fallo } = await db.from("rooms").update({ share_turns: false }).eq("id", sala.id);
+    if (fallo) return error("Se ha mezclado, pero no se pudo desactivar «Repartir turnos». Desactívalo en Gestionar sala.", 500);
+  }
   marcarActividad(db, sala.id, yo.id);
   return Response.json({ mezcladas: cola.length });
 }
