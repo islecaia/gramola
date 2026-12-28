@@ -228,6 +228,11 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Pantalla: «Eres Ana ✎ · Invitado» en la cabecera (`MiNombre.tsx`). El nombre se sigue en directo con `useParticipantes`; la cola y «Ya han sonado» ya se releen cuando cambia `participants`. El nombre nuevo se guarda en la sesión del dispositivo.
 - Sin cambios en la base de datos. Encargo: `gdd/encargos/mi-nombre.md`.
 
+## Ordenar «Gestionar sala» (FR-046, 28/12)
+
+- `pestanas-gestion.ts` (puro): `pestanasVisibles` (invitados sin «Sala») y `pestanaInicial` (la guardada en `localStorage` con `CLAVE_PESTANA`, si sigue siendo visible; si no, Personas).
+- `GestionarSala.tsx`: el componente `Ajustes` recibe `parte` y enseña lo de cada pestaña; `ModoEstilos` va al final de Lista. Ningún ajuste cambia. Encargo: `gdd/encargos/ordenar-gestion.md`.
+
 ## Borrar todas las fotos (FR-045, 28/12)
 
 - `DELETE /api/salas/[codigo]/fotos` con `{ token }`: solo la acción `borrarTodasLasFotos` (`host`). Reutiliza `borrarFotosDeSala` y comprueba con `contarFotos` que no queda ninguna. Sin migración.

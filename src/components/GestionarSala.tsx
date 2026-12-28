@@ -8,6 +8,7 @@ import { EXPULSION_MAX, EXPULSION_MIN, EXPULSION_POR_DEFECTO, estaFuera, leerMin
 import { motivoNoCambiarRol, motivoNoExpulsar, motivoNoTraspasar, puede } from "@/lib/permisos";
 import { leerCopia } from "@/lib/exportar";
 import { mensajeFotosBloqueadas } from "@/lib/fotos";
+import { CLAVE_PESTANA, NOMBRE_PESTANA, pestanaInicial, pestanasVisibles, type PestanaGestion } from "@/lib/pestanas-gestion";
 import { useAhora } from "@/lib/useAhora";
 import { MENSAJE_RANGO_BLOQUEO, validarDuracionMaxima, validarMinutosBloqueo } from "@/lib/reglas-cola";
 import { BLOQUEO_MIN_MAX, DURACION_MAX_POR_DEFECTO_MIN, DURACION_MAX_TOPE_MIN, NOMBRE_ROL, type AjustesSala, type ModoBloqueo, type Participante, type ParticipanteSala, type Rol } from "@/lib/tipos";
@@ -39,15 +40,32 @@ async function pedir(url: string, metodo: string, cuerpo: Record<string, unknown
  * solo anfitrión y admins cambian roles y ajustes, y solo el anfitrión quita admins y cierra la sala.
  * Los permisos se comprueban también en el servidor.
  */
-const PESTANAS = { participantes: "Personas", ajustes: "Ajustes", estilos: "Estilos" } as const;
-type Pestana = keyof typeof PESTANAS;
 
 export default function GestionarSala({ codigo, token, yo, participantes, ajustes, estilos, enCola, bloques, onSesionCaducada }: Props) {
-  const [pestana, setPestana] = useState<Pestana>("participantes");
+  const puedeGestionar = puede(yo.rol, "cambiarAjustes");
+  // Se abre en la última pestaña usada en este dispositivo (sin localStorage, en Personas).
+  const [pestana, setPestana] = useState<PestanaGestion>(() => {
+    try {
+      return pestanaInicial(localStorage.getItem(CLAVE_PESTANA), puedeGestionar);
+    } catch {
+      return "personas";
+    }
+  });
+  const visibles = pestanasVisibles(puedeGestionar);
+  const actual = visibles.includes(pestana) ? pestana : "personas";
   const ahora = useAhora(30_000);
   const enLaSala = participantes?.filter((p) => !estaFuera(p, ahora)) ?? null;
   const [aviso, setAviso] = useState("");
-  const puedeGestionar = puede(yo.rol, "cambiarAjustes");
+
+  function elegir(p: PestanaGestion) {
+    setPestana(p);
+    setAviso("");
+    try {
+      localStorage.setItem(CLAVE_PESTANA, p);
+    } catch {
+      // Modo privado: no se recuerda, sin más.
+    }
+  }
 
   function tratarError(datos: { error?: string; tokenInvalido?: boolean }, porDefecto: string) {
     if (datos.tokenInvalido) onSesionCaducada();
@@ -67,20 +85,17 @@ export default function GestionarSala({ codigo, token, yo, participantes, ajuste
       </summary>
 
       <div className="flex flex-col gap-4 px-5 pb-5">
-        <div role="tablist" className="grid grid-cols-3 gap-1 rounded-[14px] bg-superficie p-1">
-          {(Object.keys(PESTANAS) as Pestana[]).map((p) => (
+        <div role="tablist" className={`grid ${visibles.length === 3 ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-[14px] bg-superficie p-1`}>
+          {visibles.map((p) => (
             <button
               key={p}
               type="button"
               role="tab"
-              aria-selected={pestana === p}
-              onClick={() => {
-                setPestana(p);
-                setAviso("");
-              }}
-              className={`min-h-11 rounded-[10px] text-base font-semibold ${pestana === p ? "bg-borde text-texto" : "text-suave"}`}
+              aria-selected={actual === p}
+              onClick={() => elegir(p)}
+              className={`min-h-11 rounded-[10px] text-base font-semibold ${actual === p ? "bg-borde text-texto" : "text-suave"}`}
             >
-              {PESTANAS[p]}
+              {NOMBRE_PESTANA[p]}
             </button>
           ))}
         </div>
@@ -91,12 +106,18 @@ export default function GestionarSala({ codigo, token, yo, participantes, ajuste
           </p>
         )}
 
-        {pestana === "participantes" ? (
-          <ListaParticipantes codigo={codigo} token={token} yo={yo} participantes={participantes} onAviso={setAviso} onError={tratarError} />
-        ) : pestana === "ajustes" ? (
-          <Ajustes codigo={codigo} token={token} yo={yo} ajustes={ajustes} onAviso={setAviso} onError={tratarError} />
+        {actual === "personas" ? (
+          <>
+            {/* Primero las opciones de entrada y nombres, después las personas (lo pidió Ismael el 28/12). */}
+            <Ajustes parte="personas" codigo={codigo} token={token} yo={yo} ajustes={ajustes} onAviso={setAviso} onError={tratarError} />
+            <ListaParticipantes codigo={codigo} token={token} yo={yo} participantes={participantes} onAviso={setAviso} onError={tratarError} />
+          </>
+        ) : actual === "sala" ? (
+          <Ajustes parte="sala" codigo={codigo} token={token} yo={yo} ajustes={ajustes} onAviso={setAviso} onError={tratarError} />
         ) : (
-          <ModoEstilos
+          <>
+            <Ajustes parte="lista" codigo={codigo} token={token} yo={yo} ajustes={ajustes} onAviso={setAviso} onError={tratarError} />
+            <ModoEstilos
             codigo={codigo}
             token={token}
             yo={yo}
@@ -107,6 +128,7 @@ export default function GestionarSala({ codigo, token, yo, participantes, ajuste
             onAviso={setAviso}
             onError={tratarError}
           />
+          </>
         )}
       </div>
     </details>
@@ -379,6 +401,7 @@ function ListaParticipantes({
 }
 
 function Ajustes({
+  parte,
   codigo,
   token,
   yo,
@@ -386,6 +409,8 @@ function Ajustes({
   onAviso,
   onError,
 }: {
+  /** Qué parte de los ajustes enseñar: la de cada pestaña. */
+  parte: PestanaGestion;
   codigo: string;
   token: string;
   yo: Participante;
@@ -401,7 +426,8 @@ function Ajustes({
   const [confirmarCierre, setConfirmarCierre] = useState(false);
   const puedeCambiar = puede(yo.rol, "cambiarAjustes");
 
-  if (!ajustes) return <p className="text-sm text-tenue">Cargando ajustes…</p>;
+  // Solo una vez (en Lista, que es donde están las reglas que todos ven); en las demás pestañas no hace falta avisar.
+  if (!ajustes) return parte === "lista" ? <p className="text-sm text-tenue">Cargando ajustes…</p> : null;
 
   const modo = borrador?.modo ?? ajustes.modoBloqueo;
   const minutosTexto = borrador?.minutos ?? String(ajustes.minutosBloqueo);
@@ -456,8 +482,58 @@ function Ajustes({
         ? "Sin bloqueo: una canción puede volver a pedirse en cuanto termine."
         : "Una canción que ya ha sonado no se puede volver a pedir hasta que pase este tiempo.";
 
+  // Pestaña «Personas»: quién entra y qué se ve de cada uno.
+  if (parte === "personas")
+    return (
+      <>
+        {puede(yo.rol, "bloquearEntrada") && (
+          <BloquearEntrada codigo={codigo} token={token} bloqueada={ajustes.entradaBloqueada} onAviso={onAviso} onError={onError} />
+        )}
+        {puedeCambiar && <NombresOcultos codigo={codigo} token={token} ocultos={ajustes.nombresOcultos} onAviso={onAviso} onError={onError} />}
+      </>
+    );
+
+  // Pestaña «Sala»: cómo funciona la fiesta; «Cerrar sala» al final y separado.
+  if (parte === "sala")
+    return (
+      <div className="flex flex-col gap-4">
+        {puedeCambiar && <FranjaPantallaGrande codigo={codigo} token={token} mostrar={ajustes.mostrarFranja} onAviso={onAviso} onError={onError} />}
+
+        {puedeCambiar && <FotosAPartirDe codigo={codigo} token={token} desde={ajustes.fotosDesde} onAviso={onAviso} onError={onError} />}
+
+        <div className="flex flex-col pt-4">
+          {puede(yo.rol, "cerrarSala") &&
+            (confirmarCierre ? (
+              <div className="flex flex-col gap-3 rounded-[20px] border border-acento/60 p-4">
+                <p className="text-sm">¿Cerrar la sala? La música se para y nadie podrá volver a entrar. No se puede deshacer.</p>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    disabled={cerrando}
+                    onClick={cerrar}
+                    className="min-h-11 flex-1 rounded-xl bg-[#FF7A7A] px-4 text-base font-semibold text-acento-tinta disabled:opacity-60"
+                  >
+                    {cerrando ? "Cerrando…" : "Sí, cerrar"}
+                  </button>
+                  <button type="button" onClick={() => setConfirmarCierre(false)} className="min-h-11 flex-1 rounded-xl border border-borde px-4 text-base font-semibold">
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button type="button" onClick={() => setConfirmarCierre(true)} className="min-h-11 self-center px-4 text-base font-semibold text-[#FF7A7A]">
+                Cerrar sala
+              </button>
+            ))}
+        </div>
+      </div>
+    );
+
+  // Pestaña «Lista»: cómo suena la música (el modo por estilos va detrás, en GestionarSala).
   return (
     <div className="flex flex-col gap-4">
+      {puedeCambiar && <RepartirTurnos codigo={codigo} token={token} activo={ajustes.repartirTurnos} onAviso={onAviso} onError={onError} />}
+
       <section className="flex flex-col gap-3 rounded-[20px] bg-superficie p-4">
         <h3 className="font-display text-base font-bold">Bloqueo tras sonar</h3>
         {puedeCambiar ? (
@@ -533,24 +609,6 @@ function Ajustes({
         )}
       </section>
 
-      {puede(yo.rol, "importar") && <ImportarLista codigo={codigo} token={token} onError={onError} />}
-
-      {puede(yo.rol, "bloquearEntrada") && (
-        <BloquearEntrada codigo={codigo} token={token} bloqueada={ajustes.entradaBloqueada} onAviso={onAviso} onError={onError} />
-      )}
-
-      {puedeCambiar && <RepartirTurnos codigo={codigo} token={token} activo={ajustes.repartirTurnos} onAviso={onAviso} onError={onError} />}
-
-      {puedeCambiar && <NombresOcultos codigo={codigo} token={token} ocultos={ajustes.nombresOcultos} onAviso={onAviso} onError={onError} />}
-
-      {puedeCambiar && (
-        <EscuchaIndividualAjuste codigo={codigo} token={token} activa={ajustes.escuchaIndividual} onAviso={onAviso} onError={onError} />
-      )}
-
-      {puedeCambiar && <FotosAPartirDe codigo={codigo} token={token} desde={ajustes.fotosDesde} onAviso={onAviso} onError={onError} />}
-
-      {puedeCambiar && <FranjaPantallaGrande codigo={codigo} token={token} mostrar={ajustes.mostrarFranja} onAviso={onAviso} onError={onError} />}
-
       <DuracionMaxima
         codigo={codigo}
         token={token}
@@ -560,29 +618,11 @@ function Ajustes({
         onError={onError}
       />
 
-      {puede(yo.rol, "cerrarSala") &&
-        (confirmarCierre ? (
-          <div className="flex flex-col gap-3 rounded-[20px] border border-acento/60 p-4">
-            <p className="text-sm">¿Cerrar la sala? La música se para y nadie podrá volver a entrar. No se puede deshacer.</p>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                disabled={cerrando}
-                onClick={cerrar}
-                className="min-h-11 flex-1 rounded-xl bg-[#FF7A7A] px-4 text-base font-semibold text-acento-tinta disabled:opacity-60"
-              >
-                {cerrando ? "Cerrando…" : "Sí, cerrar"}
-              </button>
-              <button type="button" onClick={() => setConfirmarCierre(false)} className="min-h-11 flex-1 rounded-xl border border-borde px-4 text-base font-semibold">
-                Cancelar
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button type="button" onClick={() => setConfirmarCierre(true)} className="min-h-11 self-center px-4 text-base font-semibold text-[#FF7A7A]">
-            Cerrar sala
-          </button>
-        ))}
+      {puedeCambiar && (
+        <EscuchaIndividualAjuste codigo={codigo} token={token} activa={ajustes.escuchaIndividual} onAviso={onAviso} onError={onError} />
+      )}
+
+      {puede(yo.rol, "importar") && <ImportarLista codigo={codigo} token={token} onError={onError} />}
     </div>
   );
 }
