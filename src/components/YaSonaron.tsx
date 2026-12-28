@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import BotonVaciar from "./BotonVaciar";
 import Miniatura from "./Miniatura";
 import { calcularBloqueos, etiquetaBloqueo } from "@/lib/bloqueo";
 import { textoAutor, veNombres } from "@/lib/nombres-ocultos";
@@ -78,6 +79,19 @@ export default function YaSonaron({ codigo, token, yo, historial, sonando, enCol
           </svg>
         </span>
       </summary>
+      {/* FR-048: anfitrión y admins vacían la lista; las canciones siguen bloqueadas tras sonar. */}
+      {puede(yo.rol, "vaciarListas") && historial.length > 0 && (
+        <div className="flex justify-end px-3">
+          <BotonVaciar
+            codigo={codigo}
+            token={token}
+            peticion={{ lista: "historial" }}
+            n={historial.length}
+            etiqueta="Vaciar «Ya sonaron»"
+            onSesionCaducada={onSesionCaducada}
+          />
+        </div>
+      )}
       {aviso && (
         <p role="status" className={`px-5 pb-2 text-sm font-medium ${aviso.ok ? "text-[#5FD39A]" : "text-acento"}`}>
           {aviso.texto}

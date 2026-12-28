@@ -18,6 +18,7 @@ import { CSS } from "@dnd-kit/utilities";
 import Miniatura from "./Miniatura";
 import { colaTrasMoverGrupos, colorEstilo, ordenarPorBloques, type Bloque, type Estilo, type Turno } from "@/lib/estilos";
 import { formatoDuracion } from "@/lib/formato";
+import BotonVaciar from "./BotonVaciar";
 import { textoAutor } from "@/lib/nombres-ocultos";
 import { puedeCambiarEstilo } from "@/lib/permisos";
 import { vecinasAlSoltar } from "@/lib/reglas-cola";
@@ -82,6 +83,8 @@ interface Props {
   onColocar: (c: CancionCola, vecinas: { despuesDe: string | null; antesDe: string | null }) => void;
   /** Toda la cola (ids) en el orden nuevo tras mover un grupo. */
   onMoverGrupos: (orden: string[]) => void;
+  /** FR-048: si se ve, «Vaciar» en cada bloque de estilo (anfitrión y admins). */
+  vaciar?: { codigo: string; token: string; onSesionCaducada: () => void };
 }
 
 /**
@@ -220,6 +223,7 @@ function SeccionBloque({
   agrupada,
   estilos,
   reordenando,
+  vaciar,
   ...resto
 }: Props & {
   /** Único en la lista: «g:estilo» si el grupo se puede arrastrar; si no, uno por posición. */
@@ -238,6 +242,8 @@ function SeccionBloque({
     disabled: { draggable: !arrastrable, droppable: !arrastrable || bloqueado },
   });
   const ids = bloque.canciones.map((c) => `${CANCION}${c.id}`);
+  // «Vaciar» en un bloque quita todas las que esperan de ese estilo, también las de sus otros bloques.
+  const todasDelEstilo = resto.bloques.filter((x) => x.estiloId === bloque.estiloId).reduce((n, x) => n + x.canciones.length, 0);
 
   return (
     <section
@@ -247,10 +253,11 @@ function SeccionBloque({
       className={isDragging ? "relative z-10 rounded-xl bg-superficie opacity-90 shadow-lg" : undefined}
     >
       {agrupada && (
+        <div className="flex items-start gap-1">
         <h3
           ref={arrastrable ? setActivatorNodeRef : undefined}
           {...(arrastrable ? { ...attributes, ...listeners, "aria-label": `Mover el grupo ${estilo?.nombre ?? "Otros"}` } : {})}
-          className={`flex min-h-11 items-center gap-2 pb-1 text-[13px] font-semibold uppercase tracking-wider text-suave ${
+          className={`flex min-h-11 flex-1 items-center gap-2 pb-1 text-[13px] font-semibold uppercase tracking-wider text-suave ${
             arrastrable ? "cursor-grab select-none rounded-lg active:cursor-grabbing" : ""
           }`}
         >
@@ -261,6 +268,18 @@ function SeccionBloque({
           </span>
           {arrastrable && <Asa className="ml-auto" />}
         </h3>
+          {vaciar && (
+            <BotonVaciar
+              codigo={vaciar.codigo}
+              token={vaciar.token}
+              peticion={{ lista: "cola", estiloId: bloque.estiloId }}
+              n={todasDelEstilo}
+              nombreEstilo={estilo?.nombre ?? null}
+              etiqueta={`Vaciar ${estilo?.nombre ?? "Otros"}`}
+              onSesionCaducada={vaciar.onSesionCaducada}
+            />
+          )}
+        </div>
       )}
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <ol className="flex flex-col">

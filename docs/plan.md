@@ -228,6 +228,12 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Pantalla: «Eres Ana ✎ · Invitado» en la cabecera (`MiNombre.tsx`). El nombre se sigue en directo con `useParticipantes`; la cola y «Ya han sonado» ya se releen cuando cambia `participants`. El nombre nuevo se guarda en la sesión del dispositivo.
 - Sin cambios en la base de datos. Encargo: `gdd/encargos/mi-nombre.md`.
 
+## Vaciar y borrar (FR-048, 28/12)
+
+- `vaciar.ts` (puro): `validarVaciado`, `textoConfirmarVaciado` e `historialVisible`.
+- `DELETE /api/salas/[codigo]/cola` (acción `vaciarListas`): `{lista:"cola", estiloId?}` pasa las `queued` a `removed`; `{lista:"historial"}` pone `rooms.history_cleared_at` (migración 0015).
+- `useSala` lee la marca en `AjustesSala.historialVaciadoEl`. SalaCliente filtra con `historialVisible` lo que ve «Ya sonaron»; `ExportarLista` filtra con `played_at > marca`. El turno de estilos, el bloqueo tras sonar y las aleatorias leen todo. Botón con confirmación: `BotonVaciar`. Encargo: `gdd/encargos/vaciar.md`.
+
 ## Aleatorias (FR-047, 28/12)
 
 - `aleatorias.ts` (puro): `artistasDeSala`, `elegirSemillas` (2 artistas al azar) y `elegirAleatorias` (filtros de la sala y que el título o el canal lleven el artista; hasta 5).

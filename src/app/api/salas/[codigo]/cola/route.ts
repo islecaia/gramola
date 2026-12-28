@@ -6,6 +6,7 @@ import { avisoEstiloNoAdmitido, estiloReserva } from "@/lib/estilos";
 import { leerModoEstilos, ordenEnCola, posicionRepartida } from "@/lib/modo-estilos";
 import { textoNoAnadible, motivoNoAnadible, posicionesReordenadas } from "@/lib/reglas-cola";
 import { puede } from "@/lib/permisos";
+import { validarVaciado } from "@/lib/vaciar";
 import { ErrorYoutube, extraerIdYoutube, obtenerVideo } from "@/lib/youtube";
 
 /**
@@ -124,4 +125,33 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
   );
   marcarActividad(db, sala.id, yo.id);
   return Response.json({ ok: true });
+}
+
+/**
+ * FR-048: vaciar la cola (o las de un estilo) o «Ya han sonado». Solo anfitrión y admins.
+ * Cuerpo: { token, lista: "cola", estiloId? } o { token, lista: "historial" }.
+ * La cola pasa a «removed», como al quitar una a una; la que suena se queda. El historial solo se oculta
+ * (rooms.history_cleared_at): el bloqueo tras sonar sigue leyendo todo lo que sonó.
+ */
+export async function DELETE(request: Request, ctx: RouteContext<"/api/salas/[codigo]/cola">) {
+  const abierta = await abrirSalaConSesion(request, (await ctx.params).codigo);
+  if (abierta instanceof Response) return abierta;
+  const { db, sala, yo, cuerpo } = abierta;
+  if (!puede(yo.rol, "vaciarListas")) return error("Solo el anfitrión o un admin pueden vaciar las listas.", 403);
+  const peticion = validarVaciado(cuerpo);
+  if (!peticion) return error("No se entiende qué lista vaciar.", 400);
+
+  if (peticion.lista === "historial") {
+    const vaciadoEl = new Date().toISOString();
+    const { error: fallo } = await db.from("rooms").update({ history_cleared_at: vaciadoEl }).eq("id", sala.id);
+    if (fallo) return error("No se pudo vaciar «Ya han sonado». ¿Falta la migración 0015?", 500);
+    return Response.json({ vaciadoEl });
+  }
+
+  let consulta = db.from("queue_items").update({ status: "removed" }).eq("room_id", sala.id).eq("status", "queued");
+  if (peticion.estiloId !== null) consulta = consulta.eq("style_id", peticion.estiloId);
+  const { data, error: fallo } = await consulta.select("id");
+  if (fallo) return error("No se pudo vaciar la cola. Vuelve a intentarlo.", 500);
+  marcarActividad(db, sala.id, yo.id);
+  return Response.json({ quitadas: data?.length ?? 0 });
 }

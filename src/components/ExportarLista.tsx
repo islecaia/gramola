@@ -15,6 +15,8 @@ interface Props {
   estilos: Estilo[] | null;
   /** FR-037: con «Nombres ocultos», un invitado exporta sin la columna «Puesta por». */
   verNombres: boolean;
+  /** FR-048: si se vació «Ya han sonado», solo se exporta lo que sonó después. */
+  historialVaciadoEl?: string | null;
 }
 
 const PARTES: { valor: ParteLista; texto: string }[] = [
@@ -36,7 +38,7 @@ function descargar(contenido: string, nombre: string, tipo: string) {
  * HU14 / FR-035: «Exportar» la lista de la sala, para cualquiera de la sala. En Excel (.csv) o como copia (.json)
  * para importarla en otra sala. Las que ya sonaron se leen todas (la lista «Ya sonaron» solo enseña las últimas).
  */
-export default function ExportarLista({ sala, sonando, cola, estilos, verNombres }: Props) {
+export default function ExportarLista({ sala, sonando, cola, estilos, verNombres, historialVaciadoEl = null }: Props) {
   const [abierto, setAbierto] = useState(false);
   const [parte, setParte] = useState<ParteLista>("todo");
   const [trabajando, setTrabajando] = useState(false);
@@ -56,13 +58,13 @@ export default function ExportarLista({ sala, sonando, cola, estilos, verNombres
 
   async function leerSonadas(): Promise<CancionExportada[]> {
     if (!supabase) return [];
-    const { data, error } = await supabase
+    let consulta = supabase
       .from("queue_items")
       .select("youtube_id, title, channel, duration_s, style_id, played_at, participants(alias)")
       .eq("room_id", sala.id)
-      .eq("status", "played")
-      .order("played_at", { ascending: false })
-      .limit(1000);
+      .eq("status", "played");
+    if (historialVaciadoEl) consulta = consulta.gt("played_at", historialVaciadoEl);
+    const { data, error } = await consulta.order("played_at", { ascending: false }).limit(1000);
     if (error) throw error;
     return (data ?? []).map((f) => ({
       lista: "sonada",
