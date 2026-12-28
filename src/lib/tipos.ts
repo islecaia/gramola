@@ -133,6 +133,8 @@ export interface AjustesSala {
   repartirTurnos: boolean;
   /** FR-048: cuándo se vació «Ya han sonado» (ISO), o null. La lista solo enseña lo que sonó después. */
   historialVaciadoEl: string | null;
+  /** FR-051: si el top 3 del ranking sale en la franja de la pantalla grande. */
+  mostrarRanking: boolean;
 }
 
 /** Participante de la lista de «Gestionar sala» (FR-019). */

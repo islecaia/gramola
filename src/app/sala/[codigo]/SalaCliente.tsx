@@ -17,6 +17,8 @@ import { BLOQUE_POR_DEFECTO, ordenarPorBloques, turnoActual } from "@/lib/estilo
 import { puede } from "@/lib/permisos";
 import BotonVaciar from "@/components/BotonVaciar";
 import { historialVisible } from "@/lib/vaciar";
+import { TOP_TELE, calcularRanking, rankingEnTele } from "@/lib/ranking";
+import { useCancionesRanking } from "@/lib/useRanking";
 import { borrarExpulsion, borrarSesion, guardarExpulsion, guardarSesion, leerAliasRecordado, leerExpulsion, leerSesion } from "@/lib/sesion";
 import { estaFuera, expulsionVigente, textoExpulsion, type DatosExpulsion } from "@/lib/expulsion";
 import { supabase } from "@/lib/supabase";
@@ -319,6 +321,12 @@ function VistaSala({
     if (meHanSacado && yoEnLista) onExpulsado(yoEnLista.expulsadoHasta);
   }, [meHanSacado, yoEnLista, onExpulsado]);
   const enLaSala = participantes?.filter((p) => !estaFuera(p, ahoraLista));
+  // FR-051: quién pone más canciones (sin quien está fuera ni las de Gramola).
+  const cancionesRanking = useCancionesRanking(sala.id);
+  const ranking = calcularRanking(
+    cancionesRanking,
+    (participantes ?? []).map((p) => ({ id: p.id, alias: p.alias, fuera: estaFuera(p, ahoraLista) })),
+  );
   // Mi nombre: el nombre también se sigue en directo (lo cambio yo desde aquí o llega por Realtime).
   const [aliasGuardado, setAliasGuardado] = useState(yoAlEntrar.alias);
   const yo: Participante = { ...yoAlEntrar, rol: rolVivo, alias: yoEnLista?.alias ?? aliasGuardado };
@@ -495,6 +503,7 @@ function VistaSala({
       estilos={estilos}
       enCola={enCola}
       bloques={bloques}
+      ranking={ranking}
       onSesionCaducada={onSesionCaducada}
     />
   );
@@ -571,6 +580,12 @@ function VistaSala({
               mostrarFranja={ajustes?.mostrarFranja ?? true}
               nombresOcultos={nombresOcultos}
               entradaBloqueada={ajustes?.entradaBloqueada ?? false}
+              topRanking={
+                ajustes &&
+                rankingEnTele({ mostrarFranja: ajustes.mostrarFranja, mostrarRanking: ajustes.mostrarRanking, nombresOcultos: ajustes.nombresOcultos })
+                  ? ranking.slice(0, TOP_TELE)
+                  : null
+              }
             />
           )}
 

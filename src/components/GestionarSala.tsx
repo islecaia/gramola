@@ -12,6 +12,8 @@ import { leerCopia } from "@/lib/exportar";
 import { mensajeFotosBloqueadas } from "@/lib/fotos";
 import { CLAVE_PESTANA, NOMBRE_PESTANA, pestanaInicial, pestanasVisibles, type PestanaGestion } from "@/lib/pestanas-gestion";
 import { useAhora } from "@/lib/useAhora";
+import { veNombres } from "@/lib/nombres-ocultos";
+import { MEDALLAS, type PuestoRanking } from "@/lib/ranking";
 import { MENSAJE_RANGO_BLOQUEO, validarDuracionMaxima, validarMinutosBloqueo } from "@/lib/reglas-cola";
 import { BLOQUEO_MIN_MAX, DURACION_MAX_POR_DEFECTO_MIN, DURACION_MAX_TOPE_MIN, NOMBRE_ROL, type AjustesSala, type ModoBloqueo, type Participante, type ParticipanteSala, type Rol } from "@/lib/tipos";
 
@@ -25,6 +27,8 @@ interface Props {
   estilos: Estilo[] | null;
   enCola: { estiloId: string | null }[];
   bloques: Bloque<unknown>[] | null;
+  /** FR-051: quién pone más canciones. */
+  ranking: PuestoRanking[];
   onSesionCaducada: () => void;
 }
 
@@ -43,7 +47,7 @@ async function pedir(url: string, metodo: string, cuerpo: Record<string, unknown
  * Los permisos se comprueban también en el servidor.
  */
 
-export default function GestionarSala({ codigo, token, yo, participantes, ajustes, estilos, enCola, bloques, onSesionCaducada }: Props) {
+export default function GestionarSala({ codigo, token, yo, participantes, ajustes, estilos, enCola, bloques, ranking, onSesionCaducada }: Props) {
   const puedeGestionar = puede(yo.rol, "cambiarAjustes");
   // Se abre en la última pestaña usada en este dispositivo (sin localStorage, en Personas).
   const [pestana, setPestana] = useState<PestanaGestion>(() => {
@@ -113,6 +117,8 @@ export default function GestionarSala({ codigo, token, yo, participantes, ajuste
             {/* Primero las opciones de entrada y nombres, después las personas (lo pidió Ismael el 28/12). */}
             <Ajustes parte="personas" codigo={codigo} token={token} yo={yo} ajustes={ajustes} onAviso={setAviso} onError={tratarError} />
             <ListaParticipantes codigo={codigo} token={token} yo={yo} participantes={participantes} onAviso={setAviso} onError={tratarError} />
+            {/* FR-051: el ranking completo; con nombres ocultos, solo anfitrión y admins. */}
+            {ranking.length > 0 && ajustes && veNombres(yo.rol, ajustes.nombresOcultos) && <ListaRanking ranking={ranking} yo={yo} />}
           </>
         ) : actual === "sala" ? (
           <Ajustes parte="sala" codigo={codigo} token={token} yo={yo} ajustes={ajustes} onAviso={setAviso} onError={tratarError} />
@@ -518,6 +524,7 @@ function Ajustes({
     return (
       <div className="flex flex-col gap-4">
         {puedeCambiar && <FranjaPantallaGrande codigo={codigo} token={token} mostrar={ajustes.mostrarFranja} onAviso={onAviso} onError={onError} />}
+        {puedeCambiar && <RankingPantallaGrande codigo={codigo} token={token} ajustes={ajustes} onAviso={onAviso} onError={onError} />}
 
         {puedeCambiar && <FotosAPartirDe codigo={codigo} token={token} desde={ajustes.fotosDesde} onAviso={onAviso} onError={onError} />}
 
@@ -846,6 +853,65 @@ function FranjaPantallaGrande({
         className={`relative h-11 w-[66px] shrink-0 rounded-full p-1.5 transition-colors disabled:opacity-60 ${mostrar ? "bg-acento" : "bg-borde"}`}
       >
         <span className={`block size-8 rounded-full bg-white transition-transform ${mostrar ? "translate-x-[22px]" : ""}`} />
+      </button>
+    </section>
+  );
+}
+
+/** FR-051: «Ranking en la pantalla grande». El top 3 va en la franja: sin ella, o con nombres ocultos, no sale. */
+function RankingPantallaGrande({
+  codigo,
+  token,
+  ajustes,
+  onAviso,
+  onError,
+}: {
+  codigo: string;
+  token: string;
+  ajustes: AjustesSala;
+  onAviso: (t: string) => void;
+  onError: AlError;
+}) {
+  const [guardando, setGuardando] = useState(false);
+  const activo = ajustes.mostrarRanking;
+
+  async function cambiar() {
+    setGuardando(true);
+    onAviso("");
+    try {
+      const { res, datos } = await pedir(`/api/salas/${codigo}`, "PATCH", { token, mostrarRanking: !activo });
+      if (!res.ok) onError(datos, "No se pudo cambiar el ranking de la pantalla grande.");
+    } catch {
+      onAviso("No hay conexión: no ha cambiado nada.");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  const detalle = !activo
+    ? "Oculto: la franja no enseña el top 3."
+    : !ajustes.mostrarFranja
+      ? "Activado, pero no se ve: la franja con el QR está oculta."
+      : ajustes.nombresOcultos
+        ? "Activado, pero no se ve: «Nombres ocultos» está activo."
+        : "La franja enseña el top 3 de quién pone más canciones.";
+
+  return (
+    <section className="flex items-center justify-between gap-4 rounded-[20px] bg-superficie p-4">
+      <div className="min-w-0">
+        <h3 className="font-display text-base font-bold">Ranking en la pantalla grande</h3>
+        <p className="text-[13px] text-tenue">{detalle}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={activo}
+        aria-label="Mostrar el ranking en la pantalla grande"
+        disabled={guardando}
+        onClick={cambiar}
+        className={`relative h-11 w-[66px] shrink-0 rounded-full p-1.5 transition-colors disabled:opacity-60 ${activo ? "bg-acento" : "bg-borde"}`}
+      >
+        <span className={`block size-8 rounded-full bg-white transition-transform ${activo ? "translate-x-[22px]" : ""}`} />
       </button>
     </section>
   );
@@ -1291,6 +1357,26 @@ function DuracionMaxima({
           Los directos nunca se pueden añadir.
         </p>
       )}
+    </section>
+  );
+}
+
+/** FR-051: el ranking completo, de quien más canciones ha puesto a quien menos. */
+function ListaRanking({ ranking, yo }: { ranking: PuestoRanking[]; yo: Participante }) {
+  return (
+    <section className="flex flex-col gap-2 rounded-[20px] bg-superficie p-4">
+      <h3 className="font-display text-base font-bold">🏆 Ranking</h3>
+      <ol className="flex flex-col">
+        {ranking.map((p, i) => (
+          <li key={p.id} className="flex min-h-11 items-center gap-3 border-t border-borde/60 first:border-t-0">
+            <span className="w-7 shrink-0 text-center font-display font-bold text-acento">{MEDALLAS[i] ?? i + 1}</span>
+            <span className="min-w-0 flex-1 truncate">{p.id === yo.id ? `${p.alias} (tú)` : p.alias}</span>
+            <span className="shrink-0 text-[13px] text-tenue">
+              {p.canciones} {p.canciones === 1 ? "canción" : "canciones"}
+            </span>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
