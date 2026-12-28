@@ -31,6 +31,7 @@ const TABLA: Record<Accion, Record<Rol, boolean>> = {
   // Encargo aleatorias (FR-047), escenario 3: solo anfitrión y admins añaden aleatorias.
   anadirAleatorias: { host: true, admin: true, guest: false },
   vaciarListas: { host: true, admin: true, guest: false },
+  mezclarCola: { host: true, admin: true, guest: false },
 };
 
 describe("puede", () => {

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { claseInput } from "./estilos";
+import BotonAleatorias from "./BotonAleatorias";
+import BotonMezclar from "./BotonMezclar";
 import ModoEstilos from "./ModoEstilos";
 import type { Bloque, Estilo } from "@/lib/estilos";
 import { EXPULSION_MAX, EXPULSION_MIN, EXPULSION_POR_DEFECTO, estaFuera, leerMinutosExpulsion, nombreDuracion } from "@/lib/expulsion";
@@ -116,6 +118,24 @@ export default function GestionarSala({ codigo, token, yo, participantes, ajuste
           <Ajustes parte="sala" codigo={codigo} token={token} yo={yo} ajustes={ajustes} onAviso={setAviso} onError={tratarError} />
         ) : (
           <>
+            {/* FR-047 y FR-049: acciones sobre la cola, arriba de la pestaña Lista (lo pidió Ismael el 28/12). */}
+            {(puede(yo.rol, "mezclarCola") || puede(yo.rol, "anadirAleatorias")) && (
+              <section className="flex flex-col gap-2 rounded-[20px] bg-superficie p-4">
+                <h3 className="font-display text-base font-bold">Cola</h3>
+                <div className="flex flex-wrap items-start gap-2">
+                  {puede(yo.rol, "anadirAleatorias") && <BotonAleatorias codigo={codigo} token={token} onSesionCaducada={onSesionCaducada} />}
+                  {puede(yo.rol, "mezclarCola") && enCola.length >= 2 && (
+                    <BotonMezclar
+                      codigo={codigo}
+                      token={token}
+                      n={enCola.length}
+                      repartirActivo={ajustes?.repartirTurnos ?? false}
+                      onSesionCaducada={onSesionCaducada}
+                    />
+                  )}
+                </div>
+              </section>
+            )}
             <Ajustes parte="lista" codigo={codigo} token={token} yo={yo} ajustes={ajustes} onAviso={setAviso} onError={tratarError} />
             <ModoEstilos
             codigo={codigo}

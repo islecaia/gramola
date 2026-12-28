@@ -15,7 +15,6 @@ import Miniatura from "@/components/Miniatura";
 import YaSonaron from "@/components/YaSonaron";
 import { BLOQUE_POR_DEFECTO, ordenarPorBloques, turnoActual } from "@/lib/estilos";
 import { puede } from "@/lib/permisos";
-import BotonAleatorias from "@/components/BotonAleatorias";
 import BotonVaciar from "@/components/BotonVaciar";
 import { historialVisible } from "@/lib/vaciar";
 import { borrarExpulsion, borrarSesion, guardarExpulsion, guardarSesion, leerAliasRecordado, leerExpulsion, leerSesion } from "@/lib/sesion";
@@ -613,8 +612,8 @@ function VistaSala({
 
           <section className="flex flex-col gap-2">
             <div className="flex items-start justify-between gap-3">
-              <h2 className="pt-2 font-display text-lg font-bold">A continuación</h2>
-              <div className="flex items-start gap-1">
+              <h2 className="shrink-0 pt-2 font-display text-lg font-bold">A continuación</h2>
+              <div className="flex flex-wrap items-start justify-end gap-1">
                 {enCola.length > 0 && (
                   <span className="pt-3 text-[13px] text-tenue">
                     {enCola.length} {enCola.length === 1 ? "canción" : "canciones"}
@@ -643,8 +642,6 @@ function VistaSala({
                 )}
               </div>
             </div>
-            {/* FR-047: anfitrión y admins añaden canciones parecidas a las de la sala. */}
-            {puede(yo.rol, "anadirAleatorias") && <BotonAleatorias codigo={sala.codigo} token={token} onSesionCaducada={onSesionCaducada} />}
             {aviso && <p role="alert" className="text-sm text-acento">{aviso}</p>}
             {saltada && (
               <p role="status" className="rounded-xl border border-borde px-3.5 py-2.5 text-sm text-suave">
