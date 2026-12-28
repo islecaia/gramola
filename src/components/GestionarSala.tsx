@@ -425,7 +425,8 @@ function Ajustes({
   const [confirmarCierre, setConfirmarCierre] = useState(false);
   const puedeCambiar = puede(yo.rol, "cambiarAjustes");
 
-  if (!ajustes) return <p className="text-sm text-tenue">Cargando ajustes…</p>;
+  // Solo una vez (en Lista, que es donde están las reglas que todos ven); en las demás pestañas no hace falta avisar.
+  if (!ajustes) return parte === "lista" ? <p className="text-sm text-tenue">Cargando ajustes…</p> : null;
 
   const modo = borrador?.modo ?? ajustes.modoBloqueo;
   const minutosTexto = borrador?.minutos ?? String(ajustes.minutosBloqueo);
@@ -499,7 +500,7 @@ function Ajustes({
 
         {puedeCambiar && <FotosAPartirDe codigo={codigo} token={token} desde={ajustes.fotosDesde} onAviso={onAviso} onError={onError} />}
 
-        <div className="pt-4">
+        <div className="flex flex-col pt-4">
           {puede(yo.rol, "cerrarSala") &&
             (confirmarCierre ? (
               <div className="flex flex-col gap-3 rounded-[20px] border border-acento/60 p-4">
