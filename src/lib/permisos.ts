@@ -34,6 +34,8 @@ export type Accion =
   | "cambiarAjustes"
   /** Borrar fotos de otros (FR-041); las propias las borra cualquiera. */
   | "borrarCualquierFoto"
+  /** Borrar todas las fotos de la sala de una vez (FR-045). */
+  | "borrarTodasLasFotos"
   /** Subir fotos antes de «Fotos a partir de» (FR-043); los invitados esperan a la hora. */
   | "subirFotosSiempre"
   /** Cerrar la sala (FR-023). */
@@ -56,6 +58,7 @@ const QUIEN_PUEDE: Record<Accion, readonly Rol[]> = {
   verNombresOcultos: ["host", "admin"],
   bloquearEntrada: ["host", "admin"],
   borrarCualquierFoto: ["host", "admin"],
+  borrarTodasLasFotos: ["host"],
   subirFotosSiempre: ["host", "admin"],
   cerrarSala: ["host"],
   traspasarAnfitrion: ["host"],

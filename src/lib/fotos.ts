@@ -91,6 +91,11 @@ export function mensajeFotosBloqueadas(desde: string, zonaHoraria?: string): str
   return `Podréis subir fotos a partir del ${parte("weekday")} ${parte("day")} de ${parte("month")} a las ${hora}`;
 }
 
+/** FR-045: la confirmación de «Borrar todas». */
+export function textoBorrarTodas(n: number): string {
+  return n === 1 ? "¿Borrar la foto de la sala? No se puede recuperar." : `¿Borrar las ${n} fotos de la sala? No se pueden recuperar.`;
+}
+
 /** Una foto tal y como la ve la sala (lo que devuelve POST /api/salas/[codigo]/fotos/lista). */
 export interface Foto {
   id: string;

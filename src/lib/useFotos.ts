@@ -17,6 +17,8 @@ export function useFotos(codigo: string, salaId: string, token: string, onSesion
   const [fotos, setFotos] = useState<Foto[] | null>(null);
   const [disponible, setDisponible] = useState(true);
   const ids = useRef(new Set<string>());
+  // FR-045: al borrar todas llega un aviso por foto; se agrupan en una sola lectura.
+  const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
   const caducada = useRef(onSesionCaducada);
   useEffect(() => {
     caducada.current = onSesionCaducada;
@@ -54,7 +56,9 @@ export function useFotos(codigo: string, salaId: string, token: string, onSesion
       // Los borrados no traen room_id (solo el id), así que no se pueden filtrar por sala: se mira si era nuestra.
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "room_photos" }, (cambio) => {
         const id = (cambio.old as { id?: string }).id;
-        if (id && ids.current.has(id)) leer();
+        if (!id || !ids.current.has(id)) return;
+        if (espera.current) clearTimeout(espera.current);
+        espera.current = setTimeout(leer, 400);
       })
       .subscribe((estado) => {
         if (estado === "SUBSCRIBED" || estado === "CHANNEL_ERROR" || estado === "TIMED_OUT") leer();
@@ -62,6 +66,7 @@ export function useFotos(codigo: string, salaId: string, token: string, onSesion
     const renovar = setInterval(leer, RENOVAR_ENLACES_MS);
     return () => {
       clearInterval(renovar);
+      if (espera.current) clearTimeout(espera.current);
       db.removeChannel(canal);
     };
   }, [salaId, leer]);
