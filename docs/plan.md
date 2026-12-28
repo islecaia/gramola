@@ -228,6 +228,12 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Pantalla: «Eres Ana ✎ · Invitado» en la cabecera (`MiNombre.tsx`). El nombre se sigue en directo con `useParticipantes`; la cola y «Ya han sonado» ya se releen cuando cambia `participants`. El nombre nuevo se guarda en la sesión del dispositivo.
 - Sin cambios en la base de datos. Encargo: `gdd/encargos/mi-nombre.md`.
 
+## Ranking (FR-051, 28/12)
+
+- `ranking.ts` (puro): `calcularRanking`, `rankingEnTele`, `TOP_TELE` y `MEDALLAS`.
+- `useCancionesRanking` (`useRanking.ts`) lee de `queue_items` quién, estado y cuándo de lo que cuenta, con su propio canal de Realtime. SalaCliente calcula el ranking con los participantes (fuera = `estaFuera`) y lo pasa a GestionarSala (Personas, `ListaRanking`) y a la franja de `PanelReproductor` (top 3).
+- `rooms.show_ranking` (migración 0017), `PATCH /api/salas/[codigo]` con `{mostrarRanking}` (acción `cambiarAjustes`) y el interruptor `RankingPantallaGrande` en Gestionar sala → Sala. Encargo: `gdd/encargos/ranking.md`.
+
 ## Mezclar la cola (FR-049, 28/12)
 
 - `mezclar.ts` (puro): `mezclarCola` (las movidas a mano conservan su índice; las demás se barajan en los huecos libres, por estilo si hay modo por estilos) y `textoConfirmarMezcla`.

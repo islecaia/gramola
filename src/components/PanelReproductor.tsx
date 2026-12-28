@@ -1,6 +1,7 @@
 "use client";
 
 import { textoAutor } from "@/lib/nombres-ocultos";
+import { MEDALLAS, type PuestoRanking } from "@/lib/ranking";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { claseBotonPrincipal, claseBotonSecundario } from "./estilos";
 import { puede } from "@/lib/permisos";
@@ -33,6 +34,8 @@ interface Props {
   parado?: boolean;
   /** FR-039: con la entrada bloqueada, la pantalla grande no enseña el QR (el pase no sale en la tele). */
   entradaBloqueada?: boolean;
+  /** FR-051: el top 3 para la franja, o null si no debe salir (rankingEnTele). */
+  topRanking?: PuestoRanking[] | null;
 }
 
 async function llamar(codigo: string, cuerpo: Record<string, unknown>) {
@@ -142,6 +145,7 @@ function Reproductor({
   mostrarFranja = true,
   nombresOcultos = false,
   entradaBloqueada = false,
+  topRanking = null,
   parado = false,
   dispositivo,
 }: Props & { dispositivo: string }) {
@@ -440,6 +444,7 @@ function Reproductor({
           proximas={proximas}
           nombresOcultos={nombresOcultos}
           entradaBloqueada={entradaBloqueada}
+          topRanking={topRanking}
           onSalir={salirPantallaGrande}
           onSaltar={onSaltar && sonando ? onSaltar : undefined}
           saltando={saltando}
@@ -521,6 +526,7 @@ function LateralPantallaGrande({
   proximas,
   nombresOcultos,
   entradaBloqueada,
+  topRanking,
   onSalir,
   onSaltar,
   saltando,
@@ -529,6 +535,7 @@ function LateralPantallaGrande({
   proximas: CancionCola[];
   nombresOcultos: boolean;
   entradaBloqueada: boolean;
+  topRanking: PuestoRanking[] | null;
   onSalir: () => void;
   /** Solo anfitrión y admins, y solo mientras suena algo. */
   onSaltar?: () => void;
@@ -588,6 +595,23 @@ function LateralPantallaGrande({
           </ol>
         )}
       </div>
+      {/* FR-051: el top 3 de quién pone más canciones, debajo de la lista. */}
+      {topRanking && topRanking.length > 0 && (
+        <div className="flex shrink-0 flex-col gap-[1.2vh]">
+          <h3 className="text-[clamp(0.8rem,2.2vh,1rem)] font-semibold uppercase tracking-[3px] text-suave">🏆 Top 3</h3>
+          <ol className="flex flex-col gap-[1vh]">
+            {topRanking.map((p, i) => (
+              <li key={p.id} className="flex items-baseline gap-3">
+                <span className="text-[clamp(1.125rem,3.3vh,1.5rem)]" aria-label={`Puesto ${i + 1}`}>
+                  {MEDALLAS[i]}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-[clamp(1.125rem,3.3vh,1.5rem)] font-semibold">{p.alias}</span>
+                <span className="font-display text-[clamp(1.125rem,3.3vh,1.5rem)] font-bold text-acento">{p.canciones}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
       {/* Abajo del todo, en la franja: no tapan el vídeo. */}
       <div className="flex shrink-0 gap-3">
         {onSaltar && (

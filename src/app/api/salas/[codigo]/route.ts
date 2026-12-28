@@ -39,6 +39,14 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/salas/[cod
     return Response.json({ ok: true });
   }
 
+  // FR-051: «Ranking en la pantalla grande».
+  if (typeof cuerpo.mostrarRanking === "boolean" && cuerpo.modoBloqueo === undefined) {
+    const { error: fallo } = await db.from("rooms").update({ show_ranking: cuerpo.mostrarRanking }).eq("id", sala.id).eq("status", "active");
+    if (fallo) return error("No se pudo cambiar el ranking de la pantalla grande. ¿Falta la migración 0017?", 500);
+    marcarActividad(db, sala.id, yo.id);
+    return Response.json({ ok: true });
+  }
+
   if (typeof cuerpo.nombresOcultos === "boolean" && cuerpo.modoBloqueo === undefined) {
     const { error: fallo } = await db.from("rooms").update({ hide_names: cuerpo.nombresOcultos }).eq("id", sala.id).eq("status", "active");
     if (fallo) return error("No se pudo cambiar «Nombres ocultos». Inténtalo de nuevo.", 500);
