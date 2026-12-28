@@ -18,7 +18,7 @@ import { CSS } from "@dnd-kit/utilities";
 import Miniatura from "./Miniatura";
 import { colaTrasMoverGrupos, colorEstilo, ordenarPorBloques, type Bloque, type Estilo, type Turno } from "@/lib/estilos";
 import { formatoDuracion } from "@/lib/formato";
-import { textoQuienLaPuso } from "@/lib/nombres-ocultos";
+import { textoAutor } from "@/lib/nombres-ocultos";
 import { puedeCambiarEstilo } from "@/lib/permisos";
 import { vecinasAlSoltar } from "@/lib/reglas-cola";
 import type { CancionCola, Participante } from "@/lib/tipos";
@@ -348,7 +348,7 @@ function FilaCancion({
         {/* Con el modo por estilos, el selector va debajo del título: en el móvil no caben en la misma línea. */}
         <div className={agrupada ? "flex items-center gap-2" : undefined}>
           <p className="min-w-0 flex-1 truncate text-[13px] text-tenue">
-            {[textoQuienLaPuso(cancion.anadidaPor, cancion.aliasAnadidaPor, { yoId: yo.id, veNombres: verNombres }), cancion.duracionS > 0 ? formatoDuracion(cancion.duracionS) : null]
+            {[textoAutor(cancion.anadidaPor, cancion.aliasAnadidaPor, { yoId: yo.id, veNombres: verNombres }), cancion.duracionS > 0 ? formatoDuracion(cancion.duracionS) : null]
               .filter(Boolean)
               .join(" · ")}
           </p>

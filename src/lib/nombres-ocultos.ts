@@ -20,6 +20,18 @@ export function textoQuienLaPuso(
   return alias ?? "Alguien";
 }
 
+/**
+ * FR-047: lo que se enseña como autor en la cola, «Ya sonaron» y la pantalla grande. Una canción sin autor la puso
+ * la Gramola («Aleatorias»): «Gramola» siempre, también con nombres ocultos. Si no, como `textoQuienLaPuso`.
+ */
+export function textoAutor(
+  anadidaPor: string | null,
+  alias: string | null,
+  ctx: { yoId: string | null; veNombres: boolean },
+): string | null {
+  return anadidaPor === null ? "Gramola" : textoQuienLaPuso(anadidaPor, alias, ctx);
+}
+
 /** Las canciones exportadas sin quién las puso (columna «Puesta por» vacía en el Excel, null en la copia). */
 export function sinNombres<T extends { puestaPor: string | null }>(canciones: T[]): T[] {
   return canciones.map((c) => ({ ...c, puestaPor: null }));

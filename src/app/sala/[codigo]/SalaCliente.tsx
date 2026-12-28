@@ -10,11 +10,12 @@ import ListaCola from "@/components/ListaCola";
 import MiNombre from "@/components/MiNombre";
 import EscuchaIndividual, { useEscuchaIndividual } from "@/components/EscuchaIndividual";
 import { listaIndividual } from "@/lib/escucha-individual";
-import { textoQuienLaPuso, veNombres } from "@/lib/nombres-ocultos";
+import { textoAutor, veNombres } from "@/lib/nombres-ocultos";
 import Miniatura from "@/components/Miniatura";
 import YaSonaron from "@/components/YaSonaron";
 import { BLOQUE_POR_DEFECTO, ordenarPorBloques, turnoActual } from "@/lib/estilos";
 import { puede } from "@/lib/permisos";
+import BotonAleatorias from "@/components/BotonAleatorias";
 import { borrarExpulsion, borrarSesion, guardarExpulsion, guardarSesion, leerAliasRecordado, leerExpulsion, leerSesion } from "@/lib/sesion";
 import { estaFuera, expulsionVigente, textoExpulsion, type DatosExpulsion } from "@/lib/expulsion";
 import { supabase } from "@/lib/supabase";
@@ -626,6 +627,8 @@ function VistaSala({
                 )}
               </div>
             </div>
+            {/* FR-047: anfitrión y admins añaden canciones parecidas a las de la sala. */}
+            {puede(yo.rol, "anadirAleatorias") && <BotonAleatorias codigo={sala.codigo} token={token} onSesionCaducada={onSesionCaducada} />}
             {aviso && <p role="alert" className="text-sm text-acento">{aviso}</p>}
             {saltada && (
               <p role="status" className="rounded-xl border border-borde px-3.5 py-2.5 text-sm text-suave">
@@ -644,7 +647,7 @@ function VistaSala({
                   cancion={sonando}
                   escuchando={escucha.actual === sonando.id}
                   escuchada={escucha.escuchadas.has(sonando.id)}
-                  quien={textoQuienLaPuso(sonando.anadidaPor, sonando.aliasAnadidaPor, { yoId: yo.id, veNombres: verNombres })}
+                  quien={textoAutor(sonando.anadidaPor, sonando.aliasAnadidaPor, { yoId: yo.id, veNombres: verNombres })}
                   onEscuchar={() => escucha.escuchar(sonando.id)}
                 />
               )}
@@ -741,8 +744,8 @@ function SonandoAhora({
 }) {
   const ahora = useAhora(1000);
   const quienSonando =
-    sonando && (sonando.aliasAnadidaPor || sonando.anadidaPor === yo.id)
-      ? textoQuienLaPuso(sonando.anadidaPor, sonando.aliasAnadidaPor, { yoId: yo.id, veNombres: verNombres })
+    sonando && (sonando.aliasAnadidaPor || sonando.anadidaPor === yo.id || sonando.anadidaPor === null)
+      ? textoAutor(sonando.anadidaPor, sonando.aliasAnadidaPor, { yoId: yo.id, veNombres: verNombres })
       : null;
   const segundo = sonando ? segundoActual(sonando, ahora) : null;
   const transcurrido = segundo === null ? null : Math.floor(segundo);

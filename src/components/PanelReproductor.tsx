@@ -1,6 +1,6 @@
 "use client";
 
-import { textoQuienLaPuso } from "@/lib/nombres-ocultos";
+import { textoAutor } from "@/lib/nombres-ocultos";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { claseBotonPrincipal, claseBotonSecundario } from "./estilos";
 import { puede } from "@/lib/permisos";
@@ -487,7 +487,10 @@ function Reproductor({
 /** Pantalla grande: título grande, quién la puso y barra de progreso, sobre el vídeo (diseño, pantalla 5). */
 function InfoSonando({ cancion, nombresOcultos }: { cancion: CancionCola; nombresOcultos: boolean }) {
   // Como antes: si no se sabe quién la puso, no se dice nada.
-  const quien = cancion.aliasAnadidaPor && textoQuienLaPuso(cancion.anadidaPor, cancion.aliasAnadidaPor, { yoId: null, veNombres: !nombresOcultos });
+  // FR-047: las aleatorias (sin autor) dicen «Gramola».
+  const quien =
+    (cancion.aliasAnadidaPor || cancion.anadidaPor === null) &&
+    textoAutor(cancion.anadidaPor, cancion.aliasAnadidaPor, { yoId: null, veNombres: !nombresOcultos });
   const ahora = useAhora(1000);
   const transcurrido = segundoActual(cancion, ahora);
   return (
@@ -576,7 +579,9 @@ function LateralPantallaGrande({
                 <span className="font-display text-[clamp(1.125rem,3.3vh,1.5rem)] font-bold text-acento">{i + 1}</span>
                 <div className="min-w-0">
                   <p className="truncate text-[clamp(1.125rem,3.3vh,1.5rem)] font-semibold">{c.titulo}</p>
-                  {!nombresOcultos && c.aliasAnadidaPor && <p className="truncate text-[clamp(0.875rem,2.5vh,1.125rem)] text-tenue">la puso {c.aliasAnadidaPor}</p>}
+                  {(c.anadidaPor === null || (!nombresOcultos && c.aliasAnadidaPor)) && (
+                    <p className="truncate text-[clamp(0.875rem,2.5vh,1.125rem)] text-tenue">la puso {c.anadidaPor === null ? "Gramola" : c.aliasAnadidaPor}</p>
+                  )}
                 </div>
               </li>
             ))}
