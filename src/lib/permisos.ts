@@ -26,6 +26,8 @@ export type Accion =
   | "saltarBloqueo"
   /** Importar en la cola la copia de otra sala (FR-035). */
   | "importar"
+  /** Añadir canciones aleatorias parecidas a las de la sala (FR-047). */
+  | "anadirAleatorias"
   /** Ver quién puso cada canción con «Nombres ocultos» activo (FR-037). */
   | "verNombresOcultos"
   /** Bloquear o abrir la entrada y ver o cambiar el pase de la sala (FR-039). */
@@ -55,6 +57,7 @@ const QUIEN_PUEDE: Record<Accion, readonly Rol[]> = {
   cambiarAjustes: ["host", "admin"],
   saltarBloqueo: ["host", "admin"],
   importar: ["host", "admin"],
+  anadirAleatorias: ["host", "admin"],
   verNombresOcultos: ["host", "admin"],
   bloquearEntrada: ["host", "admin"],
   borrarCualquierFoto: ["host", "admin"],

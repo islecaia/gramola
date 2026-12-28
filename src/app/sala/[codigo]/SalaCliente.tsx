@@ -10,7 +10,7 @@ import ListaCola from "@/components/ListaCola";
 import MiNombre from "@/components/MiNombre";
 import EscuchaIndividual, { useEscuchaIndividual } from "@/components/EscuchaIndividual";
 import { listaIndividual } from "@/lib/escucha-individual";
-import { textoQuienLaPuso, veNombres } from "@/lib/nombres-ocultos";
+import { textoAutor, veNombres } from "@/lib/nombres-ocultos";
 import Miniatura from "@/components/Miniatura";
 import YaSonaron from "@/components/YaSonaron";
 import { BLOQUE_POR_DEFECTO, ordenarPorBloques, turnoActual } from "@/lib/estilos";
@@ -30,6 +30,7 @@ const InvitarPanel = dynamic(() => import("@/components/InvitarPanel"));
 const PanelReproductor = dynamic(() => import("@/components/PanelReproductor"));
 const GestionarSala = dynamic(() => import("@/components/GestionarSala"));
 const ExportarLista = dynamic(() => import("@/components/ExportarLista"));
+import BotonAleatorias from "@/components/BotonAleatorias";
 const FotosSeccion = dynamic(() => import("@/components/FotosSeccion"));
 import { NOMBRE_ROL, segundoActual, type CancionCola, type Participante, type RespuestaEntrada, type SalaPublica } from "@/lib/tipos";
 
@@ -626,6 +627,8 @@ function VistaSala({
                 )}
               </div>
             </div>
+            {/* FR-047: anfitrión y admins añaden canciones parecidas a las de la sala. */}
+            {puede(yo.rol, "anadirAleatorias") && <BotonAleatorias codigo={sala.codigo} token={token} onSesionCaducada={onSesionCaducada} />}
             {aviso && <p role="alert" className="text-sm text-acento">{aviso}</p>}
             {saltada && (
               <p role="status" className="rounded-xl border border-borde px-3.5 py-2.5 text-sm text-suave">
@@ -644,7 +647,7 @@ function VistaSala({
                   cancion={sonando}
                   escuchando={escucha.actual === sonando.id}
                   escuchada={escucha.escuchadas.has(sonando.id)}
-                  quien={textoQuienLaPuso(sonando.anadidaPor, sonando.aliasAnadidaPor, { yoId: yo.id, veNombres: verNombres })}
+                  quien={textoAutor(sonando.anadidaPor, sonando.aliasAnadidaPor, { yoId: yo.id, veNombres: verNombres })}
                   onEscuchar={() => escucha.escuchar(sonando.id)}
                 />
               )}
@@ -741,8 +744,8 @@ function SonandoAhora({
 }) {
   const ahora = useAhora(1000);
   const quienSonando =
-    sonando && (sonando.aliasAnadidaPor || sonando.anadidaPor === yo.id)
-      ? textoQuienLaPuso(sonando.anadidaPor, sonando.aliasAnadidaPor, { yoId: yo.id, veNombres: verNombres })
+    sonando && (sonando.aliasAnadidaPor || sonando.anadidaPor === yo.id || sonando.anadidaPor === null)
+      ? textoAutor(sonando.anadidaPor, sonando.aliasAnadidaPor, { yoId: yo.id, veNombres: verNombres })
       : null;
   const segundo = sonando ? segundoActual(sonando, ahora) : null;
   const transcurrido = segundo === null ? null : Math.floor(segundo);

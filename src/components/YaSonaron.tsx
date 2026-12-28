@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Miniatura from "./Miniatura";
 import { calcularBloqueos, etiquetaBloqueo } from "@/lib/bloqueo";
-import { textoQuienLaPuso, veNombres } from "@/lib/nombres-ocultos";
+import { textoAutor, veNombres } from "@/lib/nombres-ocultos";
 import { puede } from "@/lib/permisos";
 import { useAhora } from "@/lib/useAhora";
 import type { AjustesSala, CancionCola, CancionSonada, Participante } from "@/lib/tipos";
@@ -113,7 +113,7 @@ export default function YaSonaron({ codigo, token, yo, historial, sonando, enCol
                 <p className={`truncate font-medium ${c.saltada ? "text-suave" : ""}`}>{c.titulo}</p>
                 <p className="truncate text-[13px] text-tenue">
                   {[
-                    textoQuienLaPuso(c.anadidaPor, c.aliasAnadidaPor, { yoId: yo.id, veNombres: verNombres }),
+                    textoAutor(c.anadidaPor, c.aliasAnadidaPor, { yoId: yo.id, veNombres: verNombres }),
                     new Date(c.cuando).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
                   ]
                     .filter(Boolean)
