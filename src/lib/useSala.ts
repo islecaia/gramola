@@ -37,6 +37,8 @@ export function useAjustesSala(salaId: string) {
       fotosDesde: typeof data.photos_from === "string" ? data.photos_from : null,
       // Sin la migración 0014, la columna no existe: el reparto está desactivado.
       repartirTurnos: data.share_turns === true,
+      // Sin la migración 0015, la columna no existe: se enseña todo el historial.
+      historialVaciadoEl: typeof data.history_cleared_at === "string" ? data.history_cleared_at : null,
       duracionMaximaMin: data.max_duration_min === undefined ? DURACION_MAX_POR_DEFECTO_MIN : data.max_duration_min,
     });
   }, [salaId]);

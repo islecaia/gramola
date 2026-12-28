@@ -16,6 +16,8 @@ import YaSonaron from "@/components/YaSonaron";
 import { BLOQUE_POR_DEFECTO, ordenarPorBloques, turnoActual } from "@/lib/estilos";
 import { puede } from "@/lib/permisos";
 import BotonAleatorias from "@/components/BotonAleatorias";
+import BotonVaciar from "@/components/BotonVaciar";
+import { historialVisible } from "@/lib/vaciar";
 import { borrarExpulsion, borrarSesion, guardarExpulsion, guardarSesion, leerAliasRecordado, leerExpulsion, leerSesion } from "@/lib/sesion";
 import { estaFuera, expulsionVigente, textoExpulsion, type DatosExpulsion } from "@/lib/expulsion";
 import { supabase } from "@/lib/supabase";
@@ -377,6 +379,9 @@ function VistaSala({
     recargarReproductor();
   }, [recargar, recargarReproductor]);
   const puedeQuitarTodas = puede(yo.rol, "quitarCualquiera");
+  const puedeVaciar = puede(yo.rol, "vaciarListas");
+  // FR-048: «Ya han sonado» enseña lo que sonó después de vaciarla; el turno de estilos sigue usando todo.
+  const historialVisto = historialVisible(historial, ajustes?.historialVaciadoEl ?? null);
   // FR-017: anfitrión y admins pueden arrastrar siempre canciones y, con el modo por estilos, grupos.
   const reordenando = puede(yo.rol, "reordenar") && enCola.length > 1;
 
@@ -616,13 +621,24 @@ function VistaSala({
                     {totalS > 0 && ` · ${formatoMinutos(totalS)}`}
                   </span>
                 )}
-                {(sonando || enCola.length > 0 || historial.length > 0) && (
+                {puedeVaciar && enCola.length > 0 && (
+                  <BotonVaciar
+                    codigo={sala.codigo}
+                    token={token}
+                    peticion={{ lista: "cola", estiloId: null }}
+                    n={enCola.length}
+                    etiqueta="Vaciar la cola"
+                    onSesionCaducada={onSesionCaducada}
+                  />
+                )}
+                {(sonando || enCola.length > 0 || historialVisto.length > 0) && (
                   <ExportarLista
                     sala={{ id: sala.id, codigo: sala.codigo, nombre: ajustes?.nombre ?? sala.nombre }}
                     sonando={sonando}
                     cola={colaOrdenada}
                     estilos={estilos}
                     verNombres={verNombres}
+                    historialVaciadoEl={ajustes?.historialVaciadoEl ?? null}
                   />
                 )}
               </div>
@@ -677,6 +693,7 @@ function VistaSala({
                 onCambiarEstilo={cambiarEstilo}
                 onColocar={colocar}
                 onMoverGrupos={moverGrupos}
+                vaciar={puedeVaciar ? { codigo: sala.codigo, token, onSesionCaducada } : undefined}
               />
             )}
               </>
@@ -687,7 +704,7 @@ function VistaSala({
             codigo={sala.codigo}
             token={token}
             yo={yo}
-            historial={historial}
+            historial={historialVisto}
             sonando={sonando}
             enCola={enCola}
             ajustes={ajustes}

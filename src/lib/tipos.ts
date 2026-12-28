@@ -131,6 +131,8 @@ export interface AjustesSala {
   fotosDesde: string | null;
   /** FR-044: «Repartir turnos» activo (las canciones nuevas entran en su ronda; con estilos, bloques variados). */
   repartirTurnos: boolean;
+  /** FR-048: cuándo se vació «Ya han sonado» (ISO), o null. La lista solo enseña lo que sonó después. */
+  historialVaciadoEl: string | null;
 }
 
 /** Participante de la lista de «Gestionar sala» (FR-019). */
