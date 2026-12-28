@@ -595,18 +595,16 @@ function LateralPantallaGrande({
           </ol>
         )}
       </div>
-      {/* FR-051: el top 3 de quién pone más canciones, debajo de la lista. */}
+      {/* FR-051: el top 3 de quién pone más canciones, en una sola fila compacta para no quitarle sitio a la lista. */}
       {topRanking && topRanking.length > 0 && (
-        <div className="flex shrink-0 flex-col gap-[1.2vh]">
-          <h3 className="text-[clamp(0.8rem,2.2vh,1rem)] font-semibold uppercase tracking-[3px] text-suave">🏆 Top 3</h3>
-          <ol className="flex flex-col gap-[1vh]">
+        <div className="flex shrink-0 flex-col gap-[0.8vh]">
+          <h3 className="text-[clamp(0.7rem,1.8vh,0.875rem)] font-semibold uppercase tracking-[3px] text-suave">🏆 Top 3</h3>
+          <ol className="flex gap-3">
             {topRanking.map((p, i) => (
-              <li key={p.id} className="flex items-baseline gap-3">
-                <span className="text-[clamp(1.125rem,3.3vh,1.5rem)]" aria-label={`Puesto ${i + 1}`}>
-                  {MEDALLAS[i]}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-[clamp(1.125rem,3.3vh,1.5rem)] font-semibold">{p.alias}</span>
-                <span className="font-display text-[clamp(1.125rem,3.3vh,1.5rem)] font-bold text-acento">{p.canciones}</span>
+              <li key={p.id} className="flex min-w-0 flex-1 items-baseline gap-1.5 text-[clamp(0.875rem,2.3vh,1.125rem)]">
+                <span aria-label={`Puesto ${i + 1}`}>{MEDALLAS[i]}</span>
+                <span className="min-w-0 truncate font-semibold">{p.alias}</span>
+                <span className="shrink-0 font-display font-bold text-acento">{p.canciones}</span>
               </li>
             ))}
           </ol>

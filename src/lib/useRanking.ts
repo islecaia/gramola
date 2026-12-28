@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { usePonerseAlDia } from "./useConexion";
 import type { EstadoCancion } from "./tipos";
@@ -26,26 +26,35 @@ export function useCancionesRanking(salaId: string): CancionParaRanking[] {
       .eq("room_id", salaId)
       .in("status", ["queued", "playing", "played", "skipped"])
       .not("added_by", "is", null)
-      .limit(5000);
+      .order("added_at")
+      .limit(1000);
     if (error) return;
     setCanciones(
       (data ?? []).map((f) => ({ anadidaPor: f.added_by as string | null, estado: f.status as EstadoCancion, anadidaEl: f.added_at as string })),
     );
   }, [salaId]);
 
+  // Mezclar, vaciar o reordenar mandan un aviso por canción: se agrupan y se lee una sola vez.
+  const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const leerEnUnRato = useCallback(() => {
+    if (espera.current) clearTimeout(espera.current);
+    espera.current = setTimeout(leer, 500);
+  }, [leer]);
+
   useEffect(() => {
     if (!supabase) return;
     const db = supabase;
     const canal = db
       .channel(`ranking-${salaId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "queue_items", filter: `room_id=eq.${salaId}` }, leer)
+      .on("postgres_changes", { event: "*", schema: "public", table: "queue_items", filter: `room_id=eq.${salaId}` }, leerEnUnRato)
       .subscribe((estado) => {
         if (estado === "SUBSCRIBED" || estado === "CHANNEL_ERROR" || estado === "TIMED_OUT") leer();
       });
     return () => {
+      if (espera.current) clearTimeout(espera.current);
       db.removeChannel(canal);
     };
-  }, [salaId, leer]);
+  }, [salaId, leer, leerEnUnRato]);
 
   usePonerseAlDia(leer);
   return canciones;

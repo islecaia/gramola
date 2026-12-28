@@ -19,6 +19,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/salas/[codi
  * HU8: ajustes de la sala. Solo anfitrión y administradores (FR-017); un invitado los ve pero no los cambia.
  * Cuerpo: { token, modoBloqueo: "minutes" | "permanent", minutosBloqueo?: 0–240 } (FR-012),
  * o solo { token, mostrarFranja: boolean } para enseñar u ocultar la franja del QR en la pantalla grande (FR-034),
+ * o solo { token, mostrarRanking: boolean } para enseñar u ocultar el top 3 del ranking en la franja (FR-051),
  * o solo { token, nombresOcultos: boolean } para que los invitados no vean quién puso cada canción (FR-037),
  * o solo { token, entradaBloqueada: boolean } para que solo entre alguien nuevo con el pase (FR-039),
  * o solo { token, escuchaIndividual: boolean } para que cada uno escuche la lista en su dispositivo (FR-040),

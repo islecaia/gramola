@@ -118,7 +118,7 @@ export default function GestionarSala({ codigo, token, yo, participantes, ajuste
             <Ajustes parte="personas" codigo={codigo} token={token} yo={yo} ajustes={ajustes} onAviso={setAviso} onError={tratarError} />
             <ListaParticipantes codigo={codigo} token={token} yo={yo} participantes={participantes} onAviso={setAviso} onError={tratarError} />
             {/* FR-051: el ranking completo; con nombres ocultos, solo anfitrión y admins. */}
-            {ranking.length > 0 && veNombres(yo.rol, ajustes?.nombresOcultos ?? false) && <ListaRanking ranking={ranking} yo={yo} />}
+            {ranking.length > 0 && ajustes && veNombres(yo.rol, ajustes.nombresOcultos) && <ListaRanking ranking={ranking} yo={yo} />}
           </>
         ) : actual === "sala" ? (
           <Ajustes parte="sala" codigo={codigo} token={token} yo={yo} ajustes={ajustes} onAviso={setAviso} onError={tratarError} />
