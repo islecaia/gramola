@@ -15,8 +15,6 @@ import Miniatura from "@/components/Miniatura";
 import YaSonaron from "@/components/YaSonaron";
 import { BLOQUE_POR_DEFECTO, ordenarPorBloques, turnoActual } from "@/lib/estilos";
 import { puede } from "@/lib/permisos";
-import BotonAleatorias from "@/components/BotonAleatorias";
-import BotonMezclar from "@/components/BotonMezclar";
 import BotonVaciar from "@/components/BotonVaciar";
 import { historialVisible } from "@/lib/vaciar";
 import { borrarExpulsion, borrarSesion, guardarExpulsion, guardarSesion, leerAliasRecordado, leerExpulsion, leerSesion } from "@/lib/sesion";
@@ -622,15 +620,6 @@ function VistaSala({
                     {totalS > 0 && ` · ${formatoMinutos(totalS)}`}
                   </span>
                 )}
-                {puede(yo.rol, "mezclarCola") && enCola.length >= 2 && (
-                  <BotonMezclar
-                    codigo={sala.codigo}
-                    token={token}
-                    n={enCola.length}
-                    repartirActivo={repartir}
-                    onSesionCaducada={onSesionCaducada}
-                  />
-                )}
                 {puedeVaciar && enCola.length > 0 && (
                   <BotonVaciar
                     codigo={sala.codigo}
@@ -653,8 +642,6 @@ function VistaSala({
                 )}
               </div>
             </div>
-            {/* FR-047: anfitrión y admins añaden canciones parecidas a las de la sala. */}
-            {puede(yo.rol, "anadirAleatorias") && <BotonAleatorias codigo={sala.codigo} token={token} onSesionCaducada={onSesionCaducada} />}
             {aviso && <p role="alert" className="text-sm text-acento">{aviso}</p>}
             {saltada && (
               <p role="status" className="rounded-xl border border-borde px-3.5 py-2.5 text-sm text-suave">

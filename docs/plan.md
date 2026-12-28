@@ -232,7 +232,7 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 
 - `mezclar.ts` (puro): `mezclarCola` (las movidas a mano conservan su índice; las demás se barajan en los huecos libres, por estilo si hay modo por estilos) y `textoConfirmarMezcla`.
 - `POST /api/salas/[codigo]/cola/mezclar` (acción `mezclarCola`): lee las `queued` con `select("*")`, mezcla, reparte las mismas `position` (`posicionesReordenadas`) y apaga `share_turns`.
-- `queue_items.moved_by_hand` (migración 0016): la pone a true colocar una canción arrastrándola (PATCH `/cola/[id]`); sin la columna, se coloca sin marca. Mover un grupo no marca. Botón: `BotonMezclar`. Encargo: `gdd/encargos/mezclar.md`.
+- `queue_items.moved_by_hand` (migración 0016): la pone a true colocar una canción arrastrándola (PATCH `/cola/[id]`); sin la columna, se coloca sin marca. Mover un grupo no marca. Botón: `BotonMezclar`, junto a `BotonAleatorias` en la sección «Cola» de Gestionar sala → Lista (no en la cabecera de la cola, a petición de Ismael). Encargo: `gdd/encargos/mezclar.md`.
 
 ## Vaciar y borrar (FR-048, 28/12)
 

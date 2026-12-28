@@ -41,7 +41,7 @@ export default function BotonMezclar({ codigo, token, n, repartirActivo, onSesio
     }
   }
 
-  // La confirmación se abre debajo del botón, por encima de la lista, para no descolocar la cabecera.
+  // La confirmación se abre debajo del botón, por encima de lo demás (está en Gestionar sala → Lista).
   return (
     <div className="relative shrink-0">
       <button
@@ -52,7 +52,7 @@ export default function BotonMezclar({ codigo, token, n, repartirActivo, onSesio
         }}
         aria-expanded={confirmando}
         aria-label="Mezclar la cola"
-        className="min-h-11 rounded-lg px-3 text-[13px] font-medium text-suave hover:text-texto"
+        className="min-h-11 rounded-xl border border-borde px-4 text-base font-semibold"
       >
         🔀 Mezclar
       </button>
@@ -60,7 +60,7 @@ export default function BotonMezclar({ codigo, token, n, repartirActivo, onSesio
         <div
           role="alertdialog"
           aria-label="Mezclar la cola"
-          className="absolute right-0 top-full z-20 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-xl border border-acento/50 bg-superficie p-3 shadow-lg"
+          className="absolute left-0 top-full z-20 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-xl border border-acento/50 bg-superficie p-3 shadow-lg"
         >
           <p className="text-sm font-medium text-texto">{textoConfirmarMezcla(n, repartirActivo)}</p>
           <p className="text-[13px] text-tenue">Las que colocaste arrastrando se quedan en su sitio.</p>
