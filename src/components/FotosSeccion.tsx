@@ -218,7 +218,7 @@ export default function FotosSeccion({ codigo, salaId, token, yo, verNombres, fo
             <div className="flex gap-3">
               <button
                 type="button"
-                disabled={borrandoTodas === "borrando"}
+                disabled={borrandoTodas === "borrando" || ocupado}
                 onClick={borrarTodas}
                 className="min-h-11 flex-1 rounded-xl bg-[#FF7A7A] px-4 text-base font-semibold text-acento-tinta disabled:opacity-60"
               >
