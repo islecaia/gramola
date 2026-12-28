@@ -15,6 +15,7 @@ import Miniatura from "@/components/Miniatura";
 import YaSonaron from "@/components/YaSonaron";
 import { BLOQUE_POR_DEFECTO, ordenarPorBloques, turnoActual } from "@/lib/estilos";
 import { puede } from "@/lib/permisos";
+import BotonAleatorias from "@/components/BotonAleatorias";
 import { borrarExpulsion, borrarSesion, guardarExpulsion, guardarSesion, leerAliasRecordado, leerExpulsion, leerSesion } from "@/lib/sesion";
 import { estaFuera, expulsionVigente, textoExpulsion, type DatosExpulsion } from "@/lib/expulsion";
 import { supabase } from "@/lib/supabase";
@@ -30,7 +31,6 @@ const InvitarPanel = dynamic(() => import("@/components/InvitarPanel"));
 const PanelReproductor = dynamic(() => import("@/components/PanelReproductor"));
 const GestionarSala = dynamic(() => import("@/components/GestionarSala"));
 const ExportarLista = dynamic(() => import("@/components/ExportarLista"));
-import BotonAleatorias from "@/components/BotonAleatorias";
 const FotosSeccion = dynamic(() => import("@/components/FotosSeccion"));
 import { NOMBRE_ROL, segundoActual, type CancionCola, type Participante, type RespuestaEntrada, type SalaPublica } from "@/lib/tipos";
 

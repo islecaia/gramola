@@ -231,7 +231,7 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 ## Aleatorias (FR-047, 28/12)
 
 - `aleatorias.ts` (puro): `artistasDeSala`, `elegirSemillas` (2 artistas al azar) y `elegirAleatorias` (filtros de la sala y que el título o el canal lleven el artista; hasta 5).
-- `POST /api/salas/[codigo]/aleatorias` (acción `anadirAleatorias`): mira las 40 canciones más recientes de la sala, busca 2 artistas en YouTube (`buscarVideos`, con caché de 6 h), aplica bloqueo y duración máxima, detecta el estilo como al añadir y descarta los no admitidos. Inserta al final con `added_by` null. YouTube ya no tiene «relacionados» (2023), por eso se busca por artista.
+- `POST /api/salas/[codigo]/aleatorias` (acción `anadirAleatorias`): mira las 40 canciones más recientes de la sala (en cola, sonando o ya sonadas; las quitadas no cuentan), busca 2 artistas en YouTube (`buscarVideos`, con caché de 6 h), aplica bloqueo y duración máxima, detecta el estilo como al añadir y descarta los no admitidos. Inserta al final con `added_by` null. YouTube ya no tiene «relacionados» (2023), por eso se busca por artista.
 - «Gramola» = `added_by` null: `textoAutor` (en `nombres-ocultos.ts`) lo muestra siempre; `textoQuienLaPuso` no cambia. Botón: `BotonAleatorias`. Encargo: `gdd/encargos/aleatorias.md`.
 
 ## Ordenar «Gestionar sala» (FR-046, 28/12)

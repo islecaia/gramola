@@ -26,11 +26,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
   const { db, sala, yo } = abierta;
   if (!puede(yo.rol, "anadirAleatorias")) return error("Solo el anfitrión o un admin pueden añadir aleatorias.", 403);
 
-  // Lo que hay en la sala: en cola, sonando y lo que ya sonó, lo más reciente primero.
+  // Lo que hay en la sala: en cola, sonando y lo que ya sonó, lo más reciente primero. Las quitadas no cuentan.
   const { data: filas } = await db
     .from("queue_items")
-    .select("youtube_id, title, channel, status")
+    .select("title, channel")
     .eq("room_id", sala.id)
+    .in("status", ["queued", "playing", "played", "skipped"])
     .order("added_at", { ascending: false })
     .limit(CANCIONES_DE_LA_SALA);
   const canciones = (filas ?? []).map((f) => ({ titulo: f.title as string, canal: f.channel as string }));
