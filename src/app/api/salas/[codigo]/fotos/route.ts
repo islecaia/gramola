@@ -1,7 +1,8 @@
-import { EXPULSADO, SIN_SESION, abrirSala, aParticipante, error, marcarActividad, participanteDelToken } from "@/lib/api";
+import { EXPULSADO, SIN_SESION, abrirSala, abrirSalaConSesion, aParticipante, error, marcarActividad, participanteDelToken } from "@/lib/api";
 import { expulsionVigente } from "@/lib/expulsion";
 import { MAX_BYTES_FOTO, MAX_FOTOS_SALA, fotosBloqueadasPara, motivoSubidaNoValida, rutasFoto } from "@/lib/fotos";
-import { BUCKET_FOTOS, contarFotos, fotosDesdeDeSala } from "@/lib/fotos-servidor";
+import { BUCKET_FOTOS, borrarFotosDeSala, contarFotos, fotosDesdeDeSala } from "@/lib/fotos-servidor";
+import { puede } from "@/lib/permisos";
 
 const NO_DISPONIBLE = () => error("Las fotos aún no están disponibles en esta sala. ¿Falta aplicar la migración 0011 en Supabase?", 503);
 
@@ -66,4 +67,19 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
 
   marcarActividad(db, sala.id, yo.id);
   return Response.json({ id }, { status: 201 });
+}
+
+/** FR-045: borra todas las fotos de la sala (filas y archivos). Solo el anfitrión. Cuerpo: { token }. */
+export async function DELETE(request: Request, ctx: RouteContext<"/api/salas/[codigo]/fotos">) {
+  const abierta = await abrirSalaConSesion(request, (await ctx.params).codigo);
+  if (abierta instanceof Response) return abierta;
+  const { db, sala, yo } = abierta;
+  if (!puede(yo.rol, "borrarTodasLasFotos")) return error("Solo el anfitrión puede borrar todas las fotos.", 403);
+
+  await borrarFotosDeSala(db, sala.id);
+  const quedan = await contarFotos(db, sala.id);
+  if (quedan === null) return NO_DISPONIBLE();
+  if (quedan > 0) return error("No se pudieron borrar todas. Inténtalo de nuevo.", 500);
+  marcarActividad(db, sala.id, yo.id);
+  return new Response(null, { status: 204 });
 }

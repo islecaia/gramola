@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CAPA_VENTANA } from "@/lib/capas";
-import { fotosBloqueadasPara, mensajeFotosBloqueadas, motivoOrigenNoValido, nombreDescarga, nombreZip, type Foto } from "@/lib/fotos";
+import { fotosBloqueadasPara, mensajeFotosBloqueadas, motivoOrigenNoValido, textoBorrarTodas, nombreDescarga, nombreZip, type Foto } from "@/lib/fotos";
 import { textoQuienLaPuso } from "@/lib/nombres-ocultos";
-import { puedeBorrarFoto } from "@/lib/permisos";
+import { puede, puedeBorrarFoto } from "@/lib/permisos";
 import { reducirFoto } from "@/lib/reducir-foto";
 import type { Participante } from "@/lib/tipos";
 import { useAhora } from "@/lib/useAhora";
@@ -45,6 +45,30 @@ export default function FotosSeccion({ codigo, salaId, token, yo, verNombres, fo
   const [zip, setZip] = useState<{ hecha: number; total: number } | null>(null);
   const [avisos, setAvisos] = useState<string[]>([]);
   const [abierta, setAbierta] = useState<string | null>(null);
+  const [borrandoTodas, setBorrandoTodas] = useState<"confirmar" | "borrando" | null>(null);
+
+  /** FR-045: el anfitrión borra todas las fotos de la sala de una vez. */
+  async function borrarTodas() {
+    setBorrandoTodas("borrando");
+    setAvisos([]);
+    try {
+      const res = await fetch(`/api/salas/${codigo}/fotos`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      if (!res.ok) {
+        const r = await res.json().catch(() => ({}));
+        if (r.tokenInvalido) return onSesionCaducada();
+        setAvisos([r.error ?? "No se pudieron borrar las fotos."]);
+      }
+    } catch {
+      setAvisos(["No hay conexión: no se ha borrado nada."]);
+    } finally {
+      setBorrandoTodas(null);
+      leer();
+    }
+  }
 
   async function subir(archivos: File[]) {
     if (archivos.length === 0) return;
@@ -186,6 +210,40 @@ export default function FotosSeccion({ codigo, salaId, token, yo, verNombres, fo
         </button>
       )}
       </div>
+
+      {puede(yo.rol, "borrarTodasLasFotos") && total > 0 &&
+        (borrandoTodas ? (
+          <div className="flex flex-col gap-3 rounded-[20px] border border-acento/60 p-4">
+            <p className="text-sm">{textoBorrarTodas(total)}</p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                disabled={borrandoTodas === "borrando" || ocupado}
+                onClick={borrarTodas}
+                className="min-h-11 flex-1 rounded-xl bg-[#FF7A7A] px-4 text-base font-semibold text-acento-tinta disabled:opacity-60"
+              >
+                {borrandoTodas === "borrando" ? "Borrando…" : "Sí, borrar todas"}
+              </button>
+              <button
+                type="button"
+                disabled={borrandoTodas === "borrando"}
+                onClick={() => setBorrandoTodas(null)}
+                className="min-h-11 flex-1 rounded-xl border border-borde px-4 text-base font-semibold disabled:opacity-60"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={ocupado}
+            onClick={() => setBorrandoTodas("confirmar")}
+            className="min-h-11 self-end px-2 text-sm font-semibold text-[#FF7A7A] disabled:opacity-50"
+          >
+            Borrar todas
+          </button>
+        ))}
 
       {avisos.length > 0 && (
         <ul role="alert" className="flex flex-col gap-1 text-sm text-acento">

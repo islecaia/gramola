@@ -228,6 +228,11 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Pantalla: «Eres Ana ✎ · Invitado» en la cabecera (`MiNombre.tsx`). El nombre se sigue en directo con `useParticipantes`; la cola y «Ya han sonado» ya se releen cuando cambia `participants`. El nombre nuevo se guarda en la sesión del dispositivo.
 - Sin cambios en la base de datos. Encargo: `gdd/encargos/mi-nombre.md`.
 
+## Borrar todas las fotos (FR-045, 28/12)
+
+- `DELETE /api/salas/[codigo]/fotos` con `{ token }`: solo la acción `borrarTodasLasFotos` (`host`). Reutiliza `borrarFotosDeSala` y comprueba con `contarFotos` que no queda ninguna. Sin migración.
+- Interfaz: «Borrar todas» en la ventana «Fotos», con confirmación (`textoBorrarTodas`). `useFotos` agrupa los avisos de borrado de Realtime (uno por foto) en una sola lectura. Encargo: `gdd/encargos/borrar-todas-fotos.md`.
+
 ## Repartir turnos (FR-044, 27/12)
 
 - Migración `0014_repartir_turnos.sql`: columna `rooms.share_turns boolean not null default false`.

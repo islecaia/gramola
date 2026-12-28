@@ -26,6 +26,8 @@ const TABLA: Record<Accion, Record<Rol, boolean>> = {
   subirFotosSiempre: { host: true, admin: true, guest: false },
   // Encargo traspasar-anfitrion (FR-042), escenario 2: solo el anfitrión pasa el anfitrión.
   traspasarAnfitrion: { host: true, admin: false, guest: false },
+  // Encargo borrar-todas-fotos (FR-045), escenario 2: solo el anfitrión borra todas las fotos.
+  borrarTodasLasFotos: { host: true, admin: false, guest: false },
 };
 
 describe("puede", () => {
