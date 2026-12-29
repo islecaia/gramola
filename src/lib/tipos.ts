@@ -24,6 +24,8 @@ export interface SesionSala {
   participante: Participante;
   /** La sala tal como se vio al entrar: permite pintarla al momento al volver, mientras se comprueba el token. */
   sala?: SalaPublica;
+  /** FR-054: cuándo se guardó (ISO), para ordenar «Tus salas». Las sesiones antiguas no la tienen. */
+  guardadaEl?: string;
 }
 
 /** Respuesta de las rutas /api/salas y /api/salas/[codigo]/unirse. */

@@ -1,5 +1,6 @@
 import CrearSalaForm from "@/components/CrearSalaForm";
 import UnirseForm from "@/components/UnirseForm";
+import TusSalas from "@/components/TusSalas";
 
 export default function Home() {
   return (
@@ -19,6 +20,7 @@ export default function Home() {
         </p>
       </div>
 
+      <TusSalas />
       <CrearSalaForm />
       <UnirseForm />
     </main>

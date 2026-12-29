@@ -228,6 +228,12 @@ Ismael pidió que, tras un bloque, suene el estilo de la siguiente canción de l
 - Pantalla: «Eres Ana ✎ · Invitado» en la cabecera (`MiNombre.tsx`). El nombre se sigue en directo con `useParticipantes`; la cola y «Ya han sonado» ya se releen cuando cambia `participants`. El nombre nuevo se guarda en la sesión del dispositivo.
 - Sin cambios en la base de datos. Encargo: `gdd/encargos/mi-nombre.md`.
 
+## Cambiar de sala y «Tus salas» (FR-054, 29/12)
+
+- `tus-salas.ts` (puro): `PREFIJO_SESION` y `salasRecordadas`, que saca de los pares de localStorage las sesiones `gramola:sala:*` válidas, la más reciente primero (`SesionSala.guardadaEl`, que rellena `guardarSesion`).
+- `sesion.ts`: `listarSalasRecordadas()` y el evento `gramola:sesiones` al guardar o borrar una sesión. `TusSalas` (portada) lo lee con `useSyncExternalStore`, pregunta a `GET /api/salas/[codigo]` si cada sala sigue activa y marca «Terminada» las que dan 404, con «Quitar de la lista» (`borrarSesion`).
+- En la cabecera de la sala, un `Link` «Cambiar de sala» a `/` al lado del nombre. Sin SQL ni rutas nuevas. Encargo: `gdd/encargos/tus-salas.md`.
+
 ## Ranking (FR-051, 28/12)
 
 - `ranking.ts` (puro): `calcularRanking`, `rankingEnTele`, `TOP_TELE` y `MEDALLAS`.
