@@ -81,7 +81,7 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
   - Participantes: inicial con color, alias («(tú)»), rol (Anfitrión en rosa, Admin en ámbar, Invitado en gris) y los botones «Hacer admin» / «Quitar admin» solo a quien puede usarlos.
   - Ajustes: «Por tiempo» / «Definitivo», minutos con campo numérico (0 a 240) y deslizador (de 5 en 5), texto de la regla y «Guardar». Un invitado ve la regla sin poder cambiarla (HU8 escenario 3). Al final, solo para el anfitrión, «Cerrar sala» con confirmación.
   - Para un invitado se titula «Participantes y reglas».
-- Dónde: en el ordenador, en la columna izquierda debajo del reproductor; en el móvil, debajo de la cabecera con «Fotos» e «Invitar», antes de «Sonando ahora» (FR-053, 29/12).
+- Dónde: en el ordenador, en la columna izquierda debajo del reproductor; en el móvil, debajo del buscador y de «Fotos» e «Invitar», antes de «Sonando ahora» (FR-053, 29/12).
 - Pendiente de FR-017 (no entra en esta tarea): reordenar la cola y pausar/reanudar. Reordenar se hizo el 17/12 (ver «Reordenar la cola»).
 
 ## Sala en el ordenador (16/12)
@@ -89,7 +89,7 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - En el móvil la sala es una sola columna (máx. 448 px). Desde 1024 px de ancho (`lg`) pasa a dos columnas en un contenedor de hasta 1152 px (`max-w-6xl`), con el mismo tema:
   - Izquierda, más ancha (3/5): la sala y el reproductor: cabecera (nombre, código, Invitar), vídeo con «Pantalla grande» y «Dejar de reproducir», y «Gestionar sala» (tarea 7).
   - Derecha (2/5): todo lo de las canciones: arriba del todo «Sonando ahora» con «Saltar canción», y debajo el buscador, «A continuación» con sus avisos y «Ya sonaron».
-- El orden en el móvil: cabecera (con Fotos e Invitar), «Gestionar sala», reproductor, sonando ahora, buscador, cola y ya sonaron.
+- El orden en el móvil (FR-053): cabecera, buscador, Fotos e Invitar, «Gestionar sala», aviso de conexión, reproductor, sonando ahora, cola y ya sonaron. Las dos columnas son `contents` en el móvil y el orden lo dan clases `order` negativas (lo demás queda en 0, en el orden del DOM); en `lg` se quitan con `lg:order-none`.
 
 ## Calidad: tests e integración continua (17/12)
 
