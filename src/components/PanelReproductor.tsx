@@ -192,6 +192,18 @@ function Reproductor({
     siguienteRef.current = siguiente;
   }, [siguiente]);
 
+  // El vídeo llena siempre su caja: si la caja cambia de tamaño (girar el móvil, pantalla grande), se le dice a YouTube.
+  useEffect(() => {
+    const caja = contenedor.current;
+    if (!caja || typeof ResizeObserver === "undefined") return;
+    const observador = new ResizeObserver(() => {
+      const { width, height } = caja.getBoundingClientRect();
+      if (width > 0 && height > 0) reproductor.current?.setSize(Math.round(width), Math.round(height));
+    });
+    observador.observe(caja);
+    return () => observador.disconnect();
+  }, []);
+
   // Crear el reproductor de YouTube una sola vez.
   useEffect(() => {
     let cancelado = false;
@@ -205,7 +217,11 @@ function Reproductor({
           height: "100%",
           playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
           events: {
-            onReady: () => setListo(true),
+            onReady: (e) => {
+              const { width, height } = contenedor.current?.getBoundingClientRect() ?? { width: 0, height: 0 };
+              if (width > 0 && height > 0) e.target.setSize(Math.round(width), Math.round(height));
+              setListo(true);
+            },
             onStateChange: (e) => {
               if (e.data === YT_ESTADO.SONANDO) setBloqueado(false);
               if (e.data === YT_ESTADO.TERMINADO && actual.current && !paradoRef.current) siguienteRef.current(actual.current.id);
@@ -365,9 +381,9 @@ function Reproductor({
         className={grande ? `fixed inset-0 z-50 flex bg-fondo ${mostrarFranja ? "vertical-movil:flex-col" : ""}` : "relative"}
         aria-label={grande ? "Pantalla grande" : undefined}
       >
-      <div className={grande ? `relative min-w-0 flex-1 bg-black ${mostrarFranja ? "vertical-movil:flex vertical-movil:w-full vertical-movil:flex-none vertical-movil:flex-col" : ""}` : "relative aspect-video w-full overflow-hidden rounded-[20px] bg-black"}>
-        {/* FR-056: en el móvil en vertical, con franja, el vídeo mide todo el ancho en 16:9 con un alto fijo (56,25vw, como mucho un 26 % del alto). */}
-        <div ref={contenedor} className={`size-full ${grande && mostrarFranja ? "vertical-movil:h-[min(56.25vw,26vh)] vertical-movil:flex-none" : ""}`} />
+      <div className={grande ? `relative min-w-0 flex-1 bg-black ${mostrarFranja ? "vertical-movil:flex vertical-movil:w-full vertical-movil:flex-col" : ""}` : "relative aspect-video w-full overflow-hidden rounded-[20px] bg-black"}>
+        {/* FR-056: en el móvil en vertical, con franja, el vídeo mide todo el ancho y crece para usar el alto que sobra (como mínimo 56,25vw o un 26 % del alto). */}
+        <div ref={contenedor} className={`size-full [&_iframe]:block [&_iframe]:size-full ${grande && mostrarFranja ? "vertical-movil:h-auto vertical-movil:min-h-[min(56.25vw,26vh)] vertical-movil:flex-1" : ""}`} />
         {grande && sonando && !parado && <InfoSonando cancion={sonando} nombresOcultos={nombresOcultos} debajo={mostrarFranja} />}
         {grande && !mostrarFranja && (
           // FR-034: sin franja, el vídeo ocupa toda la pantalla (YouTube lo encaja sin estirarlo, con bandas negras
@@ -557,7 +573,7 @@ function LateralPantallaGrande({
   }, [codigo]);
 
   return (
-    <aside className="order-first flex w-[min(34vw,460px)] shrink-0 flex-col gap-[3vh] overflow-hidden bg-[#0A090D] px-10 py-[4vh] vertical-movil:order-none vertical-movil:min-h-0 vertical-movil:w-full vertical-movil:flex-1 vertical-movil:gap-[min(1rem,2vh)] vertical-movil:px-5 vertical-movil:py-[min(1rem,2vh)] horizontal-bajo:gap-2.5 horizontal-bajo:px-5 horizontal-bajo:py-3">
+    <aside className="order-first flex w-[min(34vw,460px)] shrink-0 flex-col gap-[3vh] overflow-hidden bg-[#0A090D] px-10 py-[4vh] vertical-movil:order-none vertical-movil:min-h-0 vertical-movil:w-full vertical-movil:flex-initial vertical-movil:gap-[min(1rem,2vh)] vertical-movil:px-5 vertical-movil:py-[min(1rem,2vh)] horizontal-bajo:gap-2.5 horizontal-bajo:px-5 horizontal-bajo:py-3">
       {entradaBloqueada ? (
         <div className="flex flex-col items-center gap-[1.5vh] text-center">
           <h2 className="font-display text-[clamp(1.5rem,4.5vh,2.25rem)] font-bold leading-tight">Entrada cerrada</h2>
@@ -615,7 +631,7 @@ function LateralPantallaGrande({
         </div>
       )}
       {/* Abajo del todo, en la franja: no tapan el vídeo. */}
-      <div className="flex shrink-0 gap-3 vertical-movil:mt-auto">
+      <div className="flex shrink-0 gap-3">
         {onSaltar && (
           <button
             type="button"
