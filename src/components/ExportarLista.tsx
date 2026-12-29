@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CAPA_VENTANA } from "@/lib/capas";
 import type { Estilo } from "@/lib/estilos";
 import { sinNombres } from "@/lib/nombres-ocultos";
@@ -45,6 +45,17 @@ export default function ExportarLista({ sala, sonando, cola, estilos, verNombres
   const [parte, setParte] = useState<ParteLista>("todo");
   const [trabajando, setTrabajando] = useState(false);
   const [aviso, setAviso] = useState("");
+
+  const boton = useRef<HTMLButtonElement>(null);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const yaAbierta = useRef(false);
+
+  // Al abrir, el foco pasa a la ventana; al cerrar, vuelve a «Exportar».
+  useEffect(() => {
+    if (abierto) titulo.current?.focus();
+    else if (yaAbierta.current) boton.current?.focus();
+    yaAbierta.current = abierto;
+  }, [abierto]);
 
   // Escape cierra la ventana (si no está exportando).
   useEffect(() => {
@@ -112,7 +123,7 @@ export default function ExportarLista({ sala, sonando, cola, estilos, verNombres
           nombreArchivo(sala.codigo, ahora, "json"),
           "application/json",
         );
-      // Hecho: se cierra el menú y el aviso queda un momento junto a «Exportar».
+      // Hecho: se cierra la ventana y el aviso queda un momento junto a «Exportar».
       setAbierto(false);
       setAviso(`Exportadas ${canciones.length} ${canciones.length === 1 ? "canción" : "canciones"}.`);
       setTimeout(() => setAviso(""), 4000);
@@ -131,7 +142,9 @@ export default function ExportarLista({ sala, sonando, cola, estilos, verNombres
           setAbierto(!abierto);
           setAviso("");
         }}
+        ref={boton}
         aria-expanded={abierto}
+        aria-haspopup="dialog"
         className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-[13px] font-semibold text-suave hover:text-texto focus-visible:text-texto"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -150,11 +163,11 @@ export default function ExportarLista({ sala, sonando, cola, estilos, verNombres
           role="dialog"
           aria-modal="true"
           aria-labelledby="titulo-exportar"
-          className={`fixed inset-0 ${CAPA_VENTANA} flex items-center justify-center bg-black/60 p-4`}
+          className={`fixed inset-0 ${CAPA_VENTANA} flex items-center justify-center overflow-y-auto bg-black/60 p-4`}
           onClick={() => !trabajando && setAbierto(false)}
         >
         <div className="flex w-full max-w-sm flex-col gap-3 rounded-[24px] bg-superficie p-5" onClick={(e) => e.stopPropagation()}>
-          <h2 id="titulo-exportar" className="font-display text-xl font-bold">
+          <h2 id="titulo-exportar" ref={titulo} tabIndex={-1} className="font-display text-xl font-bold outline-none">
             Exportar la lista
           </h2>
           <div role="radiogroup" aria-label="Qué exportar" className="flex flex-col gap-1">
