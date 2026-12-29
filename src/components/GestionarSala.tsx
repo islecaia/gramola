@@ -1305,7 +1305,8 @@ function DuracionMaxima({
       </div>
       {puedeCambiar && !sinLimite && (
         <>
-          <div className="flex items-center gap-2">
+          {/* En el móvil, «Guardar» baja a su propia línea (no cabía en la fila); en el ordenador, a la derecha. */}
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               aria-label="Un minuto menos"
@@ -1343,7 +1344,7 @@ function DuracionMaxima({
               type="button"
               disabled={!cambiado || guardando}
               onClick={() => minutos !== undefined && guardar(minutos)}
-              className="ml-auto min-h-11 rounded-xl bg-acento px-5 text-base font-semibold text-acento-tinta disabled:opacity-50"
+              className="min-h-11 w-full rounded-xl bg-acento px-5 lg:ml-auto lg:w-auto text-base font-semibold text-acento-tinta disabled:opacity-50"
             >
               {guardando ? "Guardando…" : "Guardar"}
             </button>
