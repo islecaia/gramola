@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { CAPA_VENTANA } from "@/lib/capas";
 import type { Estilo } from "@/lib/estilos";
 import { sinNombres } from "@/lib/nombres-ocultos";
 import { aCsv, aJson, cancionesDeParte, nombreArchivo, type CancionExportada, type ParteLista } from "@/lib/exportar";
@@ -44,6 +45,27 @@ export default function ExportarLista({ sala, sonando, cola, estilos, verNombres
   const [parte, setParte] = useState<ParteLista>("todo");
   const [trabajando, setTrabajando] = useState(false);
   const [aviso, setAviso] = useState("");
+
+  const boton = useRef<HTMLButtonElement>(null);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const yaAbierta = useRef(false);
+
+  // Al abrir, el foco pasa a la ventana; al cerrar, vuelve a «Exportar».
+  useEffect(() => {
+    if (abierto) titulo.current?.focus();
+    else if (yaAbierta.current) boton.current?.focus();
+    yaAbierta.current = abierto;
+  }, [abierto]);
+
+  // Escape cierra la ventana (si no está exportando).
+  useEffect(() => {
+    if (!abierto) return;
+    const alPulsar = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !trabajando) setAbierto(false);
+    };
+    window.addEventListener("keydown", alPulsar);
+    return () => window.removeEventListener("keydown", alPulsar);
+  }, [abierto, trabajando]);
 
   const nombreEstilo = (id: string | null) => estilos?.find((e) => e.id === id)?.nombre ?? null;
   const deCola = (c: CancionCola, lista: "sonando" | "cola"): CancionExportada => ({
@@ -101,7 +123,7 @@ export default function ExportarLista({ sala, sonando, cola, estilos, verNombres
           nombreArchivo(sala.codigo, ahora, "json"),
           "application/json",
         );
-      // Hecho: se cierra el menú y el aviso queda un momento junto a «Exportar».
+      // Hecho: se cierra la ventana y el aviso queda un momento junto a «Exportar».
       setAbierto(false);
       setAviso(`Exportadas ${canciones.length} ${canciones.length === 1 ? "canción" : "canciones"}.`);
       setTimeout(() => setAviso(""), 4000);
@@ -120,8 +142,10 @@ export default function ExportarLista({ sala, sonando, cola, estilos, verNombres
           setAbierto(!abierto);
           setAviso("");
         }}
+        ref={boton}
         aria-expanded={abierto}
-        className="flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-[13px] font-semibold text-suave"
+        aria-haspopup="dialog"
+        className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-[13px] font-semibold text-suave hover:text-texto focus-visible:text-texto"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
           <path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14" />
@@ -134,7 +158,18 @@ export default function ExportarLista({ sala, sonando, cola, estilos, verNombres
         </p>
       )}
       {abierto && (
-        <div className="mt-1 flex w-full min-w-[280px] flex-col gap-3 rounded-[16px] border border-borde bg-superficie p-3">
+        // Ventana centrada por encima de todo, como «Invitar»: la fila de «Vaciar» y «Exportar» no se mueve.
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-exportar"
+          className={`fixed inset-0 ${CAPA_VENTANA} flex items-center justify-center overflow-y-auto bg-black/60 p-4`}
+          onClick={() => !trabajando && setAbierto(false)}
+        >
+        <div className="flex w-full max-w-sm flex-col gap-3 rounded-[24px] bg-superficie p-5" onClick={(e) => e.stopPropagation()}>
+          <h2 id="titulo-exportar" ref={titulo} tabIndex={-1} className="font-display text-xl font-bold outline-none">
+            Exportar la lista
+          </h2>
           <div role="radiogroup" aria-label="Qué exportar" className="flex flex-col gap-1">
             {PARTES.map((p) => (
               <label key={p.valor} className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
@@ -166,6 +201,15 @@ export default function ExportarLista({ sala, sonando, cola, estilos, verNombres
               {aviso}
             </p>
           )}
+          <button
+            type="button"
+            disabled={trabajando}
+            onClick={() => setAbierto(false)}
+            className="min-h-11 rounded-xl border border-borde px-3 text-sm font-semibold text-suave hover:text-texto disabled:opacity-60"
+          >
+            Cancelar
+          </button>
+        </div>
         </div>
       )}
     </div>
