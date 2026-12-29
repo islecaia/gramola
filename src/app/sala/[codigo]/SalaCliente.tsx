@@ -614,6 +614,8 @@ function VistaSala({
               onCambio={alCambiarReproductor}
               onSesionCaducada={onSesionCaducada}
               onSaltar={puedeSaltarAhora ? saltar : undefined}
+              onReiniciar={puedeSaltarAhora ? () => accionSonando("reiniciar") : undefined}
+              onRepetir={puedeSaltarAhora ? (repetir) => accionSonando("repetir", repetir) : undefined}
               saltando={saltando}
               parado={escuchaIndividual}
               mostrarFranja={ajustes?.mostrarFranja ?? true}
