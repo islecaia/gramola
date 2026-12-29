@@ -361,10 +361,11 @@ function Reproductor({
     <div className="flex flex-col gap-2">
       <div
         ref={escenario}
-        className={grande ? "fixed inset-0 z-50 flex bg-fondo vertical-movil:flex-col" : "relative"}
+        // FR-056: en el móvil en vertical, con franja, vídeo arriba y franja debajo; sin franja, el vídeo ocupa toda la pantalla (FR-034).
+        className={grande ? `fixed inset-0 z-50 flex bg-fondo ${mostrarFranja ? "vertical-movil:flex-col" : ""}` : "relative"}
         aria-label={grande ? "Pantalla grande" : undefined}
       >
-      <div className={grande ? "relative min-w-0 flex-1 bg-black vertical-movil:aspect-video vertical-movil:w-full vertical-movil:flex-none" : "relative aspect-video w-full overflow-hidden rounded-[20px] bg-black"}>
+      <div className={grande ? `relative min-w-0 flex-1 bg-black ${mostrarFranja ? "vertical-movil:aspect-video vertical-movil:w-full vertical-movil:flex-none" : ""}` : "relative aspect-video w-full overflow-hidden rounded-[20px] bg-black"}>
         <div ref={contenedor} className="size-full" />
         {grande && sonando && !parado && <InfoSonando cancion={sonando} nombresOcultos={nombresOcultos} />}
         {grande && !mostrarFranja && (
@@ -563,12 +564,12 @@ function LateralPantallaGrande({
       ) : (
         // FR-056: en el móvil, el QR va a la izquierda del título y del código, en una rejilla de dos columnas.
         <div className="flex flex-col items-center gap-[2.5vh] text-center vertical-movil:grid vertical-movil:grid-cols-[auto_1fr] vertical-movil:gap-x-4 vertical-movil:gap-y-1 vertical-movil:text-left horizontal-bajo:grid horizontal-bajo:grid-cols-[auto_1fr] horizontal-bajo:gap-x-3 horizontal-bajo:gap-y-0.5 horizontal-bajo:text-left">
-          <h2 className="font-display text-[clamp(1.5rem,4.5vh,2.25rem)] font-bold leading-tight vertical-movil:self-end vertical-movil:text-2xl horizontal-bajo:self-end horizontal-bajo:text-lg">Escanea y pon tu canción</h2>
+          <h2 className="font-display text-[clamp(1.5rem,4.5vh,2.25rem)] font-bold leading-tight vertical-movil:self-end vertical-movil:text-xl horizontal-bajo:self-end horizontal-bajo:text-lg">Escanea y pon tu canción</h2>
           {qr ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={qr} alt={`QR para entrar en la sala ${codigo}`} className="aspect-square w-full max-w-[min(320px,28vh)] rounded-3xl bg-white p-3 vertical-movil:order-first vertical-movil:row-span-2 vertical-movil:w-32 vertical-movil:max-w-none vertical-movil:rounded-2xl vertical-movil:p-2 horizontal-bajo:order-first horizontal-bajo:row-span-2 horizontal-bajo:w-24 horizontal-bajo:max-w-none horizontal-bajo:rounded-xl horizontal-bajo:p-1.5" />
+            <img src={qr} alt={`QR para entrar en la sala ${codigo}`} className="aspect-square w-full max-w-[min(320px,28vh)] rounded-3xl bg-white p-3 vertical-movil:order-first vertical-movil:row-span-2 vertical-movil:w-28 vertical-movil:max-w-none vertical-movil:rounded-2xl vertical-movil:p-2 horizontal-bajo:order-first horizontal-bajo:row-span-2 horizontal-bajo:w-24 horizontal-bajo:max-w-none horizontal-bajo:rounded-xl horizontal-bajo:p-1.5" />
           ) : (
-            <div className="aspect-square w-full max-w-[min(320px,28vh)] rounded-3xl bg-borde vertical-movil:order-first vertical-movil:row-span-2 vertical-movil:w-32 vertical-movil:max-w-none horizontal-bajo:order-first horizontal-bajo:row-span-2 horizontal-bajo:w-24 horizontal-bajo:max-w-none" />
+            <div className="aspect-square w-full max-w-[min(320px,28vh)] rounded-3xl bg-borde vertical-movil:order-first vertical-movil:row-span-2 vertical-movil:w-28 vertical-movil:max-w-none horizontal-bajo:order-first horizontal-bajo:row-span-2 horizontal-bajo:w-24 horizontal-bajo:max-w-none" />
           )}
           <p className="text-[clamp(1rem,2.8vh,1.25rem)] text-suave vertical-movil:self-start vertical-movil:text-base horizontal-bajo:self-start horizontal-bajo:text-sm">
             o entra con el código <span className="font-display font-bold tracking-[4px] text-texto">{codigo}</span>
@@ -581,14 +582,14 @@ function LateralPantallaGrande({
         {proximas.length === 0 ? (
           <p className="text-xl text-tenue">La cola está vacía.</p>
         ) : (
-          <ol className="flex flex-col gap-[2vh] horizontal-bajo:gap-1">
+          <ol className="flex flex-col gap-[2vh] vertical-movil:gap-2 horizontal-bajo:gap-1">
             {proximas.map((c, i) => (
               <li key={c.id} className="flex items-baseline gap-4">
-                <span className="font-display text-[clamp(1.125rem,3.3vh,1.5rem)] font-bold text-acento horizontal-bajo:text-base">{i + 1}</span>
+                <span className="font-display text-[clamp(1.125rem,3.3vh,1.5rem)] font-bold text-acento vertical-movil:text-lg horizontal-bajo:text-base">{i + 1}</span>
                 <div className="min-w-0">
-                  <p className="truncate text-[clamp(1.125rem,3.3vh,1.5rem)] font-semibold horizontal-bajo:text-base">{c.titulo}</p>
+                  <p className="truncate text-[clamp(1.125rem,3.3vh,1.5rem)] font-semibold vertical-movil:text-lg horizontal-bajo:text-base">{c.titulo}</p>
                   {(c.anadidaPor === null || (!nombresOcultos && c.aliasAnadidaPor)) && (
-                    <p className="truncate text-[clamp(0.875rem,2.5vh,1.125rem)] text-tenue horizontal-bajo:text-xs">la puso {c.anadidaPor === null ? "Gramola" : c.aliasAnadidaPor}</p>
+                    <p className="truncate text-[clamp(0.875rem,2.5vh,1.125rem)] text-tenue vertical-movil:text-sm horizontal-bajo:text-xs">la puso {c.anadidaPor === null ? "Gramola" : c.aliasAnadidaPor}</p>
                   )}
                 </div>
               </li>
