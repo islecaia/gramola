@@ -581,14 +581,14 @@ function LateralPantallaGrande({
         {proximas.length === 0 ? (
           <p className="text-xl text-tenue">La cola está vacía.</p>
         ) : (
-          <ol className="flex flex-col gap-[2vh]">
+          <ol className="flex flex-col gap-[2vh] horizontal-bajo:gap-1">
             {proximas.map((c, i) => (
               <li key={c.id} className="flex items-baseline gap-4">
-                <span className="font-display text-[clamp(1.125rem,3.3vh,1.5rem)] font-bold text-acento">{i + 1}</span>
+                <span className="font-display text-[clamp(1.125rem,3.3vh,1.5rem)] font-bold text-acento horizontal-bajo:text-base">{i + 1}</span>
                 <div className="min-w-0">
-                  <p className="truncate text-[clamp(1.125rem,3.3vh,1.5rem)] font-semibold">{c.titulo}</p>
+                  <p className="truncate text-[clamp(1.125rem,3.3vh,1.5rem)] font-semibold horizontal-bajo:text-base">{c.titulo}</p>
                   {(c.anadidaPor === null || (!nombresOcultos && c.aliasAnadidaPor)) && (
-                    <p className="truncate text-[clamp(0.875rem,2.5vh,1.125rem)] text-tenue">la puso {c.anadidaPor === null ? "Gramola" : c.aliasAnadidaPor}</p>
+                    <p className="truncate text-[clamp(0.875rem,2.5vh,1.125rem)] text-tenue horizontal-bajo:text-xs">la puso {c.anadidaPor === null ? "Gramola" : c.aliasAnadidaPor}</p>
                   )}
                 </div>
               </li>
