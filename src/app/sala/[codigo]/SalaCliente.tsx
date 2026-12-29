@@ -511,7 +511,7 @@ function VistaSala({
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-5 pb-10 pt-10 lg:max-w-6xl lg:px-8">
       {/*
-        Móvil: una columna, en el orden de siempre y con «Gestionar sala» al final. Ordenador (lg): dos
+        Móvil: una columna, con «Gestionar sala» justo debajo de la cabecera (FR-053). Ordenador (lg): dos
         columnas. A la izquierda, más ancha, la sala y el reproductor (cabecera, vídeo y «Gestionar
         sala»); a la derecha, todo lo de las canciones («Sonando ahora» arriba, buscador, cola y «Ya sonaron»).
       */}
@@ -557,6 +557,9 @@ function VistaSala({
             </div>
           </header>
 
+          {/* FR-053: en el móvil, «Gestionar sala» justo debajo de Fotos e Invitar. */}
+          <div className="lg:hidden">{gestion}</div>
+
           {(sinRed || desconectado) && (
             <p role="status" className="rounded-xl border border-borde px-4 py-2.5 text-sm text-suave">
               {sinRed ? "Sin conexión. Cuando vuelva, la cola se pondrá al día sola." : "Reconectando…"}
@@ -590,7 +593,7 @@ function VistaSala({
             />
           )}
 
-          {/* En el ordenador, debajo del reproductor; en el móvil, al final (ver abajo). */}
+          {/* En el ordenador, debajo del reproductor; en el móvil, debajo de la cabecera (ver arriba). */}
           <div className="hidden lg:block">{gestion}</div>
         </div>
 
@@ -728,8 +731,6 @@ function VistaSala({
             ajustes={ajustes}
             onSesionCaducada={onSesionCaducada}
           />
-
-          <div className="lg:hidden">{gestion}</div>
         </div>
       </div>
 
