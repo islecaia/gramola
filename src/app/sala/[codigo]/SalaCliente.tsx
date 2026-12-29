@@ -650,7 +650,7 @@ function VistaSala({
             {/* FR-050: fila 1, el resumen y las acciones; fila 2, el título (lo pidió Ismael el 28/12). */}
             {(enCola.length > 0 || sonando || historialVisto.length > 0) && (
             <div className="flex items-start justify-between gap-3">
-              <span className="pt-3 text-[13px] text-tenue">
+              <span className="whitespace-nowrap pt-3 text-[13px] text-tenue">
                 {enCola.length > 0 && (
                   <>
                     {enCola.length} {enCola.length === 1 ? "canción" : "canciones"}
