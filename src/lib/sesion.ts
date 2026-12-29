@@ -1,9 +1,21 @@
 "use client";
 
 import type { SesionSala } from "./tipos";
+import { PREFIJO_SESION, salasRecordadas, type SalaRecordada } from "./tus-salas";
 
 const CLAVE_ALIAS = "gramola:alias";
-const claveSala = (codigo: string) => `gramola:sala:${codigo}`;
+const claveSala = (codigo: string) => `${PREFIJO_SESION}${codigo}`;
+
+/** FR-054: evento que avisa a «Tus salas» de que una sesión se ha guardado o borrado en esta pestaña. */
+export const AVISO_SESIONES = "gramola:sesiones";
+
+function avisar() {
+  try {
+    window.dispatchEvent(new Event(AVISO_SESIONES));
+  } catch {
+    // Fuera del navegador no hay a quién avisar.
+  }
+}
 
 export function leerSesion(codigo: string): SesionSala | null {
   try {
@@ -15,12 +27,28 @@ export function leerSesion(codigo: string): SesionSala | null {
 }
 
 export function guardarSesion(codigo: string, sesion: SesionSala) {
-  localStorage.setItem(claveSala(codigo), JSON.stringify(sesion));
+  localStorage.setItem(claveSala(codigo), JSON.stringify({ ...sesion, guardadaEl: new Date().toISOString() }));
   localStorage.setItem(CLAVE_ALIAS, sesion.participante.alias);
+  avisar();
 }
 
 export function borrarSesion(codigo: string) {
   localStorage.removeItem(claveSala(codigo));
+  avisar();
+}
+
+/** FR-054: las salas con sesión guardada en este dispositivo, la más reciente primero. */
+export function listarSalasRecordadas(): SalaRecordada[] {
+  try {
+    const entradas: [string, string | null][] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const clave = localStorage.key(i);
+      if (clave) entradas.push([clave, localStorage.getItem(clave)]);
+    }
+    return salasRecordadas(entradas);
+  } catch {
+    return [];
+  }
 }
 
 export function leerAliasRecordado(): string {

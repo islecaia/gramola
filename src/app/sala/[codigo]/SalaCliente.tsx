@@ -552,7 +552,13 @@ function VistaSala({
           {/* FR-052: en el ordenador, Fotos e Invitar a la derecha; en el móvil van debajo del buscador (FR-053). */}
           <header className="-order-5 flex flex-col gap-3 lg:order-none lg:flex-row lg:items-start lg:justify-between">
             <div className="min-w-0">
-              <h1 className="truncate font-display text-[26px] font-bold tracking-tight">{ajustes?.nombre ?? sala.nombre}</h1>
+              {/* FR-054: «Cambiar de sala» lleva a la portada sin borrar la sesión ni tocar el servidor. */}
+              <div className="flex items-center gap-3">
+                <h1 className="min-w-0 truncate font-display text-[26px] font-bold tracking-tight">{ajustes?.nombre ?? sala.nombre}</h1>
+                <Link href="/" className="flex min-h-11 shrink-0 items-center text-sm font-semibold text-acento">
+                  Cambiar de sala
+                </Link>
+              </div>
               <p className="text-sm text-suave">
                 Código <span className="font-display font-bold tracking-[2px] text-texto">{sala.codigo}</span>
                 {enLaSala && ` · ${enLaSala.length} en la sala`}
