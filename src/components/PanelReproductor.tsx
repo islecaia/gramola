@@ -255,6 +255,8 @@ function Reproductor({
       // y se pasa a la siguiente en lugar de empezarla otra vez.
       if (sonando.duracionS > 0 && transcurrido >= sonando.duracionS - 3) {
         yt.stopVideo();
+        // Sin vídeo cargado: si el servidor la vuelve a empezar (🔁, FR-058), se cargará entonces desde el principio.
+        cargado.current = null;
         siguienteRef.current(sonando.id);
         return;
       }
@@ -273,12 +275,16 @@ function Reproductor({
   const inicioVisto = useRef<string | null>(null);
   useEffect(() => {
     const yt = reproductor.current;
+    const marca = sonando ? `${sonando.id}|${sonando.inicio}` : null;
     if (!listo || !yt || parado || !sonando || cargado.current !== sonando.id) {
-      inicioVisto.current = sonando?.inicio ?? null;
+      inicioVisto.current = marca;
       return;
     }
-    if (sonando.inicio === inicioVisto.current) return;
-    inicioVisto.current = sonando.inicio;
+    if (marca === inicioVisto.current) return;
+    const mismaCancion = inicioVisto.current?.startsWith(`${sonando.id}|`) ?? false;
+    inicioVisto.current = marca;
+    // Una canción nueva ya la carga «seguir a la cola»: aquí solo se atiende el cambio de inicio de la misma.
+    if (!mismaCancion) return;
     if (sonando.pausadaEnS !== null) return;
     const transcurrido = segundoActual(sonando, Date.now()) ?? 0;
     const terminado = yt.getPlayerState() === YT_ESTADO.TERMINADO;
