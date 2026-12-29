@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { RECIENTES_PARA_TURNO } from "./estilos";
 import { supabase } from "./supabase";
-import { MOTIVO_MANUAL, type CancionCola, type CancionSaltada, type CancionSonada, type EstadoCancion } from "./tipos";
+import { MARCA_REPETIR, MOTIVO_MANUAL, type CancionCola, type CancionSaltada, type CancionSonada, type EstadoCancion } from "./tipos";
 import { usePonerseAlDia } from "./useConexion";
 
 interface FilaCola {
@@ -18,6 +18,7 @@ interface FilaCola {
   started_at: string | null;
   // Mientras suena, played_at marca que el vídeo está parado (ver acción «posicion» del reproductor).
   played_at: string | null;
+  skip_reason: string | null;
   style_id: string | null;
   added_at: string;
   participants: { alias: string } | null;
@@ -56,7 +57,7 @@ export function useCola(salaId: string) {
     const [{ data, error }, { data: sonadas }] = await Promise.all([
       supabase
         .from("queue_items")
-        .select("id, youtube_id, title, channel, duration_s, thumbnail, added_by, status, started_at, played_at, style_id, added_at, participants(alias)")
+        .select("id, youtube_id, title, channel, duration_s, thumbnail, added_by, status, started_at, played_at, skip_reason, style_id, added_at, participants(alias)")
         .eq("room_id", salaId)
         .in("status", ["playing", "queued"])
         .order("position"),
@@ -108,6 +109,7 @@ export function useCola(salaId: string) {
             : null,
         estiloId: f.style_id,
         anadidaEl: f.added_at,
+        repetir: f.status === "playing" && f.skip_reason === MARCA_REPETIR,
       })),
     );
   }, [salaId]);

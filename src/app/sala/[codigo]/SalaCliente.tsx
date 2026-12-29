@@ -379,6 +379,27 @@ function VistaSala({
       setSaltando(false);
     }
   }
+  /** FR-058: ↺ la que suena vuelve al principio; 🔁 se repetirá una vez al acabar (o se quita la marca). */
+  async function accionSonando(accion: "reiniciar" | "repetir", repetir?: boolean) {
+    if (!sonando) return;
+    setSaltando(true);
+    setAviso("");
+    try {
+      const res = await fetch(`/api/salas/${sala.codigo}/reproductor`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, accion, cancion: sonando.id, repetir }),
+      });
+      const datos = await res.json().catch(() => ({}));
+      if (datos.tokenInvalido) onSesionCaducada();
+      else if (!res.ok) setAviso(datos.error ?? "No se pudo hacer.");
+      recargar();
+    } catch {
+      setAviso("No hay conexión: no se ha podido hacer.");
+    } finally {
+      setSaltando(false);
+    }
+  }
   const { estado: estadoReproductor, alias: aliasReproductor, recargar: recargarReproductor } = useEstadoReproductor(sala.id);
   const puedeReproducir = puede(yo.rol, "reproducir") && supabase !== null;
   const alCambiarReproductor = useCallback(() => {
@@ -593,6 +614,8 @@ function VistaSala({
               onCambio={alCambiarReproductor}
               onSesionCaducada={onSesionCaducada}
               onSaltar={puedeSaltarAhora ? saltar : undefined}
+              onReiniciar={puedeSaltarAhora ? () => accionSonando("reiniciar") : undefined}
+              onRepetir={puedeSaltarAhora ? (repetir) => accionSonando("repetir", repetir) : undefined}
               saltando={saltando}
               parado={escuchaIndividual}
               mostrarFranja={ajustes?.mostrarFranja ?? true}
@@ -630,6 +653,8 @@ function VistaSala({
               verNombres={verNombres}
               hayCola={enCola.length > 0}
               onSaltar={puedeSaltarAhora ? saltar : undefined}
+              onReiniciar={puedeSaltarAhora ? () => accionSonando("reiniciar") : undefined}
+              onRepetir={puedeSaltarAhora ? (repetir) => accionSonando("repetir", repetir) : undefined}
               saltando={saltando}
             />
           )}
@@ -785,6 +810,8 @@ function SonandoAhora({
   verNombres,
   hayCola,
   onSaltar,
+  onReiniciar,
+  onRepetir,
   saltando,
 }: {
   sonando: CancionCola | null;
@@ -793,6 +820,9 @@ function SonandoAhora({
   hayCola: boolean;
   /** Solo para anfitrión y admins (FR-017). */
   onSaltar?: () => void;
+  /** FR-058 ↺ y 🔁: solo para anfitrión y admins, sin escucha individual. */
+  onReiniciar?: () => void;
+  onRepetir?: (repetir: boolean) => void;
   saltando: boolean;
 }) {
   const ahora = useAhora(1000);
@@ -836,18 +866,46 @@ function SonandoAhora({
               </div>
             </div>
           )}
+          {sonando.repetir && (
+            <p className="text-sm font-medium text-acento">🔁 Se repetirá una vez</p>
+          )}
+          {(onReiniciar || onRepetir || onSaltar) && (
+          <div className="flex justify-end gap-2">
+          {onReiniciar && (
+            <button
+              type="button"
+              onClick={onReiniciar}
+              disabled={saltando}
+              className="flex min-h-11 min-w-0 flex-auto items-center justify-center gap-1 rounded-xl border border-borde px-2 text-sm font-medium whitespace-nowrap disabled:opacity-60"
+            >
+              <span aria-hidden="true">↺</span> Al inicio
+            </button>
+          )}
+          {onRepetir && (
+            <button
+              type="button"
+              onClick={() => onRepetir(!sonando.repetir)}
+              disabled={saltando}
+              aria-pressed={sonando.repetir ?? false}
+              className={`flex min-h-11 min-w-0 flex-auto items-center justify-center gap-1 rounded-xl border px-2 text-sm font-medium whitespace-nowrap disabled:opacity-60 ${sonando.repetir ? "border-acento text-acento" : "border-borde"}`}
+            >
+              <span aria-hidden="true">🔁</span> {sonando.repetir ? "No repetir" : "Repetir"}
+            </button>
+          )}
           {onSaltar && (
             <button
               type="button"
               onClick={onSaltar}
               disabled={saltando}
-              className="flex min-h-11 items-center justify-center gap-2 self-end rounded-xl border border-borde px-4 text-base font-medium disabled:opacity-60"
+              className="flex min-h-11 min-w-0 flex-auto items-center justify-center gap-1 rounded-xl border border-borde px-2 text-sm font-medium whitespace-nowrap disabled:opacity-60"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M5 5.5v13a1 1 0 0 0 1.5.86L16 13.7V18a1 1 0 0 0 2 0V6a1 1 0 0 0-2 0v4.3L6.5 4.64A1 1 0 0 0 5 5.5Z" />
               </svg>
-              {saltando ? "Saltando…" : "Saltar canción"}
+              {saltando ? "…" : onReiniciar ? "Saltar" : "Saltar canción"}
             </button>
+          )}
+          </div>
           )}
         </>
       ) : hayCola ? (

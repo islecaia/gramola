@@ -25,6 +25,9 @@ interface Props {
   onSesionCaducada: () => void;
   /** FR-017: pasar a la siguiente canción (lo mismo que «Saltar canción»), junto al vídeo y en la pantalla grande. */
   onSaltar?: () => void;
+  /** FR-058: ↺ y 🔁 también en la pantalla grande (solo anfitrión y admins, sin escucha individual). */
+  onReiniciar?: () => void;
+  onRepetir?: (repetir: boolean) => void;
   saltando?: boolean;
   /** FR-034: si la pantalla grande enseña la franja con el QR y «A continuación» (ajuste de la sala). */
   mostrarFranja?: boolean;
@@ -141,6 +144,8 @@ function Reproductor({
   onCambio,
   onSesionCaducada,
   onSaltar,
+  onReiniciar,
+  onRepetir,
   saltando,
   mostrarFranja = true,
   nombresOcultos = false,
@@ -255,6 +260,8 @@ function Reproductor({
       // y se pasa a la siguiente en lugar de empezarla otra vez.
       if (sonando.duracionS > 0 && transcurrido >= sonando.duracionS - 3) {
         yt.stopVideo();
+        // Sin vídeo cargado: si el servidor la vuelve a empezar (🔁, FR-058), se cargará entonces desde el principio.
+        cargado.current = null;
         siguienteRef.current(sonando.id);
         return;
       }
@@ -267,6 +274,30 @@ function Reproductor({
     yt.stopVideo();
     if (hayCola) siguienteRef.current();
   }, [listo, sonando, hayCola, parado]);
+
+  // FR-058: si la misma canción cambia de inicio en el servidor (↺ desde el principio, o 🔁 al repetirse),
+  // el vídeo salta a ese segundo. Los avisos de pausa del propio reproductor apenas lo mueven y no hacen saltar.
+  const inicioVisto = useRef<string | null>(null);
+  useEffect(() => {
+    const yt = reproductor.current;
+    const marca = sonando ? `${sonando.id}|${sonando.inicio}` : null;
+    if (!listo || !yt || parado || !sonando || cargado.current !== sonando.id) {
+      inicioVisto.current = marca;
+      return;
+    }
+    if (marca === inicioVisto.current) return;
+    const mismaCancion = inicioVisto.current?.startsWith(`${sonando.id}|`) ?? false;
+    inicioVisto.current = marca;
+    // Una canción nueva ya la carga «seguir a la cola»: aquí solo se atiende el cambio de inicio de la misma.
+    if (!mismaCancion) return;
+    if (sonando.pausadaEnS !== null) return;
+    const transcurrido = segundoActual(sonando, Date.now()) ?? 0;
+    const terminado = yt.getPlayerState() === YT_ESTADO.TERMINADO;
+    if (terminado || Math.abs(yt.getCurrentTime() - transcurrido) > 3) {
+      yt.seekTo(transcurrido, true);
+      yt.playVideo();
+    }
+  }, [listo, sonando, parado]);
 
   /**
    * Dice al servidor en qué segundo va el vídeo y si está parado. Parado: la barra de «Sonando ahora»
@@ -390,6 +421,27 @@ function Reproductor({
           // si la pantalla no es 16:9). Quedan «Siguiente» y «Salir» en una esquina, pequeños y semitransparentes:
           // no se esconden solos porque el ratón sobre el vídeo de YouTube no se puede detectar y se perderían.
           <div className="absolute right-4 top-14 z-10 flex gap-2 opacity-60 transition-opacity hover:opacity-100 focus-within:opacity-100">
+            {onReiniciar && sonando && (
+              <button
+                type="button"
+                onClick={onReiniciar}
+                disabled={saltando}
+                className="flex h-11 items-center gap-1.5 rounded-xl bg-black/70 px-3.5 text-sm font-semibold disabled:opacity-60"
+              >
+                <span aria-hidden="true">↺</span> Al inicio
+              </button>
+            )}
+            {onRepetir && sonando && (
+              <button
+                type="button"
+                onClick={() => onRepetir(!sonando.repetir)}
+                disabled={saltando}
+                aria-pressed={sonando.repetir ?? false}
+                className={`flex h-11 items-center gap-1.5 rounded-xl bg-black/70 px-3.5 text-sm font-semibold disabled:opacity-60 ${sonando.repetir ? "text-acento" : ""}`}
+              >
+                <span aria-hidden="true">🔁</span> {sonando.repetir ? "No repetir" : "Repetir"}
+              </button>
+            )}
             {onSaltar && sonando && (
               <button
                 type="button"
@@ -465,6 +517,9 @@ function Reproductor({
           topRanking={topRanking}
           onSalir={salirPantallaGrande}
           onSaltar={onSaltar && sonando ? onSaltar : undefined}
+          onReiniciar={onReiniciar && sonando ? onReiniciar : undefined}
+          onRepetir={onRepetir && sonando ? () => onRepetir(!sonando.repetir) : undefined}
+          repetir={sonando?.repetir ?? false}
           saltando={saltando}
         />
       )}
@@ -548,6 +603,9 @@ function LateralPantallaGrande({
   topRanking,
   onSalir,
   onSaltar,
+  onReiniciar,
+  onRepetir,
+  repetir,
   saltando,
 }: {
   codigo: string;
@@ -558,6 +616,10 @@ function LateralPantallaGrande({
   onSalir: () => void;
   /** Solo anfitrión y admins, y solo mientras suena algo. */
   onSaltar?: () => void;
+  /** FR-058: ↺ y 🔁, encima de «Siguiente» y «Salir». */
+  onReiniciar?: () => void;
+  onRepetir?: () => void;
+  repetir: boolean;
   saltando?: boolean;
 }) {
   const [qr, setQr] = useState("");
@@ -631,6 +693,31 @@ function LateralPantallaGrande({
         </div>
       )}
       {/* Abajo del todo, en la franja: no tapan el vídeo. */}
+      {(onReiniciar || onRepetir) && (
+        <div className="flex shrink-0 gap-3">
+          {onReiniciar && (
+            <button
+              type="button"
+              onClick={onReiniciar}
+              disabled={saltando}
+              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-borde text-sm font-semibold disabled:opacity-60"
+            >
+              <span aria-hidden="true">↺</span> Al inicio
+            </button>
+          )}
+          {onRepetir && (
+            <button
+              type="button"
+              onClick={onRepetir}
+              disabled={saltando}
+              aria-pressed={repetir}
+              className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border text-sm font-semibold disabled:opacity-60 ${repetir ? "border-acento text-acento" : "border-borde"}`}
+            >
+              <span aria-hidden="true">🔁</span> {repetir ? "No repetir" : "Repetir"}
+            </button>
+          )}
+        </div>
+      )}
       <div className="flex shrink-0 gap-3">
         {onSaltar && (
           <button

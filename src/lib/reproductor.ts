@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { primeraEnCola } from "./modo-estilos";
+import { cambiosPosicion as cambiosPosicionDesde } from "./posicion";
 import { limpiarTexto } from "./sala";
-import { MOTIVO_MANUAL, REPRODUCTOR_CADUCA_MS } from "./tipos";
+import { MARCA_REPETIR, MOTIVO_MANUAL, REPRODUCTOR_CADUCA_MS } from "./tipos";
 
 /**
  * HU4: lógica del dispositivo reproductor y del paso de una canción a otra, separada de la ruta
@@ -44,6 +45,43 @@ export async function aliasDe(db: SupabaseClient, participanteId: string | null)
 
 /** Posición del vídeo (FR-022): ver `posicion.ts`. */
 export { cambiosPosicion } from "./posicion";
+
+/**
+ * FR-058 🔁: marca en `skip_reason` de la que suena para que, al acabar, vuelva a empezar una vez (elección de Ismael, 29/12:
+ * sin SQL; el índice `queue_items_no_dup_idx` no deja meter una copia en la cola). Ese dato solo se usaba en las saltadas.
+ */
+export { MARCA_REPETIR };
+
+/**
+ * FR-058 ↺: la que suena vuelve al segundo 0 y sigue sonando (también si estaba en pausa). true si era la que suena,
+ * false si no (otra petición ya pasó de canción, u otra sala), undefined si falla la base de datos.
+ */
+export async function reiniciarCancion(db: SupabaseClient, salaId: string, cancionId: string, ahora: Date): Promise<boolean | undefined> {
+  const { data, error } = await db
+    .from("queue_items")
+    .update(cambiosPosicionDesde(0, false, ahora))
+    .eq("id", cancionId)
+    .eq("room_id", salaId)
+    .eq("status", "playing")
+    .select("id")
+    .maybeSingle();
+  if (error) return undefined;
+  return data !== null;
+}
+
+/** FR-058 🔁: pone (o quita) la marca «se repetirá una vez» en la que suena. Mismo resultado que `reiniciarCancion`. */
+export async function marcarRepetir(db: SupabaseClient, salaId: string, cancionId: string, repetir: boolean): Promise<boolean | undefined> {
+  const { data, error } = await db
+    .from("queue_items")
+    .update({ skip_reason: repetir ? MARCA_REPETIR : null })
+    .eq("id", cancionId)
+    .eq("room_id", salaId)
+    .eq("status", "playing")
+    .select("id")
+    .maybeSingle();
+  if (error) return undefined;
+  return data !== null;
+}
 
 /**
  * FR-038 «Poner ya»: anfitrión o admin hacen sonar al momento una canción de la cola. La que sonaba queda saltada
@@ -107,12 +145,38 @@ export async function pasarALaSiguiente(
   // 1. Cerrar la que sonaba (solo si sigue sonando: dos avisos seguidos no hacen nada dos veces).
   if (typeof cuerpo.terminada === "string" && cuerpo.terminada) {
     const motivo = limpiarTexto(cuerpo.motivo, 120);
-    await db
-      .from("queue_items")
-      .update(motivo ? { status: "skipped", played_at: marca, skip_reason: motivo } : { status: "played", played_at: marca })
-      .eq("id", cuerpo.terminada)
-      .eq("room_id", salaId)
-      .eq("status", "playing");
+    if (motivo) {
+      // Saltada: se salta siempre, también con la marca de 🔁 (FR-058).
+      await db
+        .from("queue_items")
+        .update({ status: "skipped", played_at: marca, skip_reason: motivo })
+        .eq("id", cuerpo.terminada)
+        .eq("room_id", salaId)
+        .eq("status", "playing");
+    } else {
+      const { data: cerrada } = await db
+        .from("queue_items")
+        .update({ status: "played", played_at: marca })
+        .eq("id", cuerpo.terminada)
+        .eq("room_id", salaId)
+        .eq("status", "playing")
+        .is("skip_reason", null)
+        .select("id")
+        .maybeSingle();
+      // FR-058 🔁: con la marca, no se cierra: vuelve a empezar una vez, ya sin la marca.
+      if (!cerrada) {
+        const { data: repetida } = await db
+          .from("queue_items")
+          .update({ ...cambiosPosicionDesde(0, false, ahora), skip_reason: null })
+          .eq("id", cuerpo.terminada)
+          .eq("room_id", salaId)
+          .eq("status", "playing")
+          .eq("skip_reason", MARCA_REPETIR)
+          .select("id")
+          .maybeSingle();
+        if (repetida) return cuerpo.terminada;
+      }
+    }
   }
 
   // 2. Si ya hay otra sonando (p. ej. otra petición llegó antes), se devuelve esa.
