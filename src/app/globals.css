@@ -1,9 +1,5 @@
 @import "tailwindcss";
 
-/* FR-056: la pantalla grande en el móvil. En vertical, vídeo arriba y franja debajo; en horizontal y bajo, franja compacta. */
-@custom-variant vertical-movil (@media (orientation: portrait) and (max-width: 767px));
-@custom-variant horizontal-bajo (@media (orientation: landscape) and (max-height: 500px));
-
 @theme inline {
   --color-fondo: #0e0d12;
   --color-superficie: #1a1822;

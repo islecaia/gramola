@@ -192,18 +192,6 @@ function Reproductor({
     siguienteRef.current = siguiente;
   }, [siguiente]);
 
-  // El vídeo llena siempre su caja: si la caja cambia de tamaño (girar el móvil, pantalla grande), se le dice a YouTube.
-  useEffect(() => {
-    const caja = contenedor.current;
-    if (!caja || typeof ResizeObserver === "undefined") return;
-    const observador = new ResizeObserver(() => {
-      const { width, height } = caja.getBoundingClientRect();
-      if (width > 0 && height > 0) reproductor.current?.setSize(Math.round(width), Math.round(height));
-    });
-    observador.observe(caja);
-    return () => observador.disconnect();
-  }, []);
-
   // Crear el reproductor de YouTube una sola vez.
   useEffect(() => {
     let cancelado = false;
@@ -217,11 +205,7 @@ function Reproductor({
           height: "100%",
           playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
           events: {
-            onReady: (e) => {
-              const { width, height } = contenedor.current?.getBoundingClientRect() ?? { width: 0, height: 0 };
-              if (width > 0 && height > 0) e.target.setSize(Math.round(width), Math.round(height));
-              setListo(true);
-            },
+            onReady: () => setListo(true),
             onStateChange: (e) => {
               if (e.data === YT_ESTADO.SONANDO) setBloqueado(false);
               if (e.data === YT_ESTADO.TERMINADO && actual.current && !paradoRef.current) siguienteRef.current(actual.current.id);
@@ -377,14 +361,12 @@ function Reproductor({
     <div className="flex flex-col gap-2">
       <div
         ref={escenario}
-        // FR-056: en el móvil en vertical, con franja, vídeo arriba y franja debajo; sin franja, el vídeo ocupa toda la pantalla (FR-034).
-        className={grande ? `fixed inset-0 z-50 flex bg-fondo ${mostrarFranja ? "vertical-movil:flex-col" : ""}` : "relative"}
+        className={grande ? "fixed inset-0 z-50 flex bg-fondo" : "relative"}
         aria-label={grande ? "Pantalla grande" : undefined}
       >
-      <div className={grande ? `relative min-w-0 flex-1 bg-black ${mostrarFranja ? "vertical-movil:flex vertical-movil:w-full vertical-movil:flex-col" : ""}` : "relative aspect-video w-full overflow-hidden rounded-[20px] bg-black"}>
-        {/* FR-056: en el móvil en vertical, con franja, el vídeo mide todo el ancho y crece para usar el alto que sobra (como mínimo 56,25vw o un 26 % del alto). */}
-        <div ref={contenedor} className={`size-full [&_iframe]:block [&_iframe]:size-full ${grande && mostrarFranja ? "vertical-movil:h-auto vertical-movil:min-h-[min(56.25vw,26vh)] vertical-movil:flex-1" : ""}`} />
-        {grande && sonando && !parado && <InfoSonando cancion={sonando} nombresOcultos={nombresOcultos} debajo={mostrarFranja} />}
+      <div className={grande ? "relative min-w-0 flex-1 bg-black" : "relative aspect-video w-full overflow-hidden rounded-[20px] bg-black"}>
+        <div ref={contenedor} className="size-full" />
+        {grande && sonando && !parado && <InfoSonando cancion={sonando} nombresOcultos={nombresOcultos} />}
         {grande && !mostrarFranja && (
           // FR-034: sin franja, el vídeo ocupa toda la pantalla (YouTube lo encaja sin estirarlo, con bandas negras
           // si la pantalla no es 16:9). Quedan «Siguiente» y «Salir» en una esquina, pequeños y semitransparentes:
@@ -419,16 +401,16 @@ function Reproductor({
         )}
         {parado && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-superficie px-6 text-center">
-            <p className={`font-display font-bold ${grande ? "text-6xl vertical-movil:text-2xl horizontal-bajo:text-4xl" : "text-xl"}`}>Escucha individual</p>
-            <p className={grande ? "mt-3 text-2xl text-suave vertical-movil:mt-1 vertical-movil:text-sm horizontal-bajo:text-lg" : "text-sm text-suave"}>
+            <p className={`font-display font-bold ${grande ? "text-6xl" : "text-xl"}`}>Escucha individual</p>
+            <p className={grande ? "mt-3 text-2xl text-suave" : "text-sm text-suave"}>
               Cada uno escucha la lista en su móvil. {grande ? "Escanea el QR y añade tus canciones." : "Aquí no suena nada hasta que se desactive."}
             </p>
           </div>
         )}
         {!sonando && !parado && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-superficie px-6 text-center">
-            <p className={`font-display font-bold ${grande ? "text-6xl vertical-movil:text-2xl horizontal-bajo:text-4xl" : "text-xl"}`}>Añade una canción</p>
-            <p className={grande ? "mt-3 text-2xl text-suave vertical-movil:mt-1 vertical-movil:text-sm horizontal-bajo:text-lg" : "text-sm text-suave"}>
+            <p className={`font-display font-bold ${grande ? "text-6xl" : "text-xl"}`}>Añade una canción</p>
+            <p className={grande ? "mt-3 text-2xl text-suave" : "text-sm text-suave"}>
               {grande ? "Escanea el código QR y pon la primera." : "En cuanto entre una en la cola, sonará aquí."}
             </p>
           </div>
@@ -450,7 +432,7 @@ function Reproductor({
               }
               setBloqueado(false);
             }}
-            className={`absolute inset-0 z-20 flex items-center justify-center bg-black/70 font-display font-bold ${grande ? "text-4xl vertical-movil:text-xl horizontal-bajo:text-2xl" : "text-lg"}`}
+            className={`absolute inset-0 z-20 flex items-center justify-center bg-black/70 font-display font-bold ${grande ? "text-4xl" : "text-lg"}`}
           >
             Pulsa para que empiece a sonar
           </button>
@@ -508,8 +490,7 @@ function Reproductor({
 }
 
 /** Pantalla grande: título grande, quién la puso y barra de progreso, sobre el vídeo (diseño, pantalla 5). */
-/** `debajo`: en el móvil en vertical (FR-056), con franja, va debajo del vídeo y no encima. */
-function InfoSonando({ cancion, nombresOcultos, debajo }: { cancion: CancionCola; nombresOcultos: boolean; debajo: boolean }) {
+function InfoSonando({ cancion, nombresOcultos }: { cancion: CancionCola; nombresOcultos: boolean }) {
   // Como antes: si no se sabe quién la puso, no se dice nada.
   // FR-047: las aleatorias (sin autor) dicen «Gramola».
   const quien =
@@ -518,10 +499,10 @@ function InfoSonando({ cancion, nombresOcultos, debajo }: { cancion: CancionCola
   const ahora = useAhora(1000);
   const transcurrido = segundoActual(cancion, ahora);
   return (
-    <div className={`pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-12 pb-10 pt-24 vertical-movil:gap-1 vertical-movil:px-4 vertical-movil:pb-3 ${debajo ? "vertical-movil:static vertical-movil:bg-none vertical-movil:pt-3" : "vertical-movil:pt-10"} horizontal-bajo:gap-1 horizontal-bajo:px-6 horizontal-bajo:pb-5 horizontal-bajo:pt-12`}>
-      <span className="text-lg font-semibold uppercase tracking-[3px] text-acento vertical-movil:text-[11px] horizontal-bajo:text-sm">Sonando ahora</span>
-      <p className="line-clamp-2 font-display text-6xl font-bold leading-tight tracking-tight vertical-movil:text-xl horizontal-bajo:text-3xl">{cancion.titulo}</p>
-      <p className="text-2xl text-texto/85 vertical-movil:truncate vertical-movil:text-sm horizontal-bajo:text-base">
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-12 pb-10 pt-24">
+      <span className="text-lg font-semibold uppercase tracking-[3px] text-acento">Sonando ahora</span>
+      <p className="line-clamp-2 font-display text-6xl font-bold leading-tight tracking-tight">{cancion.titulo}</p>
+      <p className="text-2xl text-texto/85">
         {cancion.canal}
         {quien && (
           <>
@@ -531,7 +512,7 @@ function InfoSonando({ cancion, nombresOcultos, debajo }: { cancion: CancionCola
         )}
       </p>
       {transcurrido !== null && (
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/20 vertical-movil:mt-1 horizontal-bajo:mt-2">
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/20">
           <div className="h-full rounded-full bg-acento" style={{ width: `${(transcurrido / cancion.duracionS) * 100}%` }} />
         </div>
       )}
@@ -573,41 +554,40 @@ function LateralPantallaGrande({
   }, [codigo]);
 
   return (
-    <aside className="order-first flex w-[min(34vw,460px)] shrink-0 flex-col gap-[3vh] overflow-hidden bg-[#0A090D] px-10 py-[4vh] vertical-movil:order-none vertical-movil:min-h-0 vertical-movil:w-full vertical-movil:flex-initial vertical-movil:gap-[min(1rem,2vh)] vertical-movil:px-5 vertical-movil:py-[min(1rem,2vh)] horizontal-bajo:gap-2.5 horizontal-bajo:px-5 horizontal-bajo:py-3">
+    <aside className="order-first flex w-[min(34vw,460px)] shrink-0 flex-col gap-[3vh] overflow-hidden bg-[#0A090D] px-10 py-[4vh]">
       {entradaBloqueada ? (
         <div className="flex flex-col items-center gap-[1.5vh] text-center">
           <h2 className="font-display text-[clamp(1.5rem,4.5vh,2.25rem)] font-bold leading-tight">Entrada cerrada</h2>
           <p className="text-[clamp(1rem,2.8vh,1.25rem)] text-suave">Para entrar, pide un pase al anfitrión.</p>
         </div>
       ) : (
-        // FR-056: en el móvil, el QR va a la izquierda del título y del código, en una rejilla de dos columnas.
-        <div className="flex flex-col items-center gap-[2.5vh] text-center vertical-movil:grid vertical-movil:grid-cols-[auto_1fr] vertical-movil:gap-x-4 vertical-movil:gap-y-1 vertical-movil:text-left horizontal-bajo:grid horizontal-bajo:grid-cols-[auto_1fr] horizontal-bajo:gap-x-3 horizontal-bajo:gap-y-0.5 horizontal-bajo:text-left">
-          <h2 className="font-display text-[clamp(1.5rem,4.5vh,2.25rem)] font-bold leading-tight vertical-movil:self-end vertical-movil:text-xl horizontal-bajo:self-end horizontal-bajo:text-lg">Escanea y pon tu canción</h2>
+        <div className="flex flex-col items-center gap-[2.5vh] text-center">
+          <h2 className="font-display text-[clamp(1.5rem,4.5vh,2.25rem)] font-bold leading-tight">Escanea y pon tu canción</h2>
           {qr ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={qr} alt={`QR para entrar en la sala ${codigo}`} className="aspect-square w-full max-w-[min(320px,28vh)] rounded-3xl bg-white p-3 vertical-movil:order-first vertical-movil:row-span-2 vertical-movil:w-[min(7rem,12vh)] vertical-movil:max-w-none vertical-movil:rounded-2xl vertical-movil:p-2 horizontal-bajo:order-first horizontal-bajo:row-span-2 horizontal-bajo:w-24 horizontal-bajo:max-w-none horizontal-bajo:rounded-xl horizontal-bajo:p-1.5" />
+            <img src={qr} alt={`QR para entrar en la sala ${codigo}`} className="aspect-square w-full max-w-[min(320px,28vh)] rounded-3xl bg-white p-3" />
           ) : (
-            <div className="aspect-square w-full max-w-[min(320px,28vh)] rounded-3xl bg-borde vertical-movil:order-first vertical-movil:row-span-2 vertical-movil:w-[min(7rem,12vh)] vertical-movil:max-w-none horizontal-bajo:order-first horizontal-bajo:row-span-2 horizontal-bajo:w-24 horizontal-bajo:max-w-none" />
+            <div className="aspect-square w-full max-w-[min(320px,28vh)] rounded-3xl bg-borde" />
           )}
-          <p className="text-[clamp(1rem,2.8vh,1.25rem)] text-suave vertical-movil:self-start vertical-movil:text-base horizontal-bajo:self-start horizontal-bajo:text-sm">
+          <p className="text-[clamp(1rem,2.8vh,1.25rem)] text-suave">
             o entra con el código <span className="font-display font-bold tracking-[4px] text-texto">{codigo}</span>
           </p>
         </div>
       )}
       {/* La lista cede sitio si la pantalla es baja: los botones de abajo siempre caben. */}
-      <div className="flex min-h-0 flex-1 flex-col gap-[1.5vh] overflow-hidden vertical-movil:flex-initial">
+      <div className="flex min-h-0 flex-1 flex-col gap-[1.5vh] overflow-hidden">
         <h3 className="text-[clamp(0.8rem,2.2vh,1rem)] font-semibold uppercase tracking-[3px] text-suave">A continuación</h3>
         {proximas.length === 0 ? (
           <p className="text-xl text-tenue">La cola está vacía.</p>
         ) : (
-          <ol className="flex flex-col gap-[2vh] vertical-movil:gap-2 horizontal-bajo:gap-1">
+          <ol className="flex flex-col gap-[2vh]">
             {proximas.map((c, i) => (
               <li key={c.id} className="flex items-baseline gap-4">
-                <span className="font-display text-[clamp(1.125rem,3.3vh,1.5rem)] font-bold text-acento vertical-movil:text-lg horizontal-bajo:text-base">{i + 1}</span>
+                <span className="font-display text-[clamp(1.125rem,3.3vh,1.5rem)] font-bold text-acento">{i + 1}</span>
                 <div className="min-w-0">
-                  <p className="truncate text-[clamp(1.125rem,3.3vh,1.5rem)] font-semibold vertical-movil:text-lg horizontal-bajo:text-base">{c.titulo}</p>
+                  <p className="truncate text-[clamp(1.125rem,3.3vh,1.5rem)] font-semibold">{c.titulo}</p>
                   {(c.anadidaPor === null || (!nombresOcultos && c.aliasAnadidaPor)) && (
-                    <p className="truncate text-[clamp(0.875rem,2.5vh,1.125rem)] text-tenue vertical-movil:text-sm horizontal-bajo:text-xs">la puso {c.anadidaPor === null ? "Gramola" : c.aliasAnadidaPor}</p>
+                    <p className="truncate text-[clamp(0.875rem,2.5vh,1.125rem)] text-tenue">la puso {c.anadidaPor === null ? "Gramola" : c.aliasAnadidaPor}</p>
                   )}
                 </div>
               </li>

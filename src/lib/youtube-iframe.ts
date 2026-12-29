@@ -9,7 +9,6 @@ export interface ReproductorYT {
   getCurrentTime(): number;
   stopVideo(): void;
   getPlayerState(): number;
-  setSize(ancho: number, alto: number): void;
   destroy(): void;
 }
 
