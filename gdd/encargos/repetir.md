@@ -4,7 +4,7 @@
 
 Que el anfitrión y los administradores puedan volver a escuchar la canción que suena sin buscarla: ↺ la pone desde el principio. Petición de Ismael (29/12): «Repetir una canción y/o ponerla al inicio de la canción para volverla a escuchar». Eligió ↺ y 🔁, y aprobó el encargo («aprobado», 29/12).
 
-🔁 «Repetir una vez» queda fuera de este encargo por ahora. Lo aprobado era meter una copia de la que suena como primera de la cola, pero la base de datos no lo permite: el índice `queue_items_no_dup_idx` impide que la misma canción esté a la vez sonando y en la cola. Ismael decide cómo hacerlo; cuando lo haga, se añade aquí con su visto bueno.
+🔁 «Repetir una vez»: lo aprobado al principio era meter una copia de la que suena como primera de la cola, pero la base de datos no lo permite (el índice `queue_items_no_dup_idx` impide que la misma canción esté a la vez sonando y en la cola). Ismael eligió en su lugar (29/12, tarjeta «Marca en la que suena, sin SQL»): se marca la que suena con `skip_reason = 'repetir'` (un dato que hoy solo sirve para las saltadas); al acabar, vuelve a empezar una vez y después pasa a la siguiente. No aparece en la cola ni suma en el ranking.
 
 ## Qué debe ser cierto
 
@@ -13,6 +13,10 @@ Que el anfitrión y los administradores puedan volver a escuchar la canción que
 3. Dado que soy invitado, entonces no veo ↺ y el servidor lo rechaza (mismo permiso que «Saltar»). *Test de permiso y a mano.*
 4. Dado que la escucha individual está activa, entonces ↺ no sale y el servidor lo rechaza. *A mano y test si se puede.*
 5. Dado que la canción ya no es la que suena (otra petición pasó de canción), cuando llega ↺, entonces no cambia nada. *Test.*
+6. Dado que soy anfitrión o admin, cuando pulso 🔁 «Repetir una vez», entonces en «Sonando ahora» todos ven «🔁 Se repetirá una vez» y puedo quitarlo. *Test de la marca y a mano.*
+7. Dada la marca puesta, cuando la canción acaba, entonces vuelve a empezar desde el principio, sin la marca, y la cola no cambia; cuando acaba otra vez, pasa a la siguiente y queda como sonada. *Test.*
+8. Dada la marca puesta, cuando alguien salta la canción o pone otra ya, entonces se salta como siempre (la marca no la retiene). *Test.*
+9. Dado que soy invitado o la escucha individual está activa, entonces no veo 🔁 y el servidor lo rechaza. *A mano.*
 
 ## Qué no puede pasar
 
