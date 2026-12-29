@@ -67,6 +67,7 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - El vídeo de YouTube no se mueve ni se vuelve a crear: solo cambia el aspecto del contenedor que lo envuelve (pasa a ocupar toda la ventana) y ese contenedor se pone a pantalla completa con la Fullscreen API. Así entrar y salir no corta la música. En navegadores sin Fullscreen API (iPhone) se queda ocupando toda la ventana.
 - Encima del vídeo: «Sonando ahora», título grande, canal, quién la puso y barra de progreso. A la izquierda (FR-055, 29/12; antes a la derecha): «Escanea y pon tu canción» con el QR del enlace de la sala, el código y las 3 siguientes con quién las puso. Todo sale de la misma cola en directo (Realtime).
 - Cola vacía: «Añade una canción» en lugar del vídeo, junto al QR.
+- En el móvil (FR-056, 29/12), con dos variantes propias de Tailwind en `globals.css`: `vertical-movil` (vertical y menos de 768 px de ancho: vídeo arriba en 16:9 y franja debajo, a todo lo ancho) y `horizontal-bajo` (horizontal y 500 px de alto o menos: franja compacta). En las dos, el QR va a la izquierda del título y del código y «Sonando ahora» es más pequeño.
 - Salir: botón «Salir» al pie de la franja (sin franja, arriba a la derecha) o Escape (también al salir de la pantalla completa del navegador).
 
 ## Roles, ajustes y cerrar sala (tarea 7, 16/12)
