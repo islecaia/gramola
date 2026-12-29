@@ -365,9 +365,10 @@ function Reproductor({
         className={grande ? `fixed inset-0 z-50 flex bg-fondo ${mostrarFranja ? "vertical-movil:flex-col" : ""}` : "relative"}
         aria-label={grande ? "Pantalla grande" : undefined}
       >
-      <div className={grande ? `relative min-w-0 flex-1 bg-black ${mostrarFranja ? "vertical-movil:aspect-video vertical-movil:w-full vertical-movil:flex-none" : ""}` : "relative aspect-video w-full overflow-hidden rounded-[20px] bg-black"}>
-        <div ref={contenedor} className="size-full" />
-        {grande && sonando && !parado && <InfoSonando cancion={sonando} nombresOcultos={nombresOcultos} />}
+      <div className={grande ? `relative min-w-0 flex-1 bg-black ${mostrarFranja ? "vertical-movil:flex vertical-movil:w-full vertical-movil:flex-none vertical-movil:flex-col" : ""}` : "relative aspect-video w-full overflow-hidden rounded-[20px] bg-black"}>
+        {/* FR-056: en el móvil en vertical, con franja, el vídeo mide todo el ancho en 16:9 con un alto fijo (56,25vw, como mucho un 26 % del alto). */}
+        <div ref={contenedor} className={`size-full ${grande && mostrarFranja ? "vertical-movil:h-[min(56.25vw,26vh)] vertical-movil:flex-none" : ""}`} />
+        {grande && sonando && !parado && <InfoSonando cancion={sonando} nombresOcultos={nombresOcultos} debajo={mostrarFranja} />}
         {grande && !mostrarFranja && (
           // FR-034: sin franja, el vídeo ocupa toda la pantalla (YouTube lo encaja sin estirarlo, con bandas negras
           // si la pantalla no es 16:9). Quedan «Siguiente» y «Salir» en una esquina, pequeños y semitransparentes:
@@ -491,7 +492,8 @@ function Reproductor({
 }
 
 /** Pantalla grande: título grande, quién la puso y barra de progreso, sobre el vídeo (diseño, pantalla 5). */
-function InfoSonando({ cancion, nombresOcultos }: { cancion: CancionCola; nombresOcultos: boolean }) {
+/** `debajo`: en el móvil en vertical (FR-056), con franja, va debajo del vídeo y no encima. */
+function InfoSonando({ cancion, nombresOcultos, debajo }: { cancion: CancionCola; nombresOcultos: boolean; debajo: boolean }) {
   // Como antes: si no se sabe quién la puso, no se dice nada.
   // FR-047: las aleatorias (sin autor) dicen «Gramola».
   const quien =
@@ -500,7 +502,7 @@ function InfoSonando({ cancion, nombresOcultos }: { cancion: CancionCola; nombre
   const ahora = useAhora(1000);
   const transcurrido = segundoActual(cancion, ahora);
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-12 pb-10 pt-24 vertical-movil:gap-1 vertical-movil:px-4 vertical-movil:pb-3 vertical-movil:pt-10 horizontal-bajo:gap-1 horizontal-bajo:px-6 horizontal-bajo:pb-5 horizontal-bajo:pt-12">
+    <div className={`pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-12 pb-10 pt-24 vertical-movil:gap-1 vertical-movil:px-4 vertical-movil:pb-3 ${debajo ? "vertical-movil:static vertical-movil:bg-none vertical-movil:pt-3" : "vertical-movil:pt-10"} horizontal-bajo:gap-1 horizontal-bajo:px-6 horizontal-bajo:pb-5 horizontal-bajo:pt-12`}>
       <span className="text-lg font-semibold uppercase tracking-[3px] text-acento vertical-movil:text-[11px] horizontal-bajo:text-sm">Sonando ahora</span>
       <p className="line-clamp-2 font-display text-6xl font-bold leading-tight tracking-tight vertical-movil:text-xl horizontal-bajo:text-3xl">{cancion.titulo}</p>
       <p className="text-2xl text-texto/85 vertical-movil:truncate vertical-movil:text-sm horizontal-bajo:text-base">
@@ -555,7 +557,7 @@ function LateralPantallaGrande({
   }, [codigo]);
 
   return (
-    <aside className="order-first flex w-[min(34vw,460px)] shrink-0 flex-col gap-[3vh] overflow-hidden bg-[#0A090D] px-10 py-[4vh] vertical-movil:order-none vertical-movil:min-h-0 vertical-movil:w-full vertical-movil:flex-1 vertical-movil:gap-4 vertical-movil:px-5 vertical-movil:py-4 horizontal-bajo:gap-2.5 horizontal-bajo:px-5 horizontal-bajo:py-3">
+    <aside className="order-first flex w-[min(34vw,460px)] shrink-0 flex-col gap-[3vh] overflow-hidden bg-[#0A090D] px-10 py-[4vh] vertical-movil:order-none vertical-movil:min-h-0 vertical-movil:w-full vertical-movil:flex-1 vertical-movil:gap-[min(1rem,2vh)] vertical-movil:px-5 vertical-movil:py-[min(1rem,2vh)] horizontal-bajo:gap-2.5 horizontal-bajo:px-5 horizontal-bajo:py-3">
       {entradaBloqueada ? (
         <div className="flex flex-col items-center gap-[1.5vh] text-center">
           <h2 className="font-display text-[clamp(1.5rem,4.5vh,2.25rem)] font-bold leading-tight">Entrada cerrada</h2>
@@ -567,9 +569,9 @@ function LateralPantallaGrande({
           <h2 className="font-display text-[clamp(1.5rem,4.5vh,2.25rem)] font-bold leading-tight vertical-movil:self-end vertical-movil:text-xl horizontal-bajo:self-end horizontal-bajo:text-lg">Escanea y pon tu canción</h2>
           {qr ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={qr} alt={`QR para entrar en la sala ${codigo}`} className="aspect-square w-full max-w-[min(320px,28vh)] rounded-3xl bg-white p-3 vertical-movil:order-first vertical-movil:row-span-2 vertical-movil:w-28 vertical-movil:max-w-none vertical-movil:rounded-2xl vertical-movil:p-2 horizontal-bajo:order-first horizontal-bajo:row-span-2 horizontal-bajo:w-24 horizontal-bajo:max-w-none horizontal-bajo:rounded-xl horizontal-bajo:p-1.5" />
+            <img src={qr} alt={`QR para entrar en la sala ${codigo}`} className="aspect-square w-full max-w-[min(320px,28vh)] rounded-3xl bg-white p-3 vertical-movil:order-first vertical-movil:row-span-2 vertical-movil:w-[min(7rem,12vh)] vertical-movil:max-w-none vertical-movil:rounded-2xl vertical-movil:p-2 horizontal-bajo:order-first horizontal-bajo:row-span-2 horizontal-bajo:w-24 horizontal-bajo:max-w-none horizontal-bajo:rounded-xl horizontal-bajo:p-1.5" />
           ) : (
-            <div className="aspect-square w-full max-w-[min(320px,28vh)] rounded-3xl bg-borde vertical-movil:order-first vertical-movil:row-span-2 vertical-movil:w-28 vertical-movil:max-w-none horizontal-bajo:order-first horizontal-bajo:row-span-2 horizontal-bajo:w-24 horizontal-bajo:max-w-none" />
+            <div className="aspect-square w-full max-w-[min(320px,28vh)] rounded-3xl bg-borde vertical-movil:order-first vertical-movil:row-span-2 vertical-movil:w-[min(7rem,12vh)] vertical-movil:max-w-none horizontal-bajo:order-first horizontal-bajo:row-span-2 horizontal-bajo:w-24 horizontal-bajo:max-w-none" />
           )}
           <p className="text-[clamp(1rem,2.8vh,1.25rem)] text-suave vertical-movil:self-start vertical-movil:text-base horizontal-bajo:self-start horizontal-bajo:text-sm">
             o entra con el código <span className="font-display font-bold tracking-[4px] text-texto">{codigo}</span>
@@ -577,7 +579,7 @@ function LateralPantallaGrande({
         </div>
       )}
       {/* La lista cede sitio si la pantalla es baja: los botones de abajo siempre caben. */}
-      <div className="flex min-h-0 flex-1 flex-col gap-[1.5vh] overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col gap-[1.5vh] overflow-hidden vertical-movil:flex-initial">
         <h3 className="text-[clamp(0.8rem,2.2vh,1rem)] font-semibold uppercase tracking-[3px] text-suave">A continuación</h3>
         {proximas.length === 0 ? (
           <p className="text-xl text-tenue">La cola está vacía.</p>
@@ -613,7 +615,7 @@ function LateralPantallaGrande({
         </div>
       )}
       {/* Abajo del todo, en la franja: no tapan el vídeo. */}
-      <div className="flex shrink-0 gap-3">
+      <div className="flex shrink-0 gap-3 vertical-movil:mt-auto">
         {onSaltar && (
           <button
             type="button"
