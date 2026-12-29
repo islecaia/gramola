@@ -549,7 +549,7 @@ function VistaSala({
       */}
       <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-8">
         <div className="contents lg:flex lg:flex-col lg:gap-5">
-          {/* FR-052: en el móvil, Fotos e Invitar van debajo, a media anchura; en el ordenador, a la derecha. */}
+          {/* FR-052: en el ordenador, Fotos e Invitar a la derecha; en el móvil van debajo del buscador (FR-053). */}
           <header className="-order-5 flex flex-col gap-3 lg:order-none lg:flex-row lg:items-start lg:justify-between">
             <div className="min-w-0">
               <h1 className="truncate font-display text-[26px] font-bold tracking-tight">{ajustes?.nombre ?? sala.nombre}</h1>
