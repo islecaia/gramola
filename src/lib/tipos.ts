@@ -60,7 +60,12 @@ export interface CancionCola {
   estiloId: string | null;
   /** Cuándo se añadió (ISO); para exportar (FR-035). */
   anadidaEl: string;
+  /** FR-058 🔁: la que suena volverá a empezar una vez al acabar. */
+  repetir?: boolean;
 }
+
+/** FR-058 🔁: valor de `skip_reason` en la que suena para que se repita una vez (sin SQL, elección de Ismael 29/12). */
+export const MARCA_REPETIR = "repetir";
 
 /**
  * Segundo por el que va la canción que suena: fijo si el vídeo está parado y, si no,

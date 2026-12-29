@@ -1,7 +1,17 @@
 import { SALA_NO_EXISTE, abrirSalaConSesion, error } from "@/lib/api";
 import { escuchaActiva } from "@/lib/escucha-individual";
 import { puede } from "@/lib/permisos";
-import { aliasDe, cambiosPosicion, mensajeOcupado, pasarALaSiguiente, ponerYa, situacionReproductor, type EstadoReproductor } from "@/lib/reproductor";
+import {
+  aliasDe,
+  cambiosPosicion,
+  marcarRepetir,
+  mensajeOcupado,
+  pasarALaSiguiente,
+  ponerYa,
+  reiniciarCancion,
+  situacionReproductor,
+  type EstadoReproductor,
+} from "@/lib/reproductor";
 import { limpiarTexto } from "@/lib/sala";
 import { MOTIVO_MANUAL } from "@/lib/tipos";
 
@@ -20,6 +30,9 @@ import { MOTIVO_MANUAL } from "@/lib/tipos";
  *   El reproductor se entera por Realtime.
  * - ponerYa { cancion }: anfitrión o admin, desde cualquier dispositivo (FR-038). La que suena queda saltada
  *   (motivo «manual») y empieza la elegida, que tiene que seguir en la cola.
+ * - reiniciar { cancion }: anfitrión o admin, desde cualquier dispositivo (FR-058 ↺). La que suena vuelve al segundo 0;
+ *   el reproductor se entera por Realtime y salta al principio.
+ * - repetir { cancion, repetir }: anfitrión o admin (FR-058 🔁). Pone o quita la marca «se repetirá una vez» en la que suena.
  * - posicion { cancion, segundos, pausada }: el reproductor dice en qué segundo va el vídeo, una vez
  *   al quedarse parado y otra al volver a sonar (ver `cambiosPosicion`).
  *
@@ -47,6 +60,20 @@ export async function POST(request: Request, ctx: RouteContext<"/api/salas/[codi
     if (enEscucha) return SALA_EN_ESCUCHA();
     if (typeof cuerpo.cancion !== "string" || !cuerpo.cancion) return error("Falta la canción que saltar.", 400);
     return siguiente({ terminada: cuerpo.cancion, motivo: MOTIVO_MANUAL }, new Date());
+  }
+
+  // FR-058: ↺ desde el principio y 🔁 repetir una vez, con el mismo permiso que saltar y desde cualquier dispositivo.
+  if (cuerpo.accion === "reiniciar" || cuerpo.accion === "repetir") {
+    if (!puede(yo.rol, "saltar")) return error("Solo el anfitrión o un admin pueden hacer esto.", 403);
+    if (enEscucha) return SALA_EN_ESCUCHA();
+    if (typeof cuerpo.cancion !== "string" || !cuerpo.cancion) return error("Falta la canción.", 400);
+    const hecho =
+      cuerpo.accion === "reiniciar"
+        ? await reiniciarCancion(db, sala.id, cuerpo.cancion, new Date())
+        : await marcarRepetir(db, sala.id, cuerpo.cancion, cuerpo.repetir === true);
+    if (hecho === undefined) return error("No se pudo. Inténtalo de nuevo.", 500);
+    if (!hecho) return error("Esa canción ya no está sonando.", 409);
+    return Response.json({ ok: true });
   }
 
   // Poner ya una canción de la cola: mismo permiso que saltar (FR-017, FR-038), desde cualquier dispositivo.

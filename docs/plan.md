@@ -69,6 +69,7 @@ Basado en `spec.md`. Este documento sí decide el CÓMO. Todo el código lo gene
 - Cola vacía: «Añade una canción» en lugar del vídeo, junto al QR.
 - En el móvil (FR-056, 29/12), con dos variantes propias de Tailwind en `globals.css`: `vertical-movil` (vertical y menos de 768 px de ancho: vídeo arriba en 16:9 y franja debajo, a todo lo ancho) y `horizontal-bajo` (horizontal y 500 px de alto o menos: franja compacta). En las dos, el QR va a la izquierda del título y del código y «Sonando ahora» es más pequeño.
 - Salir: botón «Salir» al pie de la franja (sin franja, arriba a la derecha) o Escape (también al salir de la pantalla completa del navegador).
+- FR-058 (29/12): ↺ y 🔁 en «Sonando ahora» (SalaCliente), acciones «reiniciar» y «repetir» de la ruta del reproductor con el permiso de «saltar». ↺: `reiniciarCancion` pone `started_at = ahora` y `played_at = null` a la que suena. 🔁: `marcarRepetir` pone `skip_reason = "repetir"` (`MARCA_REPETIR`) en la que suena, porque el índice `queue_items_no_dup_idx` no deja meter una copia en la cola; `pasarALaSiguiente` solo la cierra si no tiene la marca y, si la tiene, la reinicia una vez quitándola. El reproductor salta al segundo nuevo cuando cambia `started_at` de la misma canción (más de 3 s de diferencia o vídeo terminado).
 
 ## Roles, ajustes y cerrar sala (tarea 7, 16/12)
 

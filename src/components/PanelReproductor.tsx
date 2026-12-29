@@ -268,6 +268,26 @@ function Reproductor({
     if (hayCola) siguienteRef.current();
   }, [listo, sonando, hayCola, parado]);
 
+  // FR-058: si la misma canción cambia de inicio en el servidor (↺ desde el principio, o 🔁 al repetirse),
+  // el vídeo salta a ese segundo. Los avisos de pausa del propio reproductor apenas lo mueven y no hacen saltar.
+  const inicioVisto = useRef<string | null>(null);
+  useEffect(() => {
+    const yt = reproductor.current;
+    if (!listo || !yt || parado || !sonando || cargado.current !== sonando.id) {
+      inicioVisto.current = sonando?.inicio ?? null;
+      return;
+    }
+    if (sonando.inicio === inicioVisto.current) return;
+    inicioVisto.current = sonando.inicio;
+    if (sonando.pausadaEnS !== null) return;
+    const transcurrido = segundoActual(sonando, Date.now()) ?? 0;
+    const terminado = yt.getPlayerState() === YT_ESTADO.TERMINADO;
+    if (terminado || Math.abs(yt.getCurrentTime() - transcurrido) > 3) {
+      yt.seekTo(transcurrido, true);
+      yt.playVideo();
+    }
+  }, [listo, sonando, parado]);
+
   /**
    * Dice al servidor en qué segundo va el vídeo y si está parado. Parado: la barra de «Sonando ahora»
    * de todos se queda fija en ese segundo. Sonando: la barra sigue desde ahí.
