@@ -31,7 +31,7 @@ export default function TusSalas() {
     if (!codigos) return;
     let vigente = true;
     for (const codigo of codigos.split(",")) {
-      fetch(`/api/salas/${codigo}`)
+      fetch(`/api/salas/${encodeURIComponent(codigo)}`)
         .then((res) => {
           if (vigente && res.status === 404) setTerminadas((t) => new Set(t).add(codigo));
         })
@@ -60,7 +60,7 @@ export default function TusSalas() {
                   <p className="text-[13px]">Terminada · {s.codigo}</p>
                 </div>
               ) : (
-                <Link href={`/sala/${s.codigo}`} className="min-w-0 flex-1 py-2">
+                <Link href={`/sala/${encodeURIComponent(s.codigo)}`} className="min-w-0 flex-1 py-2">
                   <p className="truncate font-semibold">{s.nombre}</p>
                   <p className="truncate text-[13px] text-tenue">
                     <span className="font-display font-bold tracking-[2px] text-suave">{s.codigo}</span> · como {s.alias}
