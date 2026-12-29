@@ -15,4 +15,6 @@ Estilo: tema oscuro, fondo `#0E0D12`, superficies `#1A1822`, bordes `#34303F`, t
 
 Nota (15/12/2026): la pantalla 3 ya no es una pantalla aparte. La búsqueda es una sección dentro de la sala (pantalla 2), debajo de «Sonando ahora», con el título «Busca una canción o pega un enlace de YouTube», un campo, un botón «Buscar» y los resultados con su botón «Añadir». Se mantienen los avisos de la pantalla 3 (ya en la cola, más de 10 min). Desaparece el botón «Buscar y añadir canción».
 
+Nota (29/12/2026): en la pantalla 5, la franja con el QR va ahora a la izquierda del vídeo (FR-055).
+
 Los datos de las pantallas (canciones, alias) son de ejemplo.
