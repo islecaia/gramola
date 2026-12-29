@@ -868,15 +868,15 @@ function SonandoAhora({
             <p className="text-sm font-medium text-acento">🔁 Se repetirá una vez</p>
           )}
           {(onReiniciar || onRepetir || onSaltar) && (
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex justify-end gap-2">
           {onReiniciar && (
             <button
               type="button"
               onClick={onReiniciar}
               disabled={saltando}
-              className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-borde px-4 text-base font-medium disabled:opacity-60"
+              className="flex min-h-11 min-w-0 flex-auto items-center justify-center gap-1 rounded-xl border border-borde px-2 text-sm font-medium whitespace-nowrap disabled:opacity-60"
             >
-              <span aria-hidden="true">↺</span> Desde el principio
+              <span aria-hidden="true">↺</span> Al inicio
             </button>
           )}
           {onRepetir && (
@@ -885,7 +885,7 @@ function SonandoAhora({
               onClick={() => onRepetir(!sonando.repetir)}
               disabled={saltando}
               aria-pressed={sonando.repetir ?? false}
-              className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 text-base font-medium disabled:opacity-60 ${sonando.repetir ? "border-acento text-acento" : "border-borde"}`}
+              className={`flex min-h-11 min-w-0 flex-auto items-center justify-center gap-1 rounded-xl border px-2 text-sm font-medium whitespace-nowrap disabled:opacity-60 ${sonando.repetir ? "border-acento text-acento" : "border-borde"}`}
             >
               <span aria-hidden="true">🔁</span> {sonando.repetir ? "No repetir" : "Repetir"}
             </button>
@@ -895,12 +895,12 @@ function SonandoAhora({
               type="button"
               onClick={onSaltar}
               disabled={saltando}
-              className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-borde px-4 text-base font-medium disabled:opacity-60"
+              className="flex min-h-11 min-w-0 flex-auto items-center justify-center gap-1 rounded-xl border border-borde px-2 text-sm font-medium whitespace-nowrap disabled:opacity-60"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M5 5.5v13a1 1 0 0 0 1.5.86L16 13.7V18a1 1 0 0 0 2 0V6a1 1 0 0 0-2 0v4.3L6.5 4.64A1 1 0 0 0 5 5.5Z" />
               </svg>
-              {saltando ? "Un momento…" : "Saltar canción"}
+              {saltando ? "…" : onReiniciar ? "Saltar" : "Saltar canción"}
             </button>
           )}
           </div>
