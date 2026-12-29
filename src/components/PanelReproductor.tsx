@@ -554,7 +554,7 @@ function LateralPantallaGrande({
   }, [codigo]);
 
   return (
-    <aside className="flex w-[min(34vw,460px)] shrink-0 flex-col gap-[3vh] overflow-hidden bg-[#0A090D] px-10 py-[4vh]">
+    <aside className="order-first flex w-[min(34vw,460px)] shrink-0 flex-col gap-[3vh] overflow-hidden bg-[#0A090D] px-10 py-[4vh]">
       {entradaBloqueada ? (
         <div className="flex flex-col items-center gap-[1.5vh] text-center">
           <h2 className="font-display text-[clamp(1.5rem,4.5vh,2.25rem)] font-bold leading-tight">Entrada cerrada</h2>
